@@ -13,6 +13,7 @@
 --     secret   the shiny lines across the top when Secret and Eternal eggs spawn, a toast below them
 --     stick    the training stick's upgrade panel (from the sign beside the stick), the stick at its third tier
 --     training rolling on the training stick: its card, a 2x boost running and a "2x" bubble to tap
+--     welcome  the Welcome Back popup with a player's offline earnings
 -- The page draws a 1280 x 720 screen; add #w=844&h=390 to the address for a phone held sideways.
 --
 -- It runs the game's own client scripts in the Studio stand-in (tests/studio), then turns the HUD's GUI objects into
@@ -106,6 +107,9 @@ elseif scene == "training" then
 		session:fromServer("TrainingRep", 7.5, false)
 	end
 	session:fromServer("TrainingBoost", session.clock + 60)
+elseif scene == "welcome" then
+	-- Back after three hours: the first hour counts.
+	session:fromServer("OfflineEarnings", { amount = 153.5e9, away = 3 * 3600 + 720 })
 end
 -- Long enough for the panels' springs to settle.
 session:renderFrame(1 / 30, 90)

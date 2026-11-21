@@ -1,6 +1,8 @@
 --!nocheck
 -- Runs every test. From the repository root:
 --     lune run tests/run
+-- Or only the spec files whose names contain any of the words given (the smoke tests take minutes):
+--     lune run tests/run shared offline
 
 local process = require("@lune/process")
 
@@ -18,12 +20,27 @@ local specs = {
 	"./specs/fuse.spec",
 	"./specs/training.spec",
 	"./specs/packs.spec",
+	"./specs/offline.spec",
 	"./specs/server.smoke.spec",
 	"./specs/client.smoke.spec",
 }
 
+local function wanted(spec: string): boolean
+	if #process.args == 0 then
+		return true
+	end
+	for _, word in process.args do
+		if string.find(spec, word, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
 for _, spec in specs do
-	require(spec)(harness)
+	if wanted(spec) then
+		require(spec)(harness)
+	end
 end
 
 process.exit(harness.finish())

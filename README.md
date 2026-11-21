@@ -22,7 +22,11 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 - Three leaderboard boards in a row beside the start zone: **Top Stamina**, **Top Collectors** (different pets
   found, each mutation counting) and **Top Earners** (dollars a second), each ranking every server's best, with your
   own score and place on a strip under it. See [Leaderboards](#leaderboards).
-- Day and night: each runway cycle is one day. At sunrise every zone rolls a lineup of eggs that appear on the
+- Day and night: each runway cycle is one day. It is broad daylight the moment it begins; when the runway closes,
+  night falls in a second (moonlit, not dark) and a big white wall rises across the mouth of the runway, showing a
+  moon in the clouds and the seconds until day ("7s"). It is solid, so nobody sets off while the runway is closed.
+  After 10 seconds the wall is gone and it is day again at once.
+- At the start of each day every zone rolls a lineup of eggs that appear on the
   ground at the start of their zone and roll down the runway lap after lap; now and then an extra egg drops
   mid-cycle. There is always an egg at the start of every zone to jump on: one leaves it at least every 4 seconds.
   Rarity sets their size, speed (27 studs a second for a Common egg up to 54 for an Eternal one; walking is 16) and
@@ -92,13 +96,18 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 - **Settings**: Music / Effects / Nature volume, show others' pets / your pets, reduce camera shake, vibration.
   Saved to the player's account.
 - The Egg Avalanche server event: twice the eggs in every zone for one runway cycle, once an hour.
+- **Offline earnings**: coming back after at least a minute away, a **Welcome Back!** popup shows what your pets
+  earned while you were gone (only your first hour away counts), with a treasure chest heaped with cash and the
+  amount in big gold letters. **Claim!** takes it; **Claim x3** (29 Robux) takes three times as much; the red close
+  button takes it too. Anything not claimed is paid when you leave, so it is never lost. The rules are in
+  `src/server/Logic/Offline.luau`, the popup in `src/client/Ui/WelcomeBack.luau`.
 - An admin panel for testing (see below), and a Model Showroom far from the hub where every pet and egg stands on
   display.
 
 The eggs, pets, runway, plots, hub stations and the cliffs round the hub have their real look; the UI uses emoji
 for most icons (the Eggs and Pets tabs have pictures drawn from frames). Not built yet: duels, other upgrades,
-offline earnings, teleport pads, the Titan Egg event, the tutorial, and all sound apart from the Secret egg alert. The
-pet and comfort settings are saved for the systems that will read them.
+teleport pads, the Titan Egg event, the tutorial, and all sound apart from the Secret egg alert. The pet and comfort
+settings are saved for the systems that will read them.
 
 ## Try it in Roblox Studio
 
@@ -156,7 +165,8 @@ Services* is on. Otherwise the game still runs and simply does not save.
 Every price and amount is in `src/shared/Config/Shop.luau`. Each Robux item needs its ID from the Creator
 Dashboard (*Monetization > Developer Products* or *Passes*), pasted into its `productId` / `gamePassId`. There is
 one developer product per pen level, one per training stick tier, and one per stamina doubling (x1 to x2, x2 to x4
-...), because a product's price is fixed. Each pack (`Shop.Packs`) and each revive bundle is a developer product too.
+...), because a product's price is fixed. Each pack (`Shop.Packs`) and each revive bundle is a developer product too,
+and so is **Claim x3** on the Welcome Back popup (`Shop.OfflineTriple`), which the shop itself never lists.
 
 While an ID is `0`, the item cannot be bought in a live game ("This isn't for sale yet"). In Studio, buying it grants
 it straight away, so the whole shop can be tried before the products exist. The price shown comes from Roblox once an
@@ -172,8 +182,8 @@ is listed in `src/server/Config/Admins.luau`. The server checks every command, s
 | --- | --- |
 | Eggs | Pick a zone, then **Drop** any of its eggs on the runway or **Give** it to your inventory. Eggs drop in front of you (on the runway) or at the start of their zone. Drop a random egg, every egg of the zone, or clear the runway. |
 | Pets | Pick a zone and a mutation (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal), then **Spawn** any of the zone's pets next to you or **Give** it to your inventory, in that mutation. Stand all of the zone's pets in front of you (in that mutation too), or remove the ones you spawned. |
-| Me | **Fly** (move to fly where the camera looks; Space or E to rise, Q or Ctrl to sink) at 40 to 320 studs a second. Walk speed. Stamina: Max x5, 10M, refill, and reset (back to 100 plus what you bought in the shop and trained). Dollars: add $1K, $1M or $1B, or reset to 0. Training stick: a tier down or up, the last tier, or clear the Max Stamina trained on it. What is in your inventory, clearing it, and **Hatch eggs now** (finishes every egg hatching in your pen). |
-| Events | Start or stop an **Egg Avalanche**. Close the runway now, or open it now (skipping the rest of a closure). |
+| Me | **Fly** (move to fly where the camera looks; Space or E to rise, Q or Ctrl to sink) at 40 to 320 studs a second. Walk speed. Stamina: Max x5, 10M, refill, and reset (back to 100 plus what you bought in the shop and trained). Dollars: add $1K, $1M or $1B, or reset to 0, and **Welcome back** (the offline earnings popup, as if you had been away an hour; nothing is saved in Studio, so a play test never shows it otherwise). Training stick: a tier down or up, the last tier, or clear the Max Stamina trained on it. What is in your inventory, clearing it, and **Hatch eggs now** (finishes every egg hatching in your pen). |
+| Events | Start or stop an **Egg Avalanche**. Close the runway now (night falls and the wall rises), or open it now (skipping the rest of a closure). |
 | Teleport | The hub, the **Model Showroom**, the end of the last zone, the start of any zone, or any other player. |
 
 Eggs and pets given to you are saved like any others: eggs go into your inventory, ready to place in your pen, and
@@ -335,10 +345,12 @@ steps with the golden "?" egg floating inside, gears, four lamp pillars and thre
   cooling to black obsidian, shedding embers, Max Stamina x5) and the **Crystal Trail** (Super Pack: white, cyan,
   blue and pink glass, sparkling, x8). They cannot be bought for dollars.
 
-  The stall's panel shows a card for each in a row that scrolls sideways: its name, level and rarity, a picture of
-  it streaming behind a runner, its boost, and a big button (its price, Equip, or Equipped; for a pack's trail not
-  owned yet, **In Packs**, which opens the shop at its packs). The list is in `src/shared/Config/Trails.luau`;
-  `StationService` draws them on characters.
+  The stall's panel shows a card for each in a row that scrolls sideways, like the owner's reference: a bright card
+  in the colour of the trail's rarity (grey for Common, green for Uncommon, blue for Rare and so on; a soft rainbow
+  for Eternal) with a faint pattern of blocks, its name and rarity, a big 3D picture of a blocky runner in the
+  trail's colours with the trail sweeping out behind it (its halo and particles too), its boost ("x1.5 Stamina"), and
+  a big button (its price, Equip, or Equipped; for a pack's trail not owned yet, **In Packs**, which opens the shop at
+  its packs). The list is in `src/shared/Config/Trails.luau`; `StationService` draws them on characters.
 - **Sell**: sell 1 or all of a kind of egg from your inventory, for half its stamina requirement in dollars (a
   Forest Common egg sells for $25). Eggs already hatching in your pen are not for sale; pets sell from the Pets tab.
 - **Fuse machine**: three of the same pet go in, and an egg of that pet comes out, usually hatching a size bigger.
@@ -419,7 +431,7 @@ ones more rows, so none is emptier than the first.
 
 A bright, milky fog hangs over everything, like the owner's reference: close by is crisp, and from 80 studs away
 everything fades into pale white-blue, half gone by about 490 studs and lost in it by 900 (Lighting's own fog, set in
-studs by `MapService`; there is no `Atmosphere`, which would hide it). It turns deep blue at night
+studs by `MapService`; there is no `Atmosphere`, which would hide it). It turns a soft blue at night
 (`DayNightController`).
 
 **It winds** like a canyon: its centre line swings out to one side and back, or across from one side to the other
@@ -447,10 +459,15 @@ nearest where their jump will come down, allowing for the egg drifting sideways 
 (`src/shared/JumpAim.luau`). Once they are close to it, they are drawn onto it like a magnet, so a landing never has
 to be pixel-perfect; the circle tightens when it has hold of them.
 
-**Eggs.** Each runway cycle (5 minutes) is one day and one night (`src/shared/CycleClock.luau`): the sun rises as
-a cycle begins, the day lasts the 4 minutes 50 seconds the runway is open (long enough for an egg to roll right
-through the longest zone twice), and night falls as the runway closes, for the last 10 seconds before the next
-sunrise. At sunrise every zone rolls a lineup of eggs with its usual odds: one egg for every 75 studs the zone is long
+**Eggs.** Each runway cycle (5 minutes) is one day and one night (`src/shared/CycleClock.luau`): it is broad
+daylight as a cycle begins, and the sun crosses from morning (9 o'clock) to afternoon (4 o'clock) over the 4 minutes
+50 seconds the runway is open (long enough for an egg to roll right through the longest zone twice). As the runway
+closes, night falls in one second to a moonlit midnight (lighter than a real night: brighter ambient light and a
+little extra exposure), and the night wall springs up out of the ground just past the start zone
+(`HubLayout.NIGHT_WALL`: 136 studs wide, its ends tucked into the banks, 44 high), with a moon in the clouds and a
+countdown on both faces. Each device raises its own wall and works out the sky from the shared clock
+(`DayNightController`), so nothing is sent. Ten seconds later the next cycle begins: the wall is gone and it is day
+at once, with no dawn. At the start of each day every zone rolls a lineup of eggs with its usual odds: one egg for every 75 studs the zone is long
 (the table above), so the long zones are as full of eggs as the short ones. They appear on the ground at the start of
 the zone a few seconds apart (5 seconds, or less in the longest zones, so that the whole lineup is out within one
 lap), roll to a quarter of the way into the next zone (the last zone's into its first copy), fade out, and appear at
@@ -555,7 +572,8 @@ lune run tools/ui-preview trails
 Then open `tools/out/ui-preview.html`. The scenes are `hud`, `trails`, `trails-end` (the panel scrolled to the last
 trails), `sell`, `shop` (opening on the packs), `eggs` (the Eggs panel), `secret` (the shiny lines along the top
 when Secret and Eternal eggs spawn), `revive` (the revive offer after a missed leap), `stick` (the training stick's
-upgrade panel) and `training` (rolling on the stick, with a 2x boost and a bubble). It runs the game's own client scripts and draws their GUI objects in HTML, and the models in 3D previews as
+upgrade panel), `training` (rolling on the stick, with a 2x boost and a bubble) and `welcome` (the Welcome Back
+popup with offline earnings). It runs the game's own client scripts and draws their GUI objects in HTML, and the models in 3D previews as
 flat-shaded drawings: a close sketch, not Roblox's renderer (fonts and emoji are the browser's).
 
 ## Egg models
@@ -754,12 +772,19 @@ How the pieces talk to each other:
 lune run tests/run
 ```
 
+The whole run takes about 13 minutes, mostly the smoke tests. To run only some spec files, name them (any part of
+the file name):
+
+```bash
+lune run tests/run shared offline
+```
+
 There are two kinds:
 
 - **Rule tests** check the game's rules and numbers directly (config, egg movement, the runway cycle, riding,
   stamina, cracking, the banks, the endless last zone, closures, shop prices, settings, luck boosts, the training
-  stick's reps, bubbles, upgrades and rider's pose, packs, revives, and the leaderboards' rankings and where they
-  stand), and that every
+  stick's reps, bubbles, upgrades and rider's pose, packs, revives, offline earnings, and the leaderboards' rankings
+  and where they stand), and that every
   egg and pet model exists, is unique and has nothing floating loose, and that every egg stays within its part
   budget. Pets have none. They are also checked for the limbs their skeleton needs, and for differently coloured
   blocks sharing a face (which flicker in Roblox).

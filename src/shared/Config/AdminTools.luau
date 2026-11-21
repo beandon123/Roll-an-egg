@@ -24,6 +24,9 @@ AdminTools.MAX_STAMINA = 1e7
 AdminTools.DOLLAR_AMOUNTS = { 1e3, 1e6, 1e9 }
 AdminTools.MAX_DOLLARS = 1e15
 
+-- "Welcome back": shows the offline earnings popup as if the admin had been away this many seconds.
+AdminTools.OFFLINE_AWAY = 3600
+
 -- Server luck boosts the panel can start (they last as long as the shop's, Config/Shop.LUCK_DURATION).
 AdminTools.LUCK_MULTIPLIERS = { 2, 4 }
 

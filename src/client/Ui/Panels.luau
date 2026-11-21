@@ -734,13 +734,14 @@ local function panel(scope)
 				Size = UDim2.fromOffset(42, 42),
 				BackgroundColor3 = Theme.CORAL,
 				Font = Theme.FONT,
-				Text = "✕",
+				Text = "",
 				TextColor3 = WHITE,
 				TextSize = 22,
 				[OnEvent("Activated")] = function()
 					UiState.actions.openPanel("None")
 				end,
 				[Children] = {
+					Widgets.cross(scope, 20),
 					scope:New("UICorner")({ CornerRadius = UDim.new(0.5, 0) }),
 					scope:New("UIStroke")({
 						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,

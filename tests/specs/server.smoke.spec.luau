@@ -2297,6 +2297,125 @@ return function(harness)
 		end)
 	end)
 
+	describe("Server: offline earnings", function()
+		it("welcomes a player back with an hour of their pen's earnings, to claim at x1 or buy x3", function()
+			local session = startServer()
+			local now = session.clock
+			session.saved.Player_1 = {
+				Dollars = 100,
+				-- Away for two hours: only the first counts.
+				LastSeen = now - 7200,
+				Pets = {
+					{
+						uid = "earner",
+						kind = "Bear",
+						egg = "Bear",
+						zone = 1,
+						rarity = "Epic",
+						variant = "Normal",
+						inPen = true,
+						hatchedAt = 0,
+					},
+				},
+			}
+			local player = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local inventoryService =
+				session:require(session:service("ServerScriptService").Server.Services.InventoryService)
+			local income = inventoryService.GetIncome(player)
+			expect.truthy(income > 0, "the pen earns")
+			local shown = session:lastSent("OfflineEarnings", player).args[1]
+			expect.equal(shown.amount, math.floor(income * 3600))
+			expect.near(shown.away, 7200, 1)
+			local data = dataOf(session, 1)
+			expect.equal(data.Offline.amount, shown.amount)
+			expect.near(data.LastSeen, session.clock, 1)
+
+			-- Claim! pays it once and closes the popup.
+			local before = data.Dollars
+			session:fromClient("ClaimOffline", player)
+			expect.near(data.Dollars - before, shown.amount, income)
+			expect.equal(session:lastSent("OfflineEarnings", player).args[1], nil)
+			task.wait(SHOP_COOLDOWN)
+			before = data.Dollars
+			session:fromClient("ClaimOffline", player)
+			expect.near(data.Dollars, before, income, "only once")
+
+			-- Claim x3 (a Studio test purchase: it has no product ID yet) pays the other two thirds.
+			before = data.Dollars
+			session:fromClient("RequestPurchase", player, "OfflineTriple")
+			local result = purchaseResult(session, player)
+			expect.equal(result[1], "OfflineTriple")
+			expect.equal(result[2], true)
+			expect.near(data.Dollars - before, shown.amount * 2, income)
+			expect.equal(data.Offline.given, shown.amount * 3)
+			-- It is not offered again for the same earnings.
+			task.wait(SHOP_COOLDOWN)
+			session:fromClient("RequestPurchase", player, "OfflineTriple")
+			result = purchaseResult(session, player)
+			expect.equal(result[2], false)
+			expect.equal(result[3], "There's nothing to claim.")
+
+			-- Leaving saves when they were last seen.
+			session:fire(session:service("Players"), "PlayerRemoving", player)
+			expect.near(session.saved.Player_1.LastSeen, session.clock, 1)
+			expect.equal(#session.warnings, 0, "warnings: " .. table.concat(session.warnings, "; "))
+		end)
+
+		it("pays unclaimed earnings as the player leaves, and shows nothing to a new player", function()
+			local session = startServer()
+			session.saved.Player_1 = {
+				LastSeen = session.clock - 600,
+				Pets = {
+					{
+						uid = "earner",
+						kind = "Bear",
+						egg = "Bear",
+						zone = 1,
+						rarity = "Epic",
+						variant = "Normal",
+						inPen = true,
+						hatchedAt = 0,
+					},
+				},
+			}
+			local player = session:addPlayer(1, "Tester")
+			local newcomer = session:addPlayer(2, "Newcomer")
+			session:heartbeat(1 / 60)
+			local amount = session:lastSent("OfflineEarnings", player).args[1].amount
+			expect.truthy(amount > 0)
+			expect.equal(session:lastSent("OfflineEarnings", newcomer), nil, "nothing for a new player")
+			local before = dataOf(session, 1).Dollars
+			session:fire(session:service("Players"), "PlayerRemoving", player)
+			expect.truthy(session.saved.Player_1.Dollars >= before + amount, "paid on leaving")
+			expect.equal(session.saved.Player_1.Offline.given, amount)
+		end)
+
+		it("lets admins see the popup as if back from an hour away", function()
+			local session = startServer()
+			local player = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local ok, message = admin(session, player, "OfflineEarnings")
+			expect.equal(ok, false)
+			expect.equal(message, "Your pen earns nothing yet: put a pet in it first.")
+			table.insert(dataOf(session, 1).Pets, {
+				uid = "earner",
+				kind = "Bear",
+				egg = "Bear",
+				zone = 1,
+				rarity = "Epic",
+				variant = "Normal",
+				inPen = true,
+				hatchedAt = 0,
+			})
+			ok, message = admin(session, player, "OfflineEarnings")
+			expect.equal(ok, true, message)
+			local shown = session:lastSent("OfflineEarnings", player).args[1]
+			expect.truthy(shown.amount > 0)
+			expect.near(shown.away, 3600, 1)
+		end)
+	end)
+
 	describe("Server: shop", function()
 		it("grants Studio test purchases of items with no product ID yet", function()
 			local session = startServer()

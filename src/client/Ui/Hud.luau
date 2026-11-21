@@ -20,6 +20,7 @@ local StationPanels = require(script.Parent.StationPanels)
 local Theme = require(script.Parent.Theme)
 local TrainingUi = require(script.Parent.TrainingUi)
 local UiState = require(script.Parent.UiState)
+local WelcomeBack = require(script.Parent.WelcomeBack)
 local Widgets = require(script.Parent.Widgets)
 
 local Fusion = UiState.Fusion
@@ -673,8 +674,10 @@ function Hud.mount(playerGui: Instance)
 					-- Right edge: the Eggs, Pets and Ride tabs, and the panel they open.
 					Panels.build(scope),
 
-					-- Over everything: the revive offer after a missed leap.
+					-- Over everything: the revive offer after a missed leap, and the Welcome Back popup with the
+					-- offline earnings.
 					ReviveUi.build(scope),
+					WelcomeBack.build(scope),
 				},
 			}),
 		},

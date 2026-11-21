@@ -45,26 +45,58 @@ return function(harness)
 			local nightLength = CycleClock.CYCLE_LENGTH - dayLength
 			expect.near(dayLength, 290, 1e-9)
 			expect.near(nightLength, 10, 1e-9)
-			-- The sun rises as the cycle begins, is highest half way through the day, and sets as the runway closes.
-			expect.equal(CycleClock.clockTime(start), CycleClock.SUNRISE)
-			expect.near(CycleClock.clockTime(start + dayLength / 2), 12)
-			expect.near(CycleClock.clockTime(start + CycleClock.CLOSE_AT), CycleClock.SUNSET)
-			expect.near(CycleClock.clockTime(start + CycleClock.CLOSE_AT - 0.001), CycleClock.SUNSET, 1e-3)
-			-- Midnight comes halfway through the night (the clock runs 0 to 24, so a hair before midnight is nearly
-			-- 24), and the sun is back up as the next cycle begins.
-			local midnight = CycleClock.clockTime(start + dayLength + nightLength / 2)
-			expect.near(math.min(midnight, 24 - midnight), 0)
-			expect.truthy(CycleClock.clockTime(start + CycleClock.CLOSE_AT + 6) < CycleClock.SUNRISE)
-			-- (The whole night goes by in 10 seconds, so the clock is racing here.)
-			expect.near(CycleClock.clockTime(start + 299.999), CycleClock.SUNRISE, 0.01)
+			-- Morning as the cycle begins, past noon half way through, afternoon as the runway closes.
+			expect.equal(CycleClock.clockTime(start), CycleClock.MORNING)
+			expect.near(CycleClock.clockTime(start + dayLength / 2), (CycleClock.MORNING + CycleClock.AFTERNOON) / 2)
+			expect.near(CycleClock.clockTime(start + CycleClock.CLOSE_AT - 0.001), CycleClock.AFTERNOON, 1e-3)
+			expect.near(CycleClock.clockTime(start + CycleClock.CLOSE_AT), CycleClock.AFTERNOON)
+			-- Dusk takes NIGHTFALL seconds (1), then it is midnight for the rest of the night (the clock runs 0 to
+			-- 24, so a hair before midnight is nearly 24).
+			expect.equal(CycleClock.NIGHTFALL, 1)
+			local dusk = CycleClock.clockTime(start + CycleClock.CLOSE_AT + 0.5)
+			expect.truthy(dusk > CycleClock.AFTERNOON, "dusk")
+			for _, into in { 1, 3, 5, 9.9 } do
+				local midnight = CycleClock.clockTime(start + CycleClock.CLOSE_AT + into)
+				expect.near(math.min(midnight, 24 - midnight), 0, 1e-9, `midnight {into}s into the night`)
+			end
+			-- Morning again the moment the next cycle begins: no dawn.
+			expect.near(CycleClock.clockTime(start + 299.999), 0, 1e-9)
+			expect.equal(CycleClock.clockTime(start + 300), CycleClock.MORNING)
 
-			expect.equal(CycleClock.daylight(start + dayLength / 2), 1)
-			expect.equal(CycleClock.daylight(start + dayLength + nightLength / 2), 0)
-			expect.near(CycleClock.daylight(start), 0.5)
-			-- Broad daylight for most of the day: it only starts to fade in the last minute before the runway closes.
-			expect.equal(CycleClock.daylight(start + 60), 1)
-			expect.equal(CycleClock.daylight(start + CycleClock.CLOSE_AT - 60), 1)
-			expect.truthy(CycleClock.daylight(start + CycleClock.CLOSE_AT - 10) < 1)
+			-- Full daylight all day, from the first moment of the cycle to the last before the runway closes.
+			for _, second in { 0, 0.01, 60, 145, 289.99 } do
+				expect.equal(CycleClock.daylight(start + second), 1, `daylight at {second}s`)
+			end
+			-- Night falls in a second as the runway closes, and stays until the next cycle, which is day at once.
+			expect.near(CycleClock.daylight(start + CycleClock.CLOSE_AT + 0.5), 0.5)
+			expect.equal(CycleClock.daylight(start + CycleClock.CLOSE_AT + 1), 0)
+			expect.equal(CycleClock.daylight(start + 299.999), 0)
+			expect.equal(CycleClock.daylight(start + 300), 1)
+		end)
+
+		it("raises the night wall across the runway for the 10-second night, counting down to day", function()
+			local start = 300 * 12
+			-- Nowhere to be seen all day.
+			for _, second in { 0, 100, 289.99 } do
+				local rise, left = CycleClock.nightWall(start + second)
+				expect.equal(rise, 0, `rise at {second}s`)
+				expect.equal(left, 0, `seconds left at {second}s`)
+			end
+			-- Springs up over WALL_RISE seconds as the runway closes, counting the 10 seconds down.
+			local rise, left = CycleClock.nightWall(start + CycleClock.CLOSE_AT + CycleClock.WALL_RISE / 2)
+			expect.near(rise, 0.5)
+			expect.near(left, 10 - CycleClock.WALL_RISE / 2)
+			rise, left = CycleClock.nightWall(start + CycleClock.CLOSE_AT + 3)
+			expect.equal(rise, 1)
+			expect.near(left, 7)
+			expect.equal(math.ceil(left), 7, "shows 7s")
+			rise, left = CycleClock.nightWall(start + 299.5)
+			expect.equal(rise, 1)
+			expect.equal(math.ceil(left), 1, "shows 1s last")
+			-- Gone the moment the next cycle begins.
+			rise, left = CycleClock.nightWall(start + 300)
+			expect.equal(rise, 0)
+			expect.equal(left, 0)
 		end)
 
 		it("tells the HUD whether it is day, and how long until that changes", function()

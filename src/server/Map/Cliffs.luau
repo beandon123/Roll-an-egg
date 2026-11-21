@@ -120,7 +120,7 @@ function Cliffs.build(map: Instance): Folder
 	for index, terrace in HubLayout.TERRACES do
 		if terrace.tier == 1 or column == nil then
 			column = Instance.new("Model")
-			assert(column)
+			assert(column, "a new cliff column")
 			column.Name = "Cliff" .. index
 			column.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 			column.Parent = folder

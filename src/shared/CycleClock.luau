@@ -6,9 +6,11 @@
 -- Each cycle is CYCLE_LENGTH seconds (5 minutes): the runway is open for 4 minutes 50 seconds, showing a warning for
 -- the last WARNING_LENGTH seconds before it closes, then is closed for the final CLOSED_LENGTH seconds.
 --
--- Each cycle is also one day and one night. The sun rises as a cycle begins, which is when every zone rolls out its
--- fresh lineup of eggs. The day lasts as long as the runway is open (4 minutes 50 seconds); night falls as it
--- closes, and is over 10 seconds later, when the next cycle's sun rises.
+-- Each cycle is also one day and one night (decided). It is broad daylight the moment a cycle begins, which is when
+-- every zone rolls out its fresh lineup of eggs, and the sun crosses from morning to afternoon while the runway is
+-- open (4 minutes 50 seconds). Night falls in a second as it closes, a moonlit night rather than a dark one, while a
+-- wall rises across the mouth of the runway showing the seconds left (the client's DayNightController). Ten seconds
+-- later the next cycle begins, and it is day again at once.
 
 export type Phase = "Open" | "Warning" | "Closed"
 
@@ -32,9 +34,17 @@ CycleClock.WARNING_LENGTH = 10
 -- Seconds into a cycle when the runway closes.
 CycleClock.CLOSE_AT = CycleClock.CYCLE_LENGTH - CycleClock.CLOSED_LENGTH
 
--- The time of day (Lighting.ClockTime, in hours) at the start of a cycle and when night falls.
-CycleClock.SUNRISE = 6
-CycleClock.SUNSET = 18
+-- The time of day (Lighting.ClockTime, in hours) as a cycle begins, as the runway closes, and through the night.
+-- Both ends of the day are broad daylight, so the day starts and ends bright, with no dawn or sunset.
+CycleClock.MORNING = 9
+CycleClock.AFTERNOON = 16
+CycleClock.MIDNIGHT = 0
+-- How many seconds dusk takes once the runway closes; the rest of the closure is night. Dawn takes none: the next
+-- cycle begins in daylight.
+CycleClock.NIGHTFALL = 1
+-- How many seconds the wall across the mouth of the runway takes to rise out of the ground as night falls. It is
+-- gone the moment the next cycle begins.
+CycleClock.WALL_RISE = 0.6
 -- How much of each cycle is daytime: all the time the runway is open. The night is the closure.
 CycleClock.DAY_FRACTION = CycleClock.CLOSE_AT / CycleClock.CYCLE_LENGTH
 
@@ -82,18 +92,26 @@ function CycleClock.getState(serverTime: number): State
 	}
 end
 
--- The time of day at a moment, in hours from 0 to 24, for Lighting.ClockTime: sunrise as each cycle begins, sunset
--- DAY_FRACTION of the way through, and through the night to the next sunrise.
-function CycleClock.clockTime(serverTime: number): number
-	local u = CycleClock.getState(serverTime).elapsed / CycleClock.CYCLE_LENGTH
-	local dayHours = CycleClock.SUNSET - CycleClock.SUNRISE
-	local hours
-	if u < CycleClock.DAY_FRACTION then
-		hours = CycleClock.SUNRISE + dayHours * u / CycleClock.DAY_FRACTION
-	else
-		hours = CycleClock.SUNSET + (24 - dayHours) * (u - CycleClock.DAY_FRACTION) / (1 - CycleClock.DAY_FRACTION)
+-- How far night has fallen: 0 while the runway is open, rising to 1 over the first NIGHTFALL seconds of the
+-- closure, and 1 for the rest of it.
+local function nightness(state: State): number
+	if state.phase ~= "Closed" then
+		return 0
 	end
-	return hours % 24
+	return math.clamp((state.elapsed - CycleClock.CLOSE_AT) / CycleClock.NIGHTFALL, 0, 1)
+end
+
+-- The time of day at a moment, in hours from 0 to 24, for Lighting.ClockTime: MORNING as each cycle begins, on to
+-- AFTERNOON as the runway closes, then through dusk to MIDNIGHT in NIGHTFALL seconds, and midnight until the next
+-- cycle begins at MORNING again.
+function CycleClock.clockTime(serverTime: number): number
+	local state = CycleClock.getState(serverTime)
+	if state.phase ~= "Closed" then
+		local u = state.elapsed / CycleClock.CLOSE_AT
+		return CycleClock.MORNING + (CycleClock.AFTERNOON - CycleClock.MORNING) * u
+	end
+	local toMidnight = (CycleClock.MIDNIGHT - CycleClock.AFTERNOON) % 24
+	return (CycleClock.AFTERNOON + toMidnight * nightness(state)) % 24
 end
 
 -- Whether it is daytime at a moment, and the seconds until that changes: until sunset during the day, until the
@@ -107,12 +125,21 @@ function CycleClock.dayNight(serverTime: number): (boolean, number)
 	return false, state.untilNextCycle
 end
 
--- How bright the day is, from 0 (the middle of the night) to 1 (noon), for lighting that follows the sun.
+-- How bright it is, from 0 (night) to 1 (day), for lighting that follows the sun: 1 all the time the runway is
+-- open, fading to 0 as night falls, and 1 again the moment the next cycle begins.
 function CycleClock.daylight(serverTime: number): number
-	local hours = CycleClock.clockTime(serverTime)
-	-- Full daylight from two hours after sunrise to two hours before sunset; darkest at midnight.
-	local fromNoon = math.abs(hours - 12)
-	return math.clamp((8 - fromNoon) / 4, 0, 1)
+	return 1 - nightness(CycleClock.getState(serverTime))
+end
+
+-- The wall across the mouth of the runway at night: how far it has risen (0 = out of sight in the ground, 1 = all
+-- the way up), and the seconds left until it goes and the next cycle begins, which it shows. (0, 0) by day.
+function CycleClock.nightWall(serverTime: number): (number, number)
+	local state = CycleClock.getState(serverTime)
+	if state.phase ~= "Closed" then
+		return 0, 0
+	end
+	local rise = math.clamp((state.elapsed - CycleClock.CLOSE_AT) / CycleClock.WALL_RISE, 0, 1)
+	return rise, state.untilNextCycle
 end
 
 -- Which server event, if any, belongs to a cycle.

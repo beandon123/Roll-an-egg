@@ -164,6 +164,10 @@ local function loadPrices()
 			table.insert(wanted, { key = pack.id, id = pack.productId, infoType = Enum.InfoType.Product })
 		end
 	end
+	local triple = Shop.OfflineTriple
+	if triple.productId ~= 0 then
+		table.insert(wanted, { key = triple.id, id = triple.productId, infoType = Enum.InfoType.Product })
+	end
 
 	for _, item in wanted do
 		local ok, info = pcall(function()

@@ -218,6 +218,39 @@ function Widgets.button(scope, props)
 	})
 end
 
+-- A chunky white "x" drawn from two crossed bars outlined in navy, `size` pixels across (Roblox's rounded font has
+-- no "✕" character, so it cannot be text).
+function Widgets.cross(scope, size: number)
+	local bars = {}
+	local thickness = math.max(4, math.floor(size * 0.24))
+	local outline = math.max(2, math.floor(size * 0.09))
+	for _, layer in { { "Outline", Theme.INK, outline }, { "Bar", Theme.WHITE, 0 } } do
+		for _, angle in { 45, -45 } do
+			table.insert(
+				bars,
+				scope:New("Frame")({
+					Name = layer[1],
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromOffset(size + layer[3] * 2, thickness + layer[3] * 2),
+					Rotation = angle,
+					BackgroundColor3 = layer[2],
+					BorderSizePixel = 0,
+					[Children] = { Widgets.round(scope) },
+				})
+			)
+		end
+	end
+	return scope:New("Frame")({
+		Name = "Cross",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		[Children] = bars,
+	})
+end
+
 -- The "x" button in a panel's corner.
 function Widgets.closeButton(scope, onClose: () -> ())
 	return Widgets.button(scope, {
@@ -228,10 +261,7 @@ function Widgets.closeButton(scope, onClose: () -> ())
 		Color = Theme.CORAL,
 		Deep = Theme.CORAL_DEEP,
 		Radius = UDim.new(0.5, 0),
-		Text = "✕",
-		TextColor3 = Theme.WHITE,
-		TextSize = 28,
-		Stroke = 2.5,
+		Content = Widgets.cross(scope, 26),
 		OnActivated = onClose,
 	})
 end

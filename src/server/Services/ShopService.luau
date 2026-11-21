@@ -27,6 +27,7 @@ local Revives = require(script.Parent.Parent.Logic.Revives)
 
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
+local OfflineService = require(script.Parent.OfflineService)
 local RunwayService = require(script.Parent.RunwayService)
 local StationService = require(script.Parent.StationService)
 local TrainingService = require(script.Parent.TrainingService)
@@ -192,6 +193,10 @@ local function grant(player: Player, reward: Shop.Grant): string
 			table.remove(parts, 1)
 		end
 		return `{pack.name} unlocked! {table.concat(parts, ", ")}`
+	elseif reward.kind == "OfflineTriple" then
+		local message = OfflineService.Triple(player)
+		pushState(player)
+		return message
 	end
 	error(`unknown grant {reward.kind}`)
 end
@@ -309,6 +314,12 @@ local function onRequestPurchase(player: Player, itemId: unknown)
 			return
 		end
 		productId, reward = pack.productId, { kind = "Pack", packId = pack.id }
+	elseif itemId == Shop.OfflineTriple.id then
+		if not OfflineService.CanTriple(player) then
+			sendResult(player, itemId, false, "There's nothing to claim.")
+			return
+		end
+		productId, reward = Shop.OfflineTriple.productId, { kind = "OfflineTriple" }
 	else
 		local product = Shop.ProductsById[itemId]
 		if product == nil then
@@ -371,6 +382,8 @@ local function onDataLoaded(player: Player, _data)
 	ownedPasses[player] = {}
 	pushState(player)
 	checkPasses(player)
+	-- Only now: the x2 Dollars pass doubles offline earnings too.
+	OfflineService.Welcome(player)
 end
 
 local function onPassPurchaseFinished(player: Player, gamePassId: number, purchased: boolean)

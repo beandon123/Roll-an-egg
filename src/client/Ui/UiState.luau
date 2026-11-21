@@ -93,6 +93,9 @@ local UiState = {
 	reviveOffered = scope:Value(false),
 	reviveSeconds = scope:Value(0),
 	reviveLeft = scope:Value(0),
+	-- The Welcome Back popup's offline earnings ({ amount, away }: dollars, and seconds away), or nil when it is
+	-- closed (Ui/WelcomeBack).
+	offlineEarnings = scope:Value(nil :: { amount: number, away: number }?),
 	-- itemId (or "PenLevel<n>", "StickLevel<n>", "StaminaDoubling<n>") -> Robux price, once loaded from Roblox. Until then the shop
 	-- shows Config/Shop's.
 	prices = scope:Value({} :: { [string]: number }),
@@ -162,6 +165,9 @@ local UiState = {
 		-- Answers a revive offer (RideController).
 		useRevive = function() end,
 		declineRevive = function() end,
+		-- Takes the offline earnings at x1 ("Claim!", or closing the popup), or buys "Claim x3" (OfflineController).
+		claimOffline = function() end,
+		claimOfflineTriple = function() end,
 	},
 	-- The server's luck boosts (Shared/LuckBoost); the HUD works the timer out from these each frame.
 	luckBoosts = {} :: { { multiplier: number, endsAt: number } },

@@ -575,6 +575,16 @@ local function meTab(scope, run: Run)
 		}),
 		section(scope, "Dollars", "Dollars", 4, {
 			grid(scope, "Buttons", 1, 4, dollarButtons(scope, run)),
+			grid(scope, "Offline", 2, 1, {
+				button(scope, {
+					Name = "WelcomeBack",
+					LayoutOrder = 1,
+					Text = "Welcome back: show an hour of offline earnings",
+					OnClick = function()
+						run("OfflineEarnings")
+					end,
+				}),
+			}),
 		}),
 		section(scope, "Stick", "Training stick", 5, {
 			grid(scope, "Buttons", 1, 4, {

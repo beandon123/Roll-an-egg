@@ -62,7 +62,7 @@ Original theme, art, and creatures.
           7 studs tall
     - [ ] Fog like the owner's reference screenshots (decided): a bright, milky white-blue fog, crisp close by,
           the runway ahead fading into pale light from 80 studs and gone by 900 (decided: thinned from 40 and 600 on
-          21 Nov 2026); deep blue at night
+          21 Nov 2026); a soft blue at night
     - [ ] Natural, fairly large gaps in the walls (decided), looking out over a valley with a low railing across
           (built). Nothing on the runway kills (decided): steering an egg into a wall or a railing bounces it back,
           costing stamina and slowing it for a moment (built)
@@ -185,9 +185,13 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           8    Galaxy      Mythic      $100M    x18          + stars
           9    Rainbow     Eternal     $750M    x25          a wide rainbow, white halo, rainbow stars, light
 
-    - [ ] The stall's panel follows the owner's reference (the "Auras" panel, decided, built): a lavender header with
-          the title, a dark body, and a card per trail in a row that scrolls sideways, each in the trail's colours
-          with its name, "Lvl N" and rarity, a picture, "xN Stamina" on a dark strip, and a big green button
+    - [x] The stall's panel: the shared panel look with a card per trail in a row that scrolls sideways; the cards
+          follow the owner's second reference (decided 21 Nov 2026, replacing the "Auras" cards; built): a bright
+          card in the colour of the trail's rarity (grey Common, green Uncommon, blue Rare ...; a soft rainbow for
+          Eternal, proposed) with a faint pattern of blocks, the name and rarity in chunky white letters, a big 3D
+          picture of a blocky runner in the trail's colours with the trail sweeping out behind it, "xN Stamina" on a
+          dark strip, and a big green button
+    - [x] Trails keep boosting Max Stamina, not Speed as on the reference (decided 21 Nov 2026)
 
     - [ ] Trails stack with Max Stamina bought in the shop and its doublings (built: (base + bought) x doublings x
           packs x trail)
@@ -255,9 +259,17 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
 ### Runway Cycle (decided)
 - [ ] Every 5 min the runway closes for 10 s, then a new cycle starts with a fresh egg lineup (decided: 5 minutes,
       up from 3, with the bigger zones)
-- [ ] Each cycle is one day and night (decided): a day of 4 min 50 s, from sunrise as the cycle and its lineup begin
-      to sunset as the runway closes, then a night of 10 s, which is the closure (decided; night used to be the
-      last ~30% of the cycle); moonlit rather than dark
+- [ ] Each cycle is one day and night (decided): a day of 4 min 50 s while the runway is open, then a night of 10 s,
+      which is the closure (decided; night used to be the last ~30% of the cycle)
+    - [x] Day the moment the night's 10 s are up, with no dawn, and broad daylight all day (decided 21 Nov 2026;
+          built: the sun crosses from 9 to 4 o'clock); night falls in 1 s as the runway closes (proposed)
+    - [x] Night not that dark (decided 21 Nov 2026; built): a moonlit midnight with bright blue ambient light and a
+          little extra exposure
+    - [x] A wall rises across the mouth of the runway for the night (decided 21 Nov 2026, from the owner's
+          reference; built): a big white wall just past the start zone, its ends tucked into the banks, with a moon
+          in the clouds and the seconds until day ("7s") on both faces; it springs up out of the ground as night
+          falls, is solid so nobody sets off while the runway is closed, and is gone the moment day comes. Each
+          device raises its own from the shared clock (proposed: 136 x 44 studs)
 - [ ] 10 s on-screen warning before each closure (proposed)
 - [ ] At closing: every egg without a rider disappears; anyone riding stays on and keeps going; players stay on the track
     - [ ] An egg that loses its rider during the closure disappears too (proposed)
@@ -455,9 +467,16 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - [ ] Daily login streak rewards
 - [ ] Playtime gifts (5 / 10 / 20 / 30 min)
 - [ ] Daily quests (e.g., claim 5 eggs, win 2 duels, claim a Desert egg, hatch 2 Rares, get 3 Perfects in one duel)
-- [ ] Offline earnings (decided): you get the dollars your pets would have earned in your first hour offline, and no
-      dollars at all beyond that hour; a "Welcome back" summary shows what you got (eggs keep growing the whole time
-      you're away)
+- [x] Offline earnings (decided; built): you get the dollars your pets would have earned in your first hour offline,
+      and no dollars at all beyond that hour; a "Welcome back" summary shows what you got (eggs keep growing the whole
+      time you're away)
+    - [x] The summary is a "Welcome Back!" popup like the owner's reference (decided 21 Nov 2026; built): a treasure
+          chest heaped with cash, "OFFLINE EARNINGS:" and the amount in big gold letters, how long you were away,
+          a purple "Claim x3" (Robux) and a green "Claim!"
+    - [ ] Claim x3 costs 29 Robux, one developer product (proposed; the reference showed 27)
+    - [ ] Shown only after at least 1 minute away, so hopping servers shows nothing (proposed); the close button
+          claims at x1, and anything not claimed is paid when you leave, so nothing is lost (proposed)
+    - [ ] Earnings use what the pen earns as you come back, the x2 Dollars pass included (proposed)
 - [ ] Global leaderboards (decided 21 Nov 2026, from the owner's reference: the same three boards, in the game's
       own design; built): every server's best players, on three boards in a row beside the start zone facing into
       the hub
@@ -506,6 +525,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
     - [ ] Double Your Stamina (decided): a repeatable product; each purchase doubles Max Stamina, starting at x2, up to
           x1024 (ten doublings; the owner said "1096x", read as the nearest doubling); one developer product per step
     - [x] Revives (decided; built): +1, +5 and +15 (see Riding & Claiming)
+    - [x] Claim x3 on the Welcome Back popup: triples the offline earnings (decided 21 Nov 2026, from the owner's
+          reference; built; see Retention)
 - [x] Packs (decided 21 Nov 2026, from the owner's reference; built), at the top of the shop: one developer product
       each, a bundle at a big discount. Contents and prices proposed:
 

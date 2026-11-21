@@ -2016,38 +2016,63 @@ return function(harness)
 			expect.truthy(shell.Lid.CFrame.UpVector.Y < 0.6, "open")
 		end)
 
-		it("turns day to night with the runway cycle", function()
+		it("turns day to a moonlit night as the runway closes, with a wall across it counting down to day", function()
 			local session = startClient()
 			local Lighting = session:service("Lighting")
-			local CycleClock = session:require(session:service("ReplicatedStorage").Shared.CycleClock)
+			local workspace = session:service("Workspace")
+			local Shared = session:service("ReplicatedStorage").Shared
+			local CycleClock = session:require(Shared.CycleClock)
+			local HubLayout = session:require(Shared.HubLayout)
+			local Runway = session:require(Shared.Runway)
 			local cycle = CycleClock.CYCLE_LENGTH
 			local cycleStart = math.floor(session.clock / cycle) * cycle + cycle
-			session.clock = cycleStart - 1 / 60
-			session:renderFrame(1 / 60)
-			expect.near(Lighting.ClockTime, CycleClock.SUNRISE, 1e-3)
-			-- Noon is half way through the 4:50 day.
-			session.clock = cycleStart + 145 - 1 / 60
-			session:renderFrame(1 / 60)
-			expect.near(Lighting.ClockTime, 12, 1e-3)
-			local noonBrightness = Lighting.Brightness
-			-- A pale white-blue fog by day.
-			local noonFog = Lighting.FogColor
-			expect.truthy(noonFog.R > 0.8 and noonFog.B > 0.9, "pale fog by day")
-			-- The sun sets as the runway closes, 4:50 in; the afternoon light has already begun to fade.
-			session.clock = cycleStart + CycleClock.CLOSE_AT - 1 / 60
-			session:renderFrame(1 / 60)
-			expect.near(Lighting.ClockTime, CycleClock.SUNSET, 1e-3)
-			local sunsetBrightness = Lighting.Brightness
-			expect.truthy(sunsetBrightness < noonBrightness, "dimmer at sunset")
-			-- Midnight is half way through the 10-second night.
-			session.clock = cycleStart + CycleClock.CLOSE_AT + 5 - 1 / 60
-			session:renderFrame(1 / 60)
+			local function at(time: number)
+				session.clock = time - 1 / 60
+				session:renderFrame(1 / 60)
+			end
+
+			-- Broad daylight from the first moment of the cycle, and no wall.
+			at(cycleStart)
+			expect.near(Lighting.ClockTime, CycleClock.MORNING, 1e-3)
+			local dayBrightness = Lighting.Brightness
+			local dayFog = Lighting.FogColor
+			expect.truthy(dayFog.R > 0.8 and dayFog.B > 0.9, "pale fog by day")
+			expect.equal(workspace:FindFirstChild("NightWall"), nil)
+			-- Still broad daylight in the last moment before the runway closes.
+			at(cycleStart + CycleClock.CLOSE_AT - 0.05)
+			expect.near(Lighting.ClockTime, CycleClock.AFTERNOON, 1e-2)
+			expect.near(Lighting.Brightness, dayBrightness, 1e-6)
+			expect.equal(workspace:FindFirstChild("NightWall"), nil)
+
+			-- Three seconds into the night: midnight, dimmer than day but moonlit, not dark.
+			at(cycleStart + CycleClock.CLOSE_AT + 3)
 			expect.near(math.min(Lighting.ClockTime, 24 - Lighting.ClockTime), 0, 1e-3)
-			expect.truthy(Lighting.Brightness < sunsetBrightness, "darkest in the night")
-			expect.truthy(
-				Lighting.FogColor.B < 0.5 and Lighting.FogColor.B > Lighting.FogColor.R,
-				"deep blue fog by night"
+			expect.truthy(Lighting.Brightness < dayBrightness, "dimmer by night")
+			expect.truthy(Lighting.Brightness >= 1.5, "moonlit, not dark")
+			expect.truthy(Lighting.OutdoorAmbient.B > 0.7, "bright blue moonlight")
+			expect.truthy(Lighting.FogColor.B > Lighting.FogColor.R, "blue fog by night")
+			-- The wall stands across the mouth of the runway, solid, showing "7s" on both faces.
+			local wall = workspace:FindFirstChild("NightWall")
+			expect.truthy(wall, "night wall")
+			local panel = wall.Panel
+			expect.equal(panel.CanCollide, true)
+			expect.near(panel.CFrame.Position.Z, HubLayout.NIGHT_WALL.z, 1e-6)
+			expect.near(panel.Size.X, HubLayout.NIGHT_WALL.width, 1e-6)
+			expect.near(
+				panel.CFrame.Position.Y + panel.Size.Y / 2,
+				Runway.BASE_Y + HubLayout.NIGHT_WALL.height - 1,
+				1e-3
 			)
+			expect.equal(panel.FrontFace.Back.Countdown.Text, "7s")
+			expect.equal(panel.BackFace.Back.Countdown.Text, "7s")
+			at(cycleStart + CycleClock.CLOSE_AT + 9.5)
+			expect.equal(panel.FrontFace.Back.Countdown.Text, "1s")
+
+			-- Day again the moment the next cycle begins, and the wall is gone.
+			at(cycleStart + cycle)
+			expect.near(Lighting.ClockTime, CycleClock.MORNING, 1e-3)
+			expect.near(Lighting.Brightness, dayBrightness, 1e-6)
+			expect.equal(workspace:FindFirstChild("NightWall"), nil)
 		end)
 	end)
 
@@ -2558,19 +2583,21 @@ return function(harness)
 			local leaf = list.Leaf.Action
 			expect.equal(list.Leaf.TrailName.Text, "Leaf Trail")
 			expect.truthy(string.find(list.Leaf.Boost.Text, "x1.5</font> Stamina", 1, true), list.Leaf.Boost.Text)
-			expect.truthy(string.find(list.Leaf.Level.Text, "^Lvl 1 .*Common"), list.Leaf.Level.Text)
-			expect.truthy(string.find(list.Rainbow.Level.Text, "^Lvl 9 .*Eternal"), list.Rainbow.Level.Text)
-			-- The stall's nine cards and the packs' two, each with a picture of its trail; the plain first trail has no
-			-- particles in it.
+			expect.equal(list.Leaf.Rarity.Text, "Common")
+			expect.equal(list.Rainbow.Rarity.Text, "Eternal")
+			-- The stall's nine cards and the packs' two, each with a 3D picture of a runner and its trail; the plain
+			-- first trail has no particles in it.
 			local cards = 0
 			for _, child in list:GetChildren() do
 				if child:IsA("Frame") and child:FindFirstChild("Picture") then
 					cards += 1
+					expect.equal(child.Picture.ClassName, "ViewportFrame")
+					expect.equal(#child.Picture.Runner:GetChildren(), 6, "torso, head, two arms, two legs")
 				end
 			end
 			expect.equal(cards, 11)
 			-- A pack's trail is not for sale here: its button opens the shop at the packs.
-			expect.truthy(string.find(list.Molten.Level.Text, "^Pack .*Mythic"), list.Molten.Level.Text)
+			expect.equal(list.Molten.Rarity.Text, "Mythic · Packs only")
 			expect.equal(buttonText(list.Crystal.Action), "🎁 In Packs")
 			session:fire(list.Crystal.Action, "Activated")
 			expect.equal(hud(parts).ShopPanel.Visible, true)
@@ -2628,6 +2655,43 @@ return function(harness)
 			click(session, list.Sunbeam.Action)
 			expect.equal(#session:sent("EquipTrail", "server"), 1)
 			expect.equal(#session:sent("BuyTrail", "server"), 2)
+		end)
+
+		it("welcomes a player back with their offline earnings, to claim or triple", function()
+			local session, parts = startClient()
+			local root = hud(parts)
+			expect.equal(root.WelcomeBack.Visible, false)
+			session:fromServer("OfflineEarnings", { amount = 153.5e9, away = 3 * 3600 })
+			session:renderFrame(1 / 60)
+			local card = root.WelcomeBack.Card
+			expect.equal(root.WelcomeBack.Visible, true)
+			expect.equal(card.Heading.Text, "OFFLINE EARNINGS:")
+			expect.equal(card.Amount.Text, "$153B")
+			expect.equal(card.Away.Text, "You were away 3h 0m (your first hour counts)")
+			expect.truthy(string.find(card.Price.Label.Text, "29", 1, true), card.Price.Label.Text)
+			expect.equal(buttonText(card.ClaimTriple), "Claim x3")
+			-- Claim x3 asks the server for Roblox's purchase prompt; the popup stays until the purchase goes through.
+			click(session, card.ClaimTriple)
+			expect.equal(session:lastSent("RequestPurchase", "server").args[1], "OfflineTriple")
+			expect.equal(root.WelcomeBack.Visible, true)
+			-- Claim! takes them at x1 and closes it.
+			click(session, card.Claim)
+			expect.equal(#session:sent("ClaimOffline", "server"), 1)
+			expect.equal(root.WelcomeBack.Visible, false)
+			-- So does the close button.
+			session:fromServer("OfflineEarnings", { amount = 500, away = 600 })
+			session:renderFrame(1 / 60)
+			expect.equal(card.Away.Text, "Your pets earned this in the 10m you were away")
+			click(session, card.TitleBar.Close)
+			expect.equal(#session:sent("ClaimOffline", "server"), 2)
+			expect.equal(root.WelcomeBack.Visible, false)
+			-- The server closes it once a Claim x3 purchase has paid.
+			session:fromServer("OfflineEarnings", { amount = 500, away = 600 })
+			session:renderFrame(1 / 60)
+			expect.equal(root.WelcomeBack.Visible, true)
+			session:fromServer("OfflineEarnings", nil)
+			session:renderFrame(1 / 60)
+			expect.equal(root.WelcomeBack.Visible, false)
 		end)
 
 		it("lists the player's eggs at the Sell stall and sells them", function()

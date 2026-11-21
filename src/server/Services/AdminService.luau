@@ -31,6 +31,7 @@ local Admins = require(script.Parent.Parent.Config.Admins)
 local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
 local InventoryService = require(script.Parent.InventoryService)
+local OfflineService = require(script.Parent.OfflineService)
 local RunwayService = require(script.Parent.RunwayService)
 local ShopService = require(script.Parent.ShopService)
 local ShowroomService = require(script.Parent.ShowroomService)
@@ -565,6 +566,19 @@ commands.Dollars = function(player, args)
 	end
 	ShopService.RefreshPlayer(player)
 	return true, `You have ${NumberFormat.abbreviate(math.floor(data.Dollars))}.`
+end
+
+-- As if the player had just come back after an hour away: shows the Welcome Back popup with what their pen earned
+-- (nothing is saved in Studio, so a play test never sees it otherwise).
+commands.OfflineEarnings = function(player)
+	if DataService.GetData(player) == nil then
+		return false, "Your data has not loaded yet."
+	end
+	local earned = OfflineService.PretendAway(player, AdminTools.OFFLINE_AWAY)
+	if earned <= 0 then
+		return false, "Your pen earns nothing yet: put a pet in it first."
+	end
+	return true, `Welcome back! Your pets earned ${NumberFormat.abbreviate(earned)}.`
 end
 
 commands.Teleport = function(player, args)

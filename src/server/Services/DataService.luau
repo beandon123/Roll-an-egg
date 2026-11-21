@@ -59,6 +59,10 @@ local TEMPLATE = {
 	PackStamina = 1,
 	-- Every pet and variant the player has ever had ("Fox/Gold" -> true), for the Top Collectors board.
 	Discovered = {},
+	-- Offline earnings (Logic/Offline): when the player was last in a server (server time; 0 = never), and their
+	-- latest earnings from time away: what they earned, how much has been paid, and how long they were away.
+	LastSeen = 0,
+	Offline = { amount = 0, given = 0, away = 0 },
 	Stats = {
 		EggsClaimed = 0,
 		EggsSold = 0,

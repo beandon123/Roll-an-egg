@@ -91,6 +91,6 @@ selene src tests
 
 ## Not built yet
 
-From `README.md` and `docs/REQUEST.md`: egg duels (PvP), other upgrades, offline earnings, teleport pads, the Titan
+From `README.md` and `docs/REQUEST.md`: egg duels (PvP), other upgrades, teleport pads, the Titan
 Egg event, the tutorial, the Growing Eggs menu with Grow All and Skip, and sound beyond the Secret egg alert. Fusing
 has tested rules (`src/server/Logic/Fuse.luau`) but no working machine in the game yet.

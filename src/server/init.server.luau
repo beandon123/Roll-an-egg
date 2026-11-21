@@ -13,6 +13,7 @@ local ORDER = {
 	"PlotService",
 	"MountService",
 	"InventoryService",
+	"OfflineService",
 	"EggToolService",
 	"TrainingService",
 	"ShopService",

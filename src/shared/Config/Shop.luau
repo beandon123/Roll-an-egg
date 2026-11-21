@@ -17,6 +17,11 @@ export type Grant =
 	| { kind: "StaminaDoubling" }
 	| { kind: "Revives", amount: number }
 	| { kind: "Pack", packId: string }
+	| { kind: "OfflineTriple" }
+
+-- "Claim x3" on the Welcome Back popup (Logic/Offline): pays a player's offline earnings three times over instead of
+-- once. A developer product, like the rest, but never shown in the shop itself.
+export type OfflineTriple = { id: string, productId: number, robux: number }
 
 -- A developer product: bought with Robux, can be bought again.
 export type Product = {
@@ -320,6 +325,9 @@ local packs: { Pack } = {
 	},
 }
 
+-- "Claim x3" for offline earnings (proposed price, like the owner's reference).
+Shop.OfflineTriple = { id = "OfflineTriple", productId = 0, robux = 29 } :: OfflineTriple
+
 Shop.Products = products
 Shop.Passes = passes
 Shop.PenLevels = penLevels
@@ -396,6 +404,9 @@ function Shop.rewardForProductId(productId: number): (Grant?, string?)
 		if pack.productId == productId then
 			return { kind = "Pack", packId = pack.id }, pack.id
 		end
+	end
+	if Shop.OfflineTriple.productId == productId then
+		return { kind = "OfflineTriple" }, Shop.OfflineTriple.id
 	end
 	return nil, nil
 end

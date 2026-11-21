@@ -71,6 +71,12 @@ HubLayout.LENGTH = LENGTH
 -- The walkable hub ground. Invisible walls run round its edge, leaving only the runway open.
 HubLayout.GROUND = { x = 0, z = -LENGTH / 2, sizeX = HALF_WIDTH * 2, sizeZ = LENGTH } :: Rect
 
+-- The wall that rises across the mouth of the runway at night while the runway is closed (decided, from the owner's
+-- reference), showing a moon and the seconds until day: just past the start zone, as wide as the runway with its
+-- ends tucked into the banks, and solid, so nobody sets off until it goes. Each device raises its own (the client's
+-- DayNightController) from the shared clock (Shared/CycleClock.nightWall). `z` is the middle of its thickness.
+HubLayout.NIGHT_WALL = { z = 1.5, width = Runway.START_WIDTH + 16, height = 44, thickness = 3 }
+
 ----------------------------------------------------------------------------------------------------------------
 -- Stations: in the plaza between the plots, on the way from the plots to the runway.
 

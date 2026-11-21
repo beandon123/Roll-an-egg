@@ -39,6 +39,7 @@ local EVENTS = {
 	"TrainingBoost", -- (endsAt): the bubble was tapped in time; reps count double until endsAt
 	"ReviveOffer", -- (endsAt or nil): the player may use a revive until endsAt (server time); nil: they have none
 	"Revived", -- (revivesLeft): a revive was used; the player's device puts them back in the air above an egg
+	"OfflineEarnings", -- ({ amount, away } or nil): show the Welcome Back popup (Logic/Offline); nil: close it, paid
 	-- Player -> server
 	"RequestMount", -- (eggId)
 	"RequestDismount", -- ()
@@ -57,6 +58,7 @@ local EVENTS = {
 	"MissedLeap", -- (): the player's device saw them miss their leap; asks for a revive offer (Logic/Revives)
 	"UseRevive", -- (): yes, use a revive
 	"DeclineRevive", -- (): no thanks; go back to the hub
+	"ClaimOffline", -- (): take the offline earnings at x1 ("Claim!" on the Welcome Back popup, or closing it)
 }
 
 -- Frequent messages where a lost one does not matter, because a newer one follows.

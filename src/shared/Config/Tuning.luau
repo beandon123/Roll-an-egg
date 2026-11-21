@@ -146,6 +146,14 @@ Tuning.HIT_GRAZE = 0.6
 -- How many times as fast eggs hatch while the runway is closed.
 Tuning.HATCH_BOOST = 30
 
+-- Offline earnings (Logic/Offline). Coming back, a player gets the dollars their pen would have earned in their first
+-- OFFLINE_CAP seconds away (decided: one hour, and nothing for any time beyond it), shown in a "Welcome Back!" popup,
+-- as long as they were away at least OFFLINE_MIN_AWAY seconds (proposed, so hopping servers shows no popup).
+-- "Claim x3", a Robux product (Config/Shop), pays OFFLINE_CLAIM_MULTIPLIER times as much.
+Tuning.OFFLINE_CAP = 3600
+Tuning.OFFLINE_MIN_AWAY = 60
+Tuning.OFFLINE_CLAIM_MULTIPLIER = 3
+
 -- Characters
 Tuning.RESPAWN_TIME = 2
 -- A character this many studs below the runway surface has fallen out of the world and starts again at the hub.
