@@ -171,7 +171,7 @@ is listed in `src/server/Config/Admins.luau`. The server checks every command, s
 | Tab | What it does |
 | --- | --- |
 | Eggs | Pick a zone, then **Drop** any of its eggs on the runway or **Give** it to your inventory. Eggs drop in front of you (on the runway) or at the start of their zone. Drop a random egg, every egg of the zone, or clear the runway. |
-| Pets | Pick a zone, then **Spawn** any of its pets next to you or **Give** it to your inventory. Stand all of the zone's pets in front of you, or remove the ones you spawned. |
+| Pets | Pick a zone and a mutation (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal), then **Spawn** any of the zone's pets next to you or **Give** it to your inventory, in that mutation. Stand all of the zone's pets in front of you (in that mutation too), or remove the ones you spawned. |
 | Me | **Fly** (move to fly where the camera looks; Space or E to rise, Q or Ctrl to sink) at 40 to 320 studs a second. Walk speed. Stamina: Max x5, 10M, refill, and reset (back to 100 plus what you bought in the shop and trained). Dollars: add $1K, $1M or $1B, or reset to 0. Training stick: a tier down or up, the last tier, or clear the Max Stamina trained on it. What is in your inventory, clearing it, and **Hatch eggs now** (finishes every egg hatching in your pen). |
 | Events | Start or stop an **Egg Avalanche**. Close the runway now, or open it now (skipping the rest of a closure). |
 | Teleport | The hub, the **Model Showroom**, the end of the last zone, the start of any zone, or any other player. |
@@ -218,7 +218,7 @@ extra time is kept when the next cycle starts. When an egg hatches it bursts ope
 mutation: **Gold** (8%, shiny gold), **Diamond** (4%, bright icy-blue glass) or **Rainbow** (1%, every
 colour from a teal tail through blue, purple and red to a green head). Each sparkles, is worth 1.5, 3 or 10 times as
 much, and is a little faster to ride (`src/shared/PetVariants.luau` draws them; the odds are in
-`Config/Economy`). Silver is shelved: it no longer hatches, but Silver pets already saved keep it (worth 2 times).
+`Config/Economy`). Silver was removed: any Silver pets already saved turn Gold.
 Two more mutations never hatch and only come with the shop's packs: **Molten** (black obsidian whose pale markings
 glow like lava, shedding embers) and **Crystal** (see-through cyan glass, sparkling), each worth 10 times as much
 and the fastest to ride.

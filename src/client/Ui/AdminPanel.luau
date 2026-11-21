@@ -1,7 +1,8 @@
 -- The admin panel, built with Fusion: an ADMIN button at the top right (for admins only) that opens a window with
 -- five tabs.
 --     Eggs      drop any egg on the runway, in front of you or at its zone's chute, or put it in your inventory
---     Pets      spawn any pet next to you, stand a whole zone's pets in front of you, or put a pet in your inventory
+--     Pets      spawn any pet next to you, stand a whole zone's pets in front of you, or put a pet in your inventory,
+--               in the mutation picked (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal)
 --     Me        flight, walk speed, stamina, and what is in your inventory
 --     Events    start or stop an Egg Avalanche; close or open the runway now
 --     Teleport  the hub, the Model Showroom, the end cliff, any zone, any other player
@@ -343,9 +344,18 @@ local function eggsTab(scope, run: Run)
 end
 
 local function petsTab(scope, run: Run)
+	local mutations = {}
+	for _, mutation in AdminTools.MUTATIONS do
+		table.insert(mutations, { text = mutation, value = mutation })
+	end
 	return {
 		section(scope, "Zone", "Zone", 1, { zonePicker(scope, 1, AdminState.petZone) }),
-		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 2, {
+		section(scope, "Mutation", "Mutation: the pets below are given and spawned in it", 2, {
+			choices(scope, "Mutations", 1, mutations, AdminState.petMutation, function(value)
+				AdminState.petMutation:set(value)
+			end),
+		}),
+		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 3, {
 			scope:Computed(function(use, inner)
 				local zone = Zones.List[use(AdminState.petZone)]
 				local rows = {}
@@ -355,7 +365,7 @@ local function petsTab(scope, run: Run)
 						{
 							text = "Give",
 							onClick = function()
-								run("GivePet", { pet = entry.pet })
+								run("GivePet", { pet = entry.pet, mutation = peek(AdminState.petMutation) })
 							end,
 						},
 					}
@@ -363,7 +373,7 @@ local function petsTab(scope, run: Run)
 						table.insert(buttons, 1, {
 							text = "Spawn",
 							onClick = function()
-								run("SpawnPet", { pet = entry.pet })
+								run("SpawnPet", { pet = entry.pet, mutation = peek(AdminState.petMutation) })
 							end,
 						})
 					end
@@ -381,14 +391,17 @@ local function petsTab(scope, run: Run)
 				return rows
 			end),
 		}),
-		section(scope, "PetActions", "Pets in the world", 3, {
+		section(scope, "PetActions", "Pets in the world", 4, {
 			grid(scope, "Buttons", 1, 2, {
 				button(scope, {
 					Name = "ShowZone",
 					LayoutOrder = 1,
 					Text = "Show this zone's pets",
 					OnClick = function()
-						run("ShowZonePets", { zone = peek(AdminState.petZone) })
+						run(
+							"ShowZonePets",
+							{ zone = peek(AdminState.petZone), mutation = peek(AdminState.petMutation) }
+						)
 					end,
 				}),
 				button(scope, {

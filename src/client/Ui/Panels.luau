@@ -39,7 +39,6 @@ local PETS_COLOR = Theme.YOLK_DEEP
 local RIDE_COLOR = Theme.GREEN
 
 local MUTATION_COLORS = {
-	Silver = Color3.fromRGB(214, 222, 236),
 	Gold = Color3.fromRGB(255, 205, 70),
 	Diamond = Color3.fromRGB(150, 235, 255),
 	Rainbow = Color3.fromRGB(255, 120, 200),

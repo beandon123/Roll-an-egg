@@ -19,6 +19,8 @@ local AdminState = {
 	-- The zone picked on the Eggs and Pets tabs.
 	eggZone = scope:Value(1),
 	petZone = scope:Value(1),
+	-- The mutation the Pets tab gives and spawns pets in (Config/AdminTools.MUTATIONS).
+	petMutation = scope:Value("Normal"),
 	-- Where eggs drop: "Here" (in front of you, on the runway) or "Chute" (their zone's chute).
 	dropWhere = scope:Value("Here"),
 

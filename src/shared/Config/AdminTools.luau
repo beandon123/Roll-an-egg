@@ -35,6 +35,10 @@ AdminTools.MAX_INVENTORY = 500
 -- Most pets spawned in the world at once; the oldest go first.
 AdminTools.MAX_SPAWNED_PETS = 40
 
+-- The mutations the Pets tab can give and spawn pets in: Normal, the ones that hatch, and the shop packs' ones. Each
+-- must be a variant in Config/Economy (the server checks, and so do the tests).
+AdminTools.MUTATIONS = { "Normal", "Gold", "Diamond", "Rainbow", "Molten", "Crystal" }
+
 -- Where a teleport can go, besides a zone (by number) and another player.
 AdminTools.PLACES = { "Hub", "Showroom", "Cliff" }
 

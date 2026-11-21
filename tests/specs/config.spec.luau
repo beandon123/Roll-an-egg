@@ -268,6 +268,17 @@ return function(harness)
 			end
 			expect.truthy(AdminTools.MAX_STAMINA >= hungriest, "enough for the hungriest egg")
 		end)
+
+		it("offers every mutation, and only real ones, for the pets it gives and spawns", function()
+			local PetTraits = harness.load("src/shared/Config/PetTraits")
+			expect.equal(AdminTools.MUTATIONS[1], "Normal", "Normal first, the default")
+			for _, mutation in AdminTools.MUTATIONS do
+				expect.truthy(PetTraits.isVariant(mutation), mutation)
+			end
+			for _, variant in PetTraits.Variants do
+				expect.truthy(table.find(AdminTools.MUTATIONS, variant), "offers " .. variant)
+			end
+		end)
 	end)
 
 	describe("Shop", function()

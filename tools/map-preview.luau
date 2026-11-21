@@ -96,7 +96,7 @@ local showcase = {
 		pets = {
 			{ "Bear", "Gold" },
 			{ "Fox", "Normal" },
-			{ "Owl", "Silver" },
+			{ "Owl", "Diamond" },
 			{ "MossStag", "Normal" },
 			{ "Bunny", "Rainbow" },
 		},
@@ -110,7 +110,7 @@ local showcase = {
 			{ "SabertoothCat", "Gold" },
 			{ "WoollyMammoth", "Normal" },
 			{ "Meerkat", "Rainbow" },
-			{ "Reindeer", "Silver" },
+			{ "Reindeer", "Diamond" },
 			{ "Yeti", "Normal" },
 		},
 	},

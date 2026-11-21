@@ -2,7 +2,7 @@
 -- The rules for a player's eggs, pen and pets, working on their saved data:
 --     Eggs      eggs claimed on the runway, waiting in the inventory
 --     Hatching  eggs put down in the player's pen, hatching on a timer (Shared/HatchMath)
---     Pets      what has hatched: each Normal, Silver, Gold or Rainbow, in the pen or not
+--     Pets      what has hatched: each Normal or a mutation (Gold, Diamond, Rainbow), in the pen or not
 --     PenLevel  how big the pen is: how many eggs can hatch at once and how many pets it holds (Shared/Plots)
 --     Dollars   earned by pets in the pen and by selling pets; spent on a bigger pen (Shared/PetWorth)
 --     Mount     the pet the player rides (its uid, or "" for none)
@@ -116,10 +116,14 @@ function Hatchery.migrate(data: Data, savedVersion: number?)
 		data.Dollars += data.Coins
 		data.Coins = nil
 	end
-	-- Pets from before variants are Normal; from before choosing, the best of them go in the pen.
+	-- Pets from before variants are Normal; Silver was removed (decided 21 Nov 2026), so Silver pets become Gold, the
+	-- nearest mutation; from before choosing, the best of them go in the pen.
 	local choosing = false
 	for _, pet in data.Pets do
 		pet.variant = pet.variant or "Normal"
+		if pet.variant == "Silver" then
+			pet.variant = "Gold"
+		end
 		if pet.inPen == nil then
 			pet.inPen = false
 			choosing = true
@@ -127,6 +131,20 @@ function Hatchery.migrate(data: Data, savedVersion: number?)
 	end
 	if choosing then
 		Hatchery.equipBest(data)
+	end
+	-- Silver pets in the collection count as Gold ones now.
+	if data.Discovered then
+		local silver = {}
+		for key in data.Discovered do
+			local kind = string.match(key, "^(.+)/Silver$")
+			if kind then
+				table.insert(silver, kind)
+			end
+		end
+		for _, kind in silver do
+			data.Discovered[`{kind}/Silver`] = nil
+			data.Discovered[`{kind}/Gold`] = true
+		end
 	end
 	-- Saves from before the collection count it from the pets they have.
 	for _, pet in data.Pets do
@@ -282,7 +300,8 @@ local function penCount(data: Data): number
 end
 
 -- Hatches an egg: it leaves the pen and its pet joins the player's pets, Normal or (by `variantRoll`, a random
--- number in [0, 1)) Silver, Gold or Rainbow. A new pet goes straight into the pen if there is room. Returns it.
+-- number in [0, 1)) a Gold, Diamond or Rainbow mutation. A new pet goes straight into the pen if there is room.
+-- Returns it.
 function Hatchery.hatch(data: Data, entry: Incubating, now: number, petUid: string, variantRoll: number): Pet?
 	local index = table.find(data.Hatching, entry)
 	if index == nil then

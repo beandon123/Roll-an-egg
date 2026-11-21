@@ -1,6 +1,5 @@
--- How the mutations look (Gold, Diamond and Rainbow, rolled when a pet hatches; Silver is shelved but drawn for pets
--- that already have it): every block of the pet is recoloured, keeping its light and shade so the pet's markings
--- still show, and dark details (eyes, nostrils) stay dark. Gold is shiny gold; Diamond is bright icy white glass;
+-- How the mutations look (Gold, Diamond and Rainbow, rolled when a pet hatches): every block of the pet is
+-- recoloured, keeping its light and shade so the pet's markings still show, and dark details (eyes, nostrils) stay dark. Gold is shiny gold; Diamond is bright icy white glass;
 -- Rainbow runs through every colour from tail to nose (teal, blue, purple, red, then green at the head, like the
 -- owner's reference). All three glint.
 -- The pack-only variants (Config/Shop's packs) go further: a Molten pet is black obsidian whose lighter markings
@@ -14,7 +13,6 @@ local KEEP_DARK = 0.12
 -- On a Molten pet, blocks at least this light (pale markings, bellies, muzzles) glow as lava; the rest is obsidian.
 local MOLTEN_LAVA_FROM = 0.72
 
-local SILVER = Color3.fromRGB(206, 212, 224)
 local GOLD = Color3.fromRGB(255, 196, 58)
 local DIAMOND = Color3.fromRGB(176, 226, 255)
 -- Where a Rainbow pet's colours start at its tail (teal), and how far round the colour wheel they turn by its nose
@@ -43,10 +41,7 @@ function PetVariants.tint(color: Color3, variant: string?, along: number): Color
 	end
 	-- Light and shade from the original, from 0.55 (dark) to 1.15 (light).
 	local shade = 0.55 + 0.6 * light
-	if variant == "Silver" then
-		return Color3.new(math.min(1, SILVER.R * shade), math.min(1, SILVER.G * shade), math.min(1, SILVER.B * shade))
-			:Lerp(color, 0.15)
-	elseif variant == "Gold" then
+	if variant == "Gold" then
 		return Color3.new(math.min(1, GOLD.R * shade), math.min(1, GOLD.G * shade), math.min(1, GOLD.B * shade))
 	elseif variant == "Diamond" then
 		-- Icy white-blue, its lightest blocks almost pure white, like facets catching the light.
@@ -82,9 +77,7 @@ end
 
 -- How shiny a variant's blocks are.
 function PetVariants.reflectance(variant: string?): number
-	if variant == "Silver" then
-		return 0.2
-	elseif variant == "Gold" then
+	if variant == "Gold" then
 		return 0.25
 	elseif variant == "Diamond" then
 		return 0.35

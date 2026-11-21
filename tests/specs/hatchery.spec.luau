@@ -173,8 +173,6 @@ return function(harness)
 			expect.equal(PetWorth.income({ zone = 1, rarity = "Common", variant = "Gold" }), 1.5)
 			expect.equal(PetWorth.income({ zone = 1, rarity = "Common", variant = "Diamond" }), 3)
 			expect.equal(PetWorth.income({ zone = 1, rarity = "Common", variant = "Rainbow" }), 10)
-			-- Silver is shelved, but pets that already have it keep their worth.
-			expect.equal(PetWorth.income({ zone = 1, rarity = "Common", variant = "Silver" }), 2)
 			expect.equal(PetWorth.sellPrice({ zone = 1, rarity = "Common" }), Economy.SELL_SECONDS)
 		end)
 
@@ -265,6 +263,40 @@ return function(harness)
 			expect.equal(#data.Hatching, 2)
 		end)
 
+		it("turns an older save's Silver pets, now removed, into Gold ones, in the collection too", function()
+			local data = {
+				Pets = {
+					{
+						uid = "s",
+						kind = "Owl",
+						egg = "Owl",
+						zone = 1,
+						rarity = "Rare",
+						variant = "Silver",
+						inPen = true,
+					},
+					{
+						uid = "n",
+						kind = "Fox",
+						egg = "Fox",
+						zone = 1,
+						rarity = "Epic",
+						variant = "Normal",
+						inPen = true,
+					},
+				},
+				Discovered = { ["Owl/Silver"] = true, ["Bear/Silver"] = true, ["Fox/Normal"] = true },
+			}
+			Hatchery.migrate(data, 3)
+			expect.equal(data.Pets[1].variant, "Gold")
+			expect.equal(data.Pets[2].variant, "Normal")
+			expect.equal(data.Discovered["Owl/Silver"], nil)
+			expect.equal(data.Discovered["Bear/Silver"], nil, "a sold Silver pet")
+			expect.truthy(data.Discovered["Owl/Gold"] and data.Discovered["Bear/Gold"], "counted as Gold")
+			expect.equal(Hatchery.discoveredCount(data), 3)
+			expect.equal(PetWorth.variant("Silver").name, "Normal", "Silver is no longer a mutation")
+		end)
+
 		it("moves an older save's eggs and pets from the Ocean on one zone along, past the new Jungle", function()
 			local function save()
 				return {
@@ -337,7 +369,7 @@ return function(harness)
 			expect.truthy(Hatchery.place(data, "egg3", 30, 0, OPEN))
 		end)
 
-		it("hatches an egg into its pet when its time is up, sometimes Silver, Gold or Rainbow", function()
+		it("hatches an egg into its pet when its time is up, sometimes a Gold, Diamond or Rainbow mutation", function()
 			local data = newData()
 			addEgg(data, "a", 1, "Common", "Leafy")
 			local entry = Hatchery.place(data, "a", 20, 0, OPEN)
@@ -402,7 +434,7 @@ return function(harness)
 
 		it("sells pets for dollars", function()
 			local data = newData()
-			local sold = pet("p", "Epic", 1, "Silver", true)
+			local sold = pet("p", "Epic", 1, "Gold", true)
 			table.insert(data.Pets, sold)
 			data.Mount = "p"
 			local price = Hatchery.sell(data, "p")

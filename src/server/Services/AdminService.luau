@@ -20,6 +20,7 @@ local Net = require(Shared.Net)
 local PetModels = require(Shared.PetModels)
 local PetRig = require(Shared.PetRig)
 local NumberFormat = require(Shared.NumberFormat)
+local PetTraits = require(Shared.Config.PetTraits)
 local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
 local Shop = require(Shared.Config.Shop)
@@ -112,6 +113,23 @@ end
 
 local function isString(value: any): boolean
 	return typeof(value) == "string" and #value <= 100
+end
+
+-- The mutation a pet command asks for: Normal if it names none, or nil if it names one that does not exist.
+local function mutationOf(args: { [string]: any }): string?
+	local mutation = args.mutation
+	if mutation == nil then
+		return "Normal"
+	end
+	if isString(mutation) and table.find(AdminTools.MUTATIONS, mutation) and PetTraits.isVariant(mutation) then
+		return mutation
+	end
+	return nil
+end
+
+-- "Rainbow Bear", or just "Bear" for a Normal one.
+local function mutated(mutation: string, name: string): string
+	return if mutation == "Normal" then name else `{mutation} {name}`
 end
 
 local function isWhole(value: any, low: number, high: number): boolean
@@ -326,6 +344,10 @@ commands.GivePet = function(player, args)
 	if zoneId == nil or rarity == nil or egg == nil then
 		return false, "That pet does not hatch from any egg."
 	end
+	local mutation = mutationOf(args)
+	if mutation == nil then
+		return false, "That is not a mutation."
+	end
 	local count = if isWhole(args.count, 1, AdminTools.MAX_GIVE) then args.count else 1
 	local data = DataService.GetData(player)
 	if data == nil then
@@ -336,10 +358,12 @@ commands.GivePet = function(player, args)
 		return false, `Your inventory already holds {AdminTools.MAX_INVENTORY} pets. Clear some first.`
 	end
 	for _ = 1, count do
-		InventoryService.GivePet(player, kind, egg, zoneId, rarity)
+		InventoryService.GivePet(player, kind, egg, zoneId, rarity, mutation)
 	end
 	InventoryService.Changed(player)
-	return true, `Gave you {count} {petName(kind)}{if count == 1 then "" else "s"}.`, inventoryOf(data)
+	return true,
+		`Gave you {count} {mutated(mutation, petName(kind))}{if count == 1 then "" else "s"}.`,
+		inventoryOf(data)
 end
 
 commands.ClearInventory = function(player, args)
@@ -387,7 +411,11 @@ commands.SpawnPet = function(player, args)
 	if root == nil then
 		return false, "You need a character to spawn a pet next to."
 	end
-	local pet = if isString(kind) and PetModels.describe(kind) then PetRig.build(kind) else nil
+	local mutation = mutationOf(args)
+	if mutation == nil then
+		return false, "That is not a mutation."
+	end
+	local pet = if isString(kind) and PetModels.describe(kind) then PetRig.build(kind, mutation) else nil
 	if pet == nil then
 		return false, "That pet has no model."
 	end
@@ -397,12 +425,16 @@ commands.SpawnPet = function(player, args)
 	standPet(pet, spot, feet)
 	pet.Parent = petFolder
 	trimSpawnedPets()
-	return true, `Spawned a {petName(kind)}.`
+	return true, `Spawned a {mutated(mutation, petName(kind))}.`
 end
 
 commands.ShowZonePets = function(player, args)
 	if not isWhole(args.zone, 1, #Zones.List) then
 		return false, "Pick a zone."
+	end
+	local mutation = mutationOf(args)
+	if mutation == nil then
+		return false, "That is not a mutation."
 	end
 	local root = getRoot(player)
 	if root == nil then
@@ -420,7 +452,7 @@ commands.ShowZonePets = function(player, args)
 	local right = facing:Cross(Vector3.new(0, 1, 0))
 	local slot = 0
 	for _, entry in zone.eggs do
-		local pet = PetRig.build(entry.pet)
+		local pet = PetRig.build(entry.pet, mutation)
 		if pet then
 			slot += 1
 			local column = PET_COLUMNS[(slot - 1) % #PET_COLUMNS + 1]
@@ -430,7 +462,7 @@ commands.ShowZonePets = function(player, args)
 		end
 	end
 	group.Parent = petFolder
-	return true, `Showing the {zone.name} pets. Remove them from the Pets tab.`
+	return true, `Showing the {mutated(mutation, zone.name)} pets. Remove them from the Pets tab.`
 end
 
 commands.ClearPets = function()

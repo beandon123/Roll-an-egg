@@ -2336,11 +2336,23 @@ return function(harness)
 			click(session, row.Spawn)
 			expect.equal(sent[#sent].command, "SpawnPet")
 			expect.equal(sent[#sent].args.pet, "LavaDragon")
+			expect.equal(sent[#sent].args.mutation, "Normal", "Normal until one is picked")
 			click(session, row.Give)
 			expect.equal(sent[#sent].command, "GivePet")
 			click(session, body(parts).PetActions.Buttons.ShowZone)
 			expect.equal(sent[#sent].command, "ShowZonePets")
 			expect.equal(sent[#sent].args.zone, 6)
+
+			-- Pick a mutation: everything after gives and spawns pets in it.
+			click(session, body(parts).Mutation.Mutations.Rainbow)
+			row = body(parts).PetList.LavaDragon
+			click(session, row.Spawn)
+			expect.equal(sent[#sent].args.mutation, "Rainbow")
+			click(session, row.Give)
+			expect.equal(sent[#sent].command, "GivePet")
+			expect.equal(sent[#sent].args.mutation, "Rainbow")
+			click(session, body(parts).PetActions.Buttons.ShowZone)
+			expect.equal(sent[#sent].args.mutation, "Rainbow")
 		end)
 
 		it("flies, sets speeds and stamina, and lists the inventory", function()

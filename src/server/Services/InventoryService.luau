@@ -1,6 +1,6 @@
 -- Each player's eggs, pen, pets and dollars. Claimed eggs arrive in the inventory, as tools in the player's Roblox
 -- inventory (EggToolService); the player holds one and clicks a spot in their pen to put it down there, where it
--- hatches on a timer into a pet (Silver, Gold or Rainbow if lucky). Pets in the pen earn dollars
+-- hatches on a timer into a pet (Gold, Diamond or Rainbow if lucky). Pets in the pen earn dollars
 -- every second; pets can be sold; dollars buy a bigger pen. The rules are in Logic/Hatchery, Shared/HatchMath and
 -- Shared/PetWorth; this service runs them against the clock, saves the results, and keeps the player's device
 -- and plot up to date.
@@ -157,8 +157,16 @@ function InventoryService.Changed(player: Player)
 	end
 end
 
--- Gives a player a pet as if it had just hatched (the admin panel): into the pen if there is room.
-function InventoryService.GivePet(player: Player, kind: string, egg: string, zone: number, rarity: string): boolean
+-- Gives a player a pet as if it had just hatched (the admin panel), Normal or in the mutation (variant) given: into
+-- the pen if there is room.
+function InventoryService.GivePet(
+	player: Player,
+	kind: string,
+	egg: string,
+	zone: number,
+	rarity: string,
+	variant: string?
+): boolean
 	local data = DataService.GetData(player)
 	if data == nil then
 		return false
@@ -169,7 +177,7 @@ function InventoryService.GivePet(player: Player, kind: string, egg: string, zon
 		egg = egg,
 		zone = zone,
 		rarity = rarity,
-		variant = "Normal",
+		variant = variant or "Normal",
 		inPen = false,
 		hatchedAt = now(),
 	}

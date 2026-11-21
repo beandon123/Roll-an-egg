@@ -338,8 +338,8 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
 - [ ] Each pet: species, zone, rarity, mutation (called a variant in the code), size, Income/sec, Mount Speed
     - [x] Mutations (decided 21 Nov 2026; built): a hatching pet may come out Gold (8%, x1.5), Diamond (4%, x3) or
           Rainbow (1%, x10), each a little faster to ride; Rainbow runs through every colour from tail to head like
-          the owner's reference (teal, blue, purple, red, green head). Odds decided too. Silver is shelved: it no longer
-          hatches, but saved Silver pets keep it
+          the owner's reference (teal, blue, purple, red, green head). Odds and worth decided too. Silver was removed
+          (decided 21 Nov 2026): saved Silver pets turn Gold
     - [x] Pack-only mutations (built 21 Nov 2026; proposed): Molten (black obsidian, its pale markings glowing like
           lava, shedding embers) and Crystal (see-through cyan glass, sparkling), each x10 and the fastest to ride;
           they never hatch, they only come with the shop's packs

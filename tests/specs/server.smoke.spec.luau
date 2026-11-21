@@ -1601,6 +1601,40 @@ return function(harness)
 			expect.equal(#session:service("Workspace").AdminPets:GetChildren(), 0)
 		end)
 
+		it("gives, spawns and shows pets in the mutation picked, and refuses one that does not exist", function()
+			local session = startServer()
+			local player = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local data = session.profiles.Player_1.Data
+
+			local ok, message = admin(session, player, "GivePet", { pet = "Bear", mutation = "Rainbow", count = 2 })
+			expect.truthy(ok, message)
+			expect.equal(message, "Gave you 2 Rainbow Bears.")
+			expect.equal(data.Pets[1].variant, "Rainbow")
+			expect.equal(data.Pets[2].variant, "Rainbow")
+			admin(session, player, "GivePet", { pet = "Fox", mutation = "Crystal" })
+			expect.equal(data.Pets[3].variant, "Crystal", "the packs' mutations too")
+
+			ok, message = admin(session, player, "SpawnPet", { pet = "Fox", mutation = "Diamond" })
+			expect.truthy(ok, message)
+			expect.equal(message, "Spawned a Diamond Fox.")
+			local pets = session:service("Workspace").AdminPets
+			expect.equal(pets.Fox:GetAttribute("Variant"), "Diamond")
+
+			ok, message = admin(session, player, "ShowZonePets", { zone = 1, mutation = "Gold" })
+			expect.truthy(ok, message)
+			for _, pet in pets.ZonePets:GetChildren() do
+				expect.equal(pet:GetAttribute("Variant"), "Gold", pet.Name)
+			end
+
+			-- Silver was removed, and nonsense is refused.
+			for _, mutation in { "Silver", "Shiny", 7 } do
+				expect.falsy((admin(session, player, "GivePet", { pet = "Fox", mutation = mutation })))
+				expect.falsy((admin(session, player, "SpawnPet", { pet = "Fox", mutation = mutation })))
+			end
+			expect.equal(#data.Pets, 3)
+		end)
+
 		it("shows a zone's pets, rigged and ready to animate", function()
 			local session = startServer()
 			local player = session:addPlayer(1, "Tester")

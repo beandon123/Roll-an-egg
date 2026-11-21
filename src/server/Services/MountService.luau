@@ -1,5 +1,5 @@
 -- Riding pets: a player picks one of their pets to ride (the Ride button on its card) and it appears under them,
--- carrying them at its own speed (Shared/PetWorth: rarer pets, and Silver, Gold and Rainbow ones, are faster).
+-- carrying them at its own speed (Shared/PetWorth: rarer pets, and Gold, Diamond and Rainbow ones, are faster).
 --
 -- The pet is welded under the character's root part, so wherever the player runs it comes along, on every screen.
 -- The character is lifted (Humanoid.HipHeight) so the pet's feet are on the ground and the rider sits on its back,

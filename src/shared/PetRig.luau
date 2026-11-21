@@ -38,7 +38,7 @@ local function newPart(name: string, parent: Instance, className: string?): Base
 end
 
 -- The rigged Model for a pet (a design name such as "MossStag"), or nil if that pet has no model yet. `variant`
--- ("Silver", "Gold", "Rainbow", or the packs' "Molten" and "Crystal"; Normal if left out) recolours it
+-- ("Gold", "Diamond", "Rainbow", or the packs' "Molten" and "Crystal"; Normal if left out) recolours it
 -- (Shared/PetVariants).
 -- It is built at the origin; move it with Model:PivotTo.
 function PetRig.build(kind: string, variant: string?): Model?

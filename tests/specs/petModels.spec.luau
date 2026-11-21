@@ -343,7 +343,7 @@ return function(harness)
 		local EYE = Color3.fromRGB(20, 16, 14)
 
 		it("keeps dark details dark in every mutation", function()
-			for _, mutation in { "Gold", "Diamond", "Rainbow", "Silver" } do
+			for _, mutation in { "Gold", "Diamond", "Rainbow" } do
 				local eye = PetVariants.tint(EYE, mutation, 0.9)
 				expect.equal(eye, EYE, mutation)
 			end
@@ -377,11 +377,13 @@ return function(harness)
 			expect.truthy(red > 0.95 or red < 0.05, "red towards the neck")
 		end)
 
-		it("keeps Gold gold and Silver silver for the pets that already have it", function()
-			local gold = PetVariants.tint(BROWN, "Gold", 0.5)
-			expect.truthy(gold.R > gold.G and gold.G > gold.B, "gold")
-			local silver = PetVariants.tint(BROWN, "Silver", 0.5)
-			expect.truthy(math.abs(silver.R - silver.B) < 0.15, "grey")
-		end)
+		it(
+			"makes Gold pets gold, and leaves a name that is not a mutation (such as the removed Silver) as it was",
+			function()
+				local gold = PetVariants.tint(BROWN, "Gold", 0.5)
+				expect.truthy(gold.R > gold.G and gold.G > gold.B, "gold")
+				expect.equal(PetVariants.tint(BROWN, "Silver", 0.5), BROWN)
+			end
+		)
 	end)
 end
