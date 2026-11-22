@@ -29,6 +29,10 @@
 -- follow, because parts moved before a weld takes hold are left behind and then swing round the egg as it rolls.
 --
 -- Eggs far from the camera are redrawn less often (see redrawInterval), since nobody can see the difference.
+--
+-- An egg about to disappear flickers for its last few seconds first (Shared/EggMotion.flickerOut): a riderless egg
+-- nearing its fade line, and every riderless egg as the runway closes. Each device works out when from the shared
+-- clock (where the egg is, and Shared/CycleClock), so nothing is sent.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -37,6 +41,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Load = require(script.Parent.Parent.Load)
+local CycleClock = Load.shared("CycleClock")
 local EggRig = Load.shared("EggRig")
 local Sounds = Load.shared("Config", "Sounds")
 local EggMotion = Load.shared("EggMotion")
@@ -72,7 +77,7 @@ local APPEAR_PUFFS = 12
 local POP_DISTANCE = 50
 -- Within this many studs of the end of a loop, eggs also lay their dust one loop back (see the header): about as far
 -- as the fastest egg rolls while its dust lasts.
-local ECHO_RANGE = 80
+local ECHO_RANGE = 105
 -- No dust for eggs this far from the camera.
 local DUST_MAX_DISTANCE = 280
 -- How long each line of the rare-egg alert stays up, in seconds.
@@ -92,6 +97,9 @@ local NEAR_DISTANCE = 500
 local FAR_DISTANCE = 1500
 local MID_REDRAW_FRAMES = 2
 local FAR_REDRAW_FRAMES = 6
+-- Only eggs this near the camera flicker before they disappear (each blink rewrites every block of the egg, and at
+-- closure every riderless egg is going at once); further off they just fade.
+local FLICKER_DISTANCE = NEAR_DISTANCE
 
 -- Eggs with an even id lie the other way round (pointed end to the left), so the runway looks less uniform.
 local FLIPPED = CFrame.Angles(0, math.pi, 0)
@@ -166,6 +174,8 @@ export type ClientEgg = {
 	cframes: { CFrame },
 	-- Whether the model is in the Workspace yet.
 	placed: boolean,
+	-- Whether it is blinked out right now, flickering before it disappears.
+	flickerOut: boolean,
 	-- How high its middle rides above the ground (EggRig.rollHeight).
 	rollHeight: number,
 	-- Which way round the egg lies.
@@ -461,6 +471,7 @@ end
 -- Fades an egg in with a puff of dust, as when it first appears. Each part fades to how see-through its design makes
 -- it (not to whatever it is right now, which is partly faded if the egg was already fading in).
 local function appear(egg: ClientEgg)
+	egg.flickerOut = false
 	for index, part in egg.parts do
 		local shown = egg.shown[index]
 		if shown < 1 then
@@ -471,6 +482,39 @@ local function appear(egg: ClientEgg)
 	if egg.dustOn then
 		-- Only when the dust is on, which means near enough the camera to be seen.
 		egg.dustEmitter:Emit(APPEAR_PUFFS)
+	end
+end
+
+-- Seconds until an egg disappears if nobody gets on it: when it reaches its fade line, or when the runway closes if
+-- that is sooner. Nil if it is not going: someone is riding it, it is claimed (it goes when its owner gets off), or it
+-- is cracking (it splats instead).
+local function secondsUntilGone(egg: ClientEgg, now: number): number?
+	if egg.riderUserId ~= nil or egg.ownerUserId ~= nil or egg.cracking then
+		return nil
+	end
+	-- Measured along the runway before the endless last zone carries it back (an egg fades before that).
+	local left = (egg.fadeZ - (egg.startZ + rolled(egg, now))) / egg.spec.rollSpeed
+	local cycle = CycleClock.getState(now)
+	if cycle.phase ~= "Closed" then
+		left = math.min(left, cycle.untilClose)
+	end
+	return left
+end
+
+-- Blinks an egg out or back as it flickers before disappearing (`near`: close enough to the camera to bother).
+-- Blinking back in puts every block back to how see-through its design makes it.
+local function updateFlicker(egg: ClientEgg, now: number, near: boolean)
+	local left = if near then secondsUntilGone(egg, now) else nil
+	local out = left ~= nil and EggMotion.flickerOut(left)
+	if out == egg.flickerOut then
+		return
+	end
+	egg.flickerOut = out
+	for index, part in egg.parts do
+		local shown = egg.shown[index]
+		if shown < 1 then
+			part.Transparency = if out then 1 else shown
+		end
 	end
 end
 
@@ -628,6 +672,7 @@ local function addEgg(data): ClientEgg?
 		shown = shown,
 		cframes = table.create(#parts),
 		placed = false,
+		flickerOut = false,
 		rollHeight = EggRig.rollHeight(spec.radius),
 		facing = if data.id % 2 == 0 then FLIPPED else CFrame.identity,
 		needLabel = needLabel,
@@ -759,12 +804,15 @@ local function render(deltaTime: number)
 		end
 
 		local x, y, z = eggPosition(egg, now, referenceZ)
+		local near = true
 		if egg.riderUserId == nil and cameraPosition ~= nil then
 			-- Far from the camera: redrawn only every few frames (eggs take turns, by id).
-			local interval = redrawInterval((cameraPosition - Vector3.new(x, y, z)).Magnitude)
+			local distance = (cameraPosition - Vector3.new(x, y, z)).Magnitude
+			local interval = redrawInterval(distance)
 			if interval > 1 and (frame + eggId) % interval ~= 0 then
 				continue
 			end
+			near = distance <= FLICKER_DISTANCE
 		end
 
 		local drawnBefore, drawnFrame = egg.drawnZ, egg.drawnFrame
@@ -775,6 +823,7 @@ local function render(deltaTime: number)
 		if drawnBefore ~= nil and drawnFrame >= lastJumpFrame and math.abs(z - drawnBefore) > POP_DISTANCE then
 			appear(egg)
 		end
+		updateFlicker(egg, now, near)
 	end
 end
 

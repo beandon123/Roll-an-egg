@@ -18,12 +18,13 @@ Tuning.EGG_BASE_RADIUS = 3
 -- How much longer the egg is (side to side) than its rolling diameter.
 Tuning.EGG_LENGTH_RATIO = 1.3
 -- Each zone rolls a lineup of eggs at sunrise (the start of each cycle): one egg for every LINEUP_EGG_SPACING studs
--- the zone is long (Shared/Runway), so the long zones are as full of eggs as the short ones: 11 in the Forest, up to
--- 35 in the Prehistoric zone (EggSpec.lineupSize). Each lineup egg rolls from the start of its zone to a quarter of
--- the way into the next zone (Runway.fadeZ), fades out, and appears at the start of its zone again, over and over
--- until the runway closes. One that is claimed comes back on its next lap; one that cracks comes back
+-- the zone is long (Shared/Runway), so the long zones are as full of eggs as the short ones: 13 in the Forest, up to
+-- 47 in the Prehistoric zone (EggSpec.lineupSize). (Eggs were made 20% more plentiful on 22 Nov 2026, decided: it was
+-- one for every 75 studs, and a mid-cycle drop every 30 seconds.) Each lineup egg rolls from the start of its zone to
+-- a quarter of the way into the next zone (Runway.fadeZ), fades out, and appears at the start of its zone again, over
+-- and over until the runway closes. One that is claimed comes back on its next lap; one that cracks comes back
 -- EGG_RESPAWN_DELAY later.
-Tuning.LINEUP_EGG_SPACING = 75
+Tuning.LINEUP_EGG_SPACING = 75 / 1.2
 -- Seconds between lineup eggs leaving the start of their zone at sunrise. (Less in a zone with so many eggs that
 -- the first would be round again before the last had left: EggSpec.lineupGap.)
 Tuning.LINEUP_LAUNCH_GAP = 5
@@ -32,7 +33,7 @@ Tuning.LINEUP_LAUNCH_GAP = 5
 Tuning.START_EGG_GAP = 4
 -- Mid-cycle drops: now and then a zone drops an extra egg that rolls once and fades. It is rolled like a lineup egg,
 -- except that every rarity from WILD_RARE_FROM up is WILD_RARE_ODDS times as likely.
-Tuning.WILD_DROP_INTERVAL = 30
+Tuning.WILD_DROP_INTERVAL = 30 / 1.2
 Tuning.WILD_DROP_MAX = 3
 Tuning.WILD_RARE_ODDS = 0.1
 Tuning.WILD_RARE_FROM = "Secret"
@@ -48,6 +49,12 @@ Tuning.CRACK_BOUNCE_TIME = 0.6
 Tuning.CRACK_BOUNCE_HEIGHT = 2.5
 -- Seconds after an egg cracks before the same egg appears again at the start of its zone.
 Tuning.EGG_RESPAWN_DELAY = 5
+-- An egg about to disappear (at its fade line, or as the runway closes) flickers for its last EGG_FLICKER_TIME
+-- seconds: it blinks out and back EGG_FLICKER_START_RATE times a second at first, speeding up to EGG_FLICKER_END_RATE
+-- (Shared/EggMotion.flickerOut).
+Tuning.EGG_FLICKER_TIME = 2.5
+Tuning.EGG_FLICKER_START_RATE = 3
+Tuning.EGG_FLICKER_END_RATE = 9
 -- Studs an egg bounces back toward the middle when its rider steers it into the side of the runway.
 Tuning.WALL_KNOCKBACK = 6
 -- An egg cannot bounce off the side again for this many seconds (so one knock is never counted twice).
@@ -56,14 +63,15 @@ Tuning.WALL_BOUNCE_COOLDOWN = 0.75
 -- Riding
 -- Studs per second a rider can steer the egg sideways before upgrades. Tuned with the eggs' roll speeds
 -- (Config/Rarities): the faster eggs roll, the sooner the next row of obstacles arrives, so the quicker a rider has to
--- be able to move over. (Scaled up with the Common egg's speed, so the rarer, faster eggs are harder to steer through.)
-Tuning.BASE_AGILITY = 32
+-- be able to move over. (Scaled up with the Common egg's speed, so the rarer, faster eggs are harder to steer through:
+-- 32 until the eggs were made 30% faster on 22 Nov 2026.)
+Tuning.BASE_AGILITY = 42
 -- How close (studs beyond the egg's radius) a jumping player must be for the client to ask to mount.
 Tuning.MOUNT_REACH = 2.5
 -- How far (studs beyond the egg's radius) the server lets the player be from the egg when it checks a mount.
--- Looser than MOUNT_REACH to forgive network delay (the fastest eggs roll over 50 studs a second) and the reach of
--- the jump magnet (JUMP_MAGNET_RANGE).
-Tuning.MOUNT_TOLERANCE = 24
+-- Looser than MOUNT_REACH to forgive network delay (the fastest eggs roll 70 studs a second) and the reach of the
+-- jump magnet (JUMP_MAGNET_RANGE). (24 until the eggs were made 30% faster.)
+Tuning.MOUNT_TOLERANCE = 31
 -- Landing on an egg (Shared/JumpAim). While a player is in the air, the egg they will come down nearest gets a red
 -- circle round it, if it is within JUMP_AIM_RANGE studs of its footprint (looking up to JUMP_AIM_LOOKAHEAD seconds
 -- ahead). Another egg takes over only if it is JUMP_AIM_SWITCH studs nearer, so the circle does not flicker.
@@ -95,8 +103,8 @@ Tuning.LEAP_TIME = 3.5
 Tuning.LEAP_UP_SPEED = 45
 Tuning.LEAP_GRAVITY = 0.2
 -- Forward speed when leaping off the hub onto the runway: half as fast again as the slowest egg rolls
--- (Config/Rarities), so the leap carries a player in among the eggs rolling away from the start.
-Tuning.LEAP_FORWARD_SPEED = 40.5
+-- (Config/Rarities, 35), so the leap carries a player in among the eggs rolling away from the start.
+Tuning.LEAP_FORWARD_SPEED = 52.5
 -- A character whose root part is lower than this above the runway is standing on it.
 Tuning.STANDING_HEIGHT = 3.4
 -- Extra seconds the server allows before it kills a player who is still on the runway without an egg (the

@@ -5,6 +5,7 @@
 -- The currency is dollars. Pets in a player's pen earn dollars every second; a pet can also be sold for a lump
 -- sum. Dollars buy a bigger pen (the green button at its front). Unwanted eggs sell at the Sell stall in the hub.
 
+local Rarities = require(script.Parent.Rarities)
 local Zones = require(script.Parent.Zones)
 
 local Economy = {}
@@ -42,18 +43,15 @@ Economy.VARIANTS = {
 	{ name = "Crystal", chance = 0, worth = 10, speedBonus = 8 },
 } :: { Variant }
 
--- How fast a pet carries its rider round the hub (studs per second; walking is 16), by rarity. Pets never go on the
--- runway.
-Economy.MOUNT_SPEED = {
-	Common = 33,
-	Uncommon = 36,
-	Rare = 41,
-	Epic = 45,
-	Legendary = 50,
-	Mythic = 54,
-	Secret = 60,
-	Eternal = 66,
-}
+-- How fast a pet carries its rider round the hub (studs per second; walking is 16), by rarity: PET_SPEED_OVER_EGG
+-- times as fast as an egg of its rarity rolls (Config/Rarities), so a Mythic pet is 20% faster than a Mythic egg
+-- (decided 22 Nov 2026). That is 42 for a Common pet up to 84 for an Eternal one; mutations add their speedBonus on
+-- top (PetWorth.mountSpeed). Pets never go on the runway.
+Economy.PET_SPEED_OVER_EGG = 1.2
+Economy.MOUNT_SPEED = {} :: { [string]: number }
+for _, rarity in Rarities.Order do
+	Economy.MOUNT_SPEED[rarity] = math.round(Rarities.Info[rarity].rollSpeed * Economy.PET_SPEED_OVER_EGG)
+end
 
 -- The pen. It starts at level 1; each level makes it wider and holds one more egg and one more pet.
 Economy.MAX_PEN_LEVEL = 9

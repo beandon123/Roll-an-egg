@@ -36,7 +36,11 @@ return function(harness)
 
 		it("rolls eggs by rarity alone, from the Common speed up to twice as fast for the rarest", function()
 			local common = Rarities.Info.Common.rollSpeed
-			expect.equal(common, 27, "half as fast again as the first-pass 18 studs a second")
+			expect.equal(common, 35, "30% faster than 27 studs a second (itself half as fast again as the first pass)")
+			local expected = { 35, 40, 45, 50, 55, 60, 65, 70 }
+			for index, rarity in Rarities.Order do
+				expect.equal(Rarities.Info[rarity].rollSpeed, expected[index], rarity)
+			end
 			expect.equal(
 				Rarities.Info[Rarities.Order[#Rarities.Order]].rollSpeed,
 				common * 2,
@@ -62,6 +66,24 @@ return function(harness)
 				expect.truthy(speed > 16, rarity .. " outpaces a player on foot")
 				expect.truthy(speed < Economy.MOUNT_SPEED[rarity], rarity .. " can be caught on a pet of its rarity")
 			end
+		end)
+
+		it("runs every pet 20% faster than an egg of its rarity rolls, before its mutation's bonus", function()
+			local Economy = harness.load("src/shared/Config/Economy")
+			expect.equal(Economy.PET_SPEED_OVER_EGG, 1.2)
+			for _, rarity in Rarities.Order do
+				local egg = Rarities.Info[rarity].rollSpeed
+				expect.equal(Economy.MOUNT_SPEED[rarity], math.round(egg * 1.2), rarity)
+				expect.equal(PetWorth.mountSpeed({ zone = 1, rarity = rarity }), Economy.MOUNT_SPEED[rarity], rarity)
+			end
+			expect.equal(Economy.MOUNT_SPEED.Common, 42)
+			expect.equal(Economy.MOUNT_SPEED.Mythic, 72, "a Mythic egg rolls 60")
+			expect.equal(Economy.MOUNT_SPEED.Eternal, 84)
+			expect.equal(
+				PetWorth.mountSpeed({ zone = 1, rarity = "Mythic", variant = "Gold" }),
+				72 + 4,
+				"plus Gold's bonus"
+			)
 		end)
 	end)
 
@@ -363,6 +385,16 @@ return function(harness)
 			expect.equal(steps, 10)
 			expect.equal(Shop.StaminaDoublings[1], nil)
 			expect.equal(Shop.StaminaDoublings[2048], nil)
+		end)
+
+		it("prices the doublings as agreed: 3, 9, 27, then the owner's prices, a few hundred at most", function()
+			local expected = { 3, 9, 27, 54, 99, 139, 199, 279, 329, 499 }
+			expect.equal(#Shop.DOUBLING_ROBUX, 10, "one price per step")
+			local to = 2
+			for _, robux in expected do
+				expect.equal(Shop.StaminaDoublings[to].robux, robux, "x" .. to)
+				to *= 2
+			end
 		end)
 
 		it("knows what each developer product ID pays for, and never matches the unset ID 0", function()

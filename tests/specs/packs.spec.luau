@@ -55,10 +55,10 @@ return function(harness)
 			expect.equal(super.title, "SUPER PACK")
 			-- Worth: the parts at the shop's own prices (dollars at the best dollar pack's rate, the doublings that
 			-- make the stamina boost, one revive at a time, the luck boost).
-			expect.equal(Shop.packWorth(epic), 249 + (49 + 79 + 99) + 2 * 19)
-			expect.equal(Shop.packWorth(super), 996 + (49 + 79 + 99 + 117) + 3 * 19 + 99)
-			expect.equal(Shop.packDiscount(epic), 71)
-			expect.equal(Shop.packDiscount(super), 80)
+			expect.equal(Shop.packWorth(epic), 249 + (3 + 9 + 27) + 2 * 19)
+			expect.equal(Shop.packWorth(super), 996 + (3 + 9 + 27 + 54) + 3 * 19 + 99)
+			expect.equal(Shop.packDiscount(epic), 54)
+			expect.equal(Shop.packDiscount(super), 76)
 			-- The Super Pack has more of everything.
 			expect.truthy(super.robux > epic.robux)
 			expect.truthy(super.dollars > epic.dollars and super.stamina > epic.stamina, "more dollars and stamina")

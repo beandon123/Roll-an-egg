@@ -120,8 +120,9 @@ return function(harness)
 				-- Out within a lap, a few seconds apart.
 				expect.truthy(EggSpec.lineupGap(zoneId, 1) <= Tuning.LINEUP_LAUNCH_GAP, "gap")
 			end
-			expect.equal(EggSpec.lineupSize(1), 11)
-			expect.equal(EggSpec.lineupSize(Runway.ZONE_COUNT), 39)
+			-- 20% more than at one egg every 75 studs (11 and 39).
+			expect.equal(EggSpec.lineupSize(1), 13)
+			expect.equal(EggSpec.lineupSize(Runway.ZONE_COUNT), 47)
 			expect.equal(#rolled.eggs, total)
 			-- The first egg of every zone (with eggs) leaves straight away.
 			expect.equal(#eventsOfType(events, "EggSpawned"), zonesWithEggs())
@@ -914,8 +915,11 @@ return function(harness)
 			sim:addRider(ALICE, 1e7, 1000, 0)
 			local egg = sim:spawnEgg(obstacle.zone, spawnTime or 0, rarity)
 			local arrive = (spawnTime or 0) + (obstacle.z - egg.startZ) / egg.spec.rollSpeed
-			sim:requestMount(ALICE, egg.id, arrive - 2, true)
-			sim:setLateral(ALICE, obstacle.x, arrive - 1)
+			-- Gets on up to 2 s before (the first rows are under 2 s from the start for the faster eggs), steers on
+			-- halfway between.
+			local mountAt = math.max(spawnTime or 0, arrive - 2)
+			sim:requestMount(ALICE, egg.id, mountAt, true)
+			sim:setLateral(ALICE, obstacle.x, (mountAt + arrive) / 2)
 			sim:takeEvents()
 			return egg, arrive
 		end

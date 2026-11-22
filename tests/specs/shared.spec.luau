@@ -311,6 +311,32 @@ return function(harness)
 		it("turns one full circle per circumference rolled", function()
 			expect.near(EggMotion.rollAngle(2 * math.pi * 3, 3), 2 * math.pi)
 		end)
+
+		it("flickers an egg for its last few seconds before it disappears, faster and faster", function()
+			local Tuning = harness.load("src/shared/Config/Tuning")
+			local window = Tuning.EGG_FLICKER_TIME
+			expect.falsy(EggMotion.flickerOut(window + 5), "steady until then")
+			expect.falsy(EggMotion.flickerOut(window), "steady until then")
+			expect.falsy(EggMotion.flickerOut(window - 0.01), "starts shown")
+			expect.falsy(EggMotion.flickerOut(0 / 0), "steady without a time")
+			-- How many times it blinks out as its time left runs down from `from` to `to`.
+			local function blinksBetween(from: number, to: number): number
+				local count, was = 0, EggMotion.flickerOut(from)
+				for step = 1, math.round((from - to) * 1000) do
+					local out = EggMotion.flickerOut(from - step / 1000)
+					if out and not was then
+						count += 1
+					end
+					was = out
+				end
+				return count
+			end
+			local average = (Tuning.EGG_FLICKER_START_RATE + Tuning.EGG_FLICKER_END_RATE) / 2
+			expect.near(blinksBetween(window, 0), average * window, 1, "blinks through the window")
+			expect.truthy(blinksBetween(1, 0) > blinksBetween(window, window - 1), "faster near the end")
+			-- Still there when its time is up (the server's word that it has gone is on its way): it keeps flickering.
+			expect.near(blinksBetween(0, -1), Tuning.EGG_FLICKER_END_RATE, 1, "keeps flickering")
+		end)
 	end)
 
 	describe("StaminaMath", function()

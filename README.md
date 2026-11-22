@@ -29,8 +29,9 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 - At the start of each day every zone rolls a lineup of eggs that appear on the
   ground at the start of their zone and roll down the runway lap after lap; now and then an extra egg drops
   mid-cycle. There is always an egg at the start of every zone to jump on: one leaves it at least every 4 seconds.
-  Rarity sets their size, speed (27 studs a second for a Common egg up to 54 for an Eternal one; walking is 16) and
-  stamina requirement. Rolling eggs kick up a thick cloud of dust.
+  Rarity sets their size, speed (35 studs a second for a Common egg up to 70 for an Eternal one; walking is 16) and
+  stamina requirement. Rolling eggs kick up a thick cloud of dust. An egg about to disappear flickers for its last
+  few seconds first: at the end of its lap, and as the runway closes.
 - When a Secret or Eternal egg spawns, every player sees a line of shiny white text along the top of the screen for
   5 seconds ("Secret egg has spawned in Volcano!"), each new one beneath any still up, and hears a sparkle (a lineup
   egg on its first lap of the day only). Other eggs spawn quietly.
@@ -91,7 +92,9 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 - **Shop** ("Coop Shop"): two **packs** at the top (see [Packs](#packs)), the next tier of the training stick and
   the next pen level, each for Robux or dollars (the same upgrades as the stick's sign and the pen's green button),
   x2 / x4 server luck for 15 minutes (rarer eggs for everyone), Max Stamina packs, Double Your Stamina (each purchase
-  doubles Max Stamina, from x2 up to x1024), revives (+1, +5, +15), dollar packs, and the x2 Dollars pass (every pet
+  doubles Max Stamina, from x2 up to x1024; 3, 9 and 27 Robux for the first three, then 54, 99, 139, 199, 279, 329
+  and 499 for the last),
+  revives (+1, +5, +15), dollar packs, and the x2 Dollars pass (every pet
   in your pen earns double). Robux purchases are granted exactly once, and only reported to Roblox once saved.
 - **Settings**: Music / Effects / Nature volume, show others' pets / your pets, reduce camera shake, vibration.
   Saved to the player's account.
@@ -165,7 +168,8 @@ Services* is on. Otherwise the game still runs and simply does not save.
 Every price and amount is in `src/shared/Config/Shop.luau`. Each Robux item needs its ID from the Creator
 Dashboard (*Monetization > Developer Products* or *Passes*), pasted into its `productId` / `gamePassId`. There is
 one developer product per pen level, one per training stick tier, and one per stamina doubling (x1 to x2, x2 to x4
-...), because a product's price is fixed. Each pack (`Shop.Packs`) and each revive bundle is a developer product too,
+...), because a product's price is fixed. The doublings cost 3, 9, 27, 54, 99, 139, 199, 279, 329 and 499 Robux
+(`Shop.DOUBLING_ROBUX`): set each product's price on the dashboard to match. Each pack (`Shop.Packs`) and each revive bundle is a developer product too,
 and so is **Claim x3** on the Welcome Back popup (`Shop.OfflineTriple`), which the shop itself never lists.
 
 While an ID is `0`, the item cannot be bought in a live game ("This isn't for sale yet"). In Studio, buying it grants
@@ -244,8 +248,10 @@ over it): the fence moves out 10 studs, and the pen hatches one more egg at once
 and 18 pets at level 9. The numbers are in `src/shared/Config/Economy.luau`.
 
 **Riding pets.** **Ride** on a pet's card brings it out under you; then the **RIDE** / **GET OFF** button below the
-tabs gets you on and off it. A pet carries you faster than walking (33 studs a second for a Common pet, up to 66
-for an Eternal one, plus a little for mutations) round the hub. Riding costs 5 stamina a second (20 seconds at the
+tabs gets you on and off it. A pet carries you round the hub 20% faster than an egg of its rarity rolls (42 studs a
+second for a Common pet, 72 for a Mythic one, up to 84 for an Eternal one, plus a little for mutations; walking is
+16). The pet speeds are worked out from the egg speeds (`PET_SPEED_OVER_EGG` in `src/shared/Config/Economy.luau`),
+so they keep up if the eggs change. Riding costs 5 stamina a second (20 seconds at the
 starting 100): when your stamina runs out, the pet bucks you off, and you have to rest until you have at least 10
 again before it will carry you. Your stamina comes back as usual once you are off. Pets never go on the runway:
 ride one past the start zone and it goes away and you leap like anyone else; getting on an egg sends it away too.
@@ -399,7 +405,7 @@ can buy each pack once (the card then says OWNED).
 | Trail (the pack's "aura") | Molten Trail (x5) | Crystal Trail (x8) |
 | Revives | +2 | +3 |
 | Server luck | | x2 for 15 minutes |
-| "Worth" (crossed out) | 514 Robux (-71%) | 1,496 Robux (-80%) |
+| "Worth" (crossed out) | 326 Robux (-54%) | 1,245 Robux (-76%) |
 
 Each card shows the pack's pet turning over a burst of rays, a tile for each thing in it, what those things would
 cost bought on their own in this shop (dollars at the best dollar pack's rate, the stamina doublings, revives one at
@@ -416,13 +422,13 @@ The runway is level, and gets longer and wider the further it goes, the banks st
 
 | Zone | Length | Width | Eggs in its lineup |
 | --- | --- | --- | --- |
-| Forest | 800 | 120 | 11 |
-| Desert | 1,160 | 140 | 15 |
-| Snow | 1,520 | 160 | 20 |
-| Jungle | 1,880 | 200 | 25 |
-| Ocean | 2,240 | 260 | 30 |
-| Volcano | 2,600 | 320 | 35 |
-| Prehistoric | 2,960 | 400 | 39 |
+| Forest | 800 | 120 | 13 |
+| Desert | 1,160 | 140 | 19 |
+| Snow | 1,520 | 160 | 24 |
+| Jungle | 1,880 | 200 | 30 |
+| Ocean | 2,240 | 260 | 36 |
+| Volcano | 2,600 | 320 | 42 |
+| Prehistoric | 2,960 | 400 | 47 |
 
 The first three zones are each 20 studs wider than the one before; from the Jungle (zone 4) on, each is a quarter
 wider than the one before, to the nearest whole 20-stud ground tile, up to zone 7 (zones added after that would stay
@@ -467,7 +473,7 @@ little extra exposure), and the night wall springs up out of the ground just pas
 (`HubLayout.NIGHT_WALL`: 136 studs wide, its ends tucked into the banks, 44 high), with a moon in the clouds and a
 countdown on both faces. Each device raises its own wall and works out the sky from the shared clock
 (`DayNightController`), so nothing is sent. Ten seconds later the next cycle begins: the wall is gone and it is day
-at once, with no dawn. At the start of each day every zone rolls a lineup of eggs with its usual odds: one egg for every 75 studs the zone is long
+at once, with no dawn. At the start of each day every zone rolls a lineup of eggs with its usual odds: one egg for every 62.5 studs the zone is long
 (the table above), so the long zones are as full of eggs as the short ones. They appear on the ground at the start of
 the zone a few seconds apart (5 seconds, or less in the longest zones, so that the whole lineup is out within one
 lap), roll to a quarter of the way into the next zone (the last zone's into its first copy), fade out, and appear at
@@ -475,9 +481,17 @@ the start again, lap after lap, until the runway closes. So that there is always
 every zone, whenever none has left it for 4 seconds the zone's lineup egg due next leaves at once. A lineup egg that
 is claimed comes back on its next lap; one that cracks (only when its rider runs out of stamina) comes back 5
 seconds later.
-About every 30 seconds a zone also drops an extra, mid-cycle egg that rolls once; Secret and Eternal eggs are 10
-times rarer mid-cycle than at sunrise. A ridden egg rolls on past its fade line until its rider leaves it. The
+About every 25 seconds a zone also drops an extra, mid-cycle egg that rolls once; Secret and Eternal eggs are 10
+times rarer mid-cycle than at sunrise. (Both were made 20% more plentiful on 22 Nov 2026: one egg for every 75
+studs, and a drop every 30 seconds, before.) A ridden egg rolls on past its fade line until its rider leaves it. The
 numbers are in `src/shared/Config/Tuning.luau`; the rules are in `src/server/Logic/RunwaySim.luau`.
+
+**Flickering before an egg goes.** A riderless egg flickers for its last 2.5 seconds before it reaches its fade line,
+and every riderless egg does the same for the last 2.5 seconds before the runway closes, so players can see it is
+about to vanish: it blinks out and back 3 times a second at first, faster and faster up to 9. Getting on it stops
+the flicker. Each device works out when from the shared clock (where the egg is, and `Shared/CycleClock`), so
+nothing is sent; only eggs within 500 studs of the camera flicker (further off they just fade). The rule is
+`EggMotion.flickerOut`, the numbers `EGG_FLICKER_*` in `Tuning.luau`, the drawing in `EggController`.
 
 **Obstacles.** Each zone has its own obstacles in rows across the runway, laid out from a fixed seed so every
 server and player gets the same runway (`src/shared/Obstacles.luau`; kinds, sizes and mixes in

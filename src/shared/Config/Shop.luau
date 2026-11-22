@@ -247,12 +247,16 @@ Shop.MAX_STAMINA_MULTIPLIER = 1024
 -- The id the client sends to buy the next doubling.
 Shop.STAMINA_DOUBLING_ID = "StaminaDoubling"
 
+-- The Robux price of each step, in order (x1 to x2 first). Decided 22 Nov 2026: 3, 9 and 27 for the first three (the
+-- price triples while the boost doubles), then the owner's own prices for the rest, up to 499 for the last (x512 to
+-- x1024).
+Shop.DOUBLING_ROBUX = { 3, 9, 27, 54, 99, 139, 199, 279, 329, 499 }
+
 -- Keyed by the multiplier the step reaches (2, 4, 8 ... 1024).
 local staminaDoublings: { [number]: StaminaDoubling } = {}
-local DOUBLING_PRICES = { 49, 79, 99, 117, 149, 199, 249, 349, 449, 599 }
 do
 	local to = 2
-	for _, robux in DOUBLING_PRICES do
+	for _, robux in Shop.DOUBLING_ROBUX do
 		staminaDoublings[to] = { from = to / 2, to = to, productId = 0, robux = robux }
 		to *= 2
 	end

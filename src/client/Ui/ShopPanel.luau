@@ -753,7 +753,7 @@ local function packCard(scope, pack)
 						},
 					}),
 
-					-- "WORTH <Robux> 514" struck through, the button with "-71%" on a sticker, and the price.
+					-- "WORTH <Robux> 326" struck through, the button with "-54%" on a sticker, and the price.
 					scope:New("Frame")({
 						Name = "Worth",
 						AnchorPoint = Vector2.new(0, 1),

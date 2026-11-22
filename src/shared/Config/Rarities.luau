@@ -28,8 +28,10 @@ Rarities.Order = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", 
 
 -- How fast eggs roll. It depends only on rarity, never on the zone: every Mythic egg rolls at the same speed wherever
 -- it is. A Common egg rolls at BASE_ROLL_SPEED studs per second, and each rarity up adds an equal share of
--- TOP_ROLL_BONUS, so the rarest (Eternal) rolls that much faster again: twice as fast as a Common.
-Rarities.BASE_ROLL_SPEED = 27
+-- TOP_ROLL_BONUS, so the rarest (Eternal) rolls that much faster again: twice as fast as a Common. Every egg was made
+-- 30% faster on 22 Nov 2026 (decided: the base was 27), which gives 35 studs a second for a Common up to 70 for an
+-- Eternal, in steps of 5.
+Rarities.BASE_ROLL_SPEED = 27 * 1.3
 Rarities.TOP_ROLL_BONUS = 1
 
 -- The roll speed of the rarity at this place in Order (1 = Common), to the nearest stud per second.

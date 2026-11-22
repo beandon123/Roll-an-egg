@@ -1186,7 +1186,7 @@ return function(harness)
 					expect.truthy(away <= reach, `the pet's {part.Name} is {away} studs from it`)
 				end
 			end
-			expect.equal(humanoid.WalkSpeed, 45 + 4, "an Epic pet, plus Gold")
+			expect.equal(humanoid.WalkSpeed, 60 + 4, "an Epic pet (20% faster than an Epic egg's 50), plus Gold")
 			expect.truthy(humanoid.HipHeight > 2, "lifted onto its back")
 			expect.equal(data.Mount, "steed")
 			expect.equal(session:lastSent("MountChanged", player).args[1], "steed")

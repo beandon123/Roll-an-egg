@@ -391,6 +391,75 @@ return function(harness)
 			end
 		)
 
+		-- Renders `frames` frames and says whether a block was ever blinked out, and ever shown as designed.
+		local function watchBlink(session, block, designed, frames)
+			local wentOut, cameBack = false, false
+			for _ = 1, frames do
+				session:renderFrame(1 / 60)
+				if block.Transparency == 1 then
+					wentOut = true
+				elseif block.Transparency == designed then
+					cameBack = wentOut or cameBack
+				end
+			end
+			return wentOut, cameBack
+		end
+
+		it("flickers a riderless egg for its last few seconds before its fade line, but not a ridden one", function()
+			local session, parts = startClient()
+			local modules = shared(session)
+			local spec = modules.EggSpec.get(1, "Common")
+			local lap = (modules.EggSpec.fadeZ(1, spec.startZ) - spec.startZ) / spec.rollSpeed
+			local going = eggData(session, 1, 1, "Common", lap - 1.5, -20)
+			local early = eggData(session, 2, 1, "Common", lap - 9, 0)
+			local ridden = eggData(session, 3, 1, "Common", lap - 1.5, 20)
+			ridden.rider = 42
+			cameraAt(session, eggCenter(session, going))
+			for _, egg in { going, early, ridden } do
+				session:fromServer("EggSpawned", egg)
+			end
+			local function blockOf(id)
+				local block = parts.eggFolder["Egg" .. id].Block1
+				expect.truthy(block.Transparency < 1, "a block that shows")
+				return block, block.Transparency
+			end
+
+			local block, designed = blockOf(1)
+			local earlyBlock, earlyDesigned = blockOf(2)
+			local riddenBlock, riddenDesigned = blockOf(3)
+			local wentOut, cameBack = watchBlink(session, block, designed, 60)
+			expect.truthy(wentOut and cameBack, "blinks out and back")
+			expect.equal(earlyBlock.Transparency, earlyDesigned, "9 seconds from its line: steady")
+			expect.equal(riddenBlock.Transparency, riddenDesigned, "ridden: steady")
+
+			-- Someone gets on it while it is blinked out: it shows again at once.
+			for _ = 1, 30 do
+				if block.Transparency == 1 then
+					break
+				end
+				session:renderFrame(1 / 60)
+			end
+			expect.equal(block.Transparency, 1, "blinked out")
+			session:fromServer("EggMounted", 1, 42)
+			session:renderFrame(1 / 60)
+			expect.equal(block.Transparency, designed, "ridden now: shown")
+		end)
+
+		it("flickers every riderless egg as the runway is about to close", function()
+			local session, parts = startClient()
+			local modules = shared(session)
+			local CycleClock = session:require(session:service("ReplicatedStorage").Shared.CycleClock)
+			-- Two seconds before the runway closes, with an egg in the middle of the Forest.
+			expect.truthy(modules.Tuning.EGG_FLICKER_TIME > 2, "two seconds out is within the flicker")
+			session.clock += CycleClock.getState(session.clock).untilClose - 2
+			local egg = eggData(session, 1, 1, "Common", 10, 0)
+			cameraAt(session, eggCenter(session, egg))
+			session:fromServer("EggSpawned", egg)
+			local block = parts.eggFolder.Egg1.Block1
+			local wentOut, cameBack = watchBlink(session, block, block.Transparency, 60)
+			expect.truthy(wentOut and cameBack, "blinks out and back")
+		end)
+
 		it("kicks up dust while rolling, coloured for the ground", function()
 			local session, parts = startClient()
 			local desert = eggData(session, 1, 2, "Common", 5, 0)
@@ -873,7 +942,9 @@ return function(harness)
 		it("makes a rider run on their egg, standing on it, and lets go after they hop off", function()
 			local session, parts = startClient()
 			local motors = rigCharacter(session, parts.humanoid, parts.root, false)
-			local egg = eggData(session, 1, 1, "Common")
+			-- Spawned 3 s ago: clear of the Forest's first rows, and out of reach of the giant stump in the middle of
+			-- the runway at about 200 studs (a bump makes the rider stumble).
+			local egg = eggData(session, 1, 1, "Common", 3)
 			session:fromServer("EggSpawned", egg)
 			startRide(session, egg)
 			cameraAt(session, eggCenter(session, egg))
@@ -976,7 +1047,8 @@ return function(harness)
 		it("runs a rider whose character has the avatar joint upgrade, after Roblox's animations", function()
 			local session, parts = startClient()
 			local joints = rigUpgraded(session, parts.humanoid, parts.root)
-			local egg = eggData(session, 1, 1, "Common")
+			-- Clear of the giant stump, as above.
+			local egg = eggData(session, 1, 1, "Common", 3)
 			session:fromServer("EggSpawned", egg)
 			startRide(session, egg)
 			cameraAt(session, eggCenter(session, egg))
@@ -1375,15 +1447,15 @@ return function(harness)
 			local session, parts = startClient()
 			local modules = shared(session)
 			local runway = modules.Runway
-			-- The rider's Eternal egg (21 studs/s) is 10 studs from the end of the loop, in a lane clear of obstacles
-			-- there (and so, the last zone repeating, one loop back too).
+			-- The rider's Eternal egg (70 studs/s) is 10 studs from the end of the loop, in a lane clear of obstacles
+			-- for the next second and more (and so, the last zone repeating, one loop back too).
 			local mineSpec = modules.EggSpec.get(7, "Eternal")
 			local lane
 			for x = -50, 50, 2 do
 				local path = modules.Obstacles.planPath(
 					x,
 					runway.LOOP_END - 15,
-					runway.LOOP_END + 15,
+					runway.LOOP_END + mineSpec.rollSpeed * 1.2,
 					mineSpec.halfLength,
 					mineSpec.radius
 				)
@@ -2852,14 +2924,14 @@ return function(harness)
 			local robux = utf8.char(0xE002)
 			expect.equal(card.Multipliers.From.Text, "x1")
 			expect.equal(card.Multipliers.To.Text, "x2")
-			expect.equal(buttonText(card.Buy), robux .. " 49")
+			expect.equal(buttonText(card.Buy), robux .. " 3")
 			session:fire(card.Buy, "Activated")
 			expect.equal(session:lastSent("RequestPurchase", "server").args[1], "StaminaDoubling")
 
 			session:fromServer("PlayerStateUpdated", { staminaMultiplier = 32 })
 			expect.equal(card.Multipliers.From.Text, "x32")
 			expect.equal(card.Multipliers.To.Text, "x64")
-			expect.equal(buttonText(card.Buy), robux .. " 199")
+			expect.equal(buttonText(card.Buy), robux .. " 139", "the sixth step")
 			expect.equal(card.Maxed.Visible, false)
 
 			session:fromServer("PlayerStateUpdated", { staminaMultiplier = 1024 })
@@ -2909,8 +2981,8 @@ return function(harness)
 			expect.equal(items.Revives.Value.Text, "+2")
 			expect.falsy(items:FindFirstChild("Luck"), "no luck in the Epic Pack")
 			expect.equal(packs.SuperPack.Info.Items.Luck.Tag.Label.Text, "15 MIN")
-			expect.equal(epic.Info.Worth.Old.Text, `{robux} 514`)
-			expect.equal(epic.Info.Discount.Label.Text, "-71%")
+			expect.equal(epic.Info.Worth.Old.Text, `{robux} 326`)
+			expect.equal(epic.Info.Discount.Label.Text, "-54%")
 			expect.equal(buttonText(epic.Info.Buy), robux .. " 149")
 			session:fire(epic.Info.Buy, "Activated")
 			expect.equal(session:lastSent("RequestPurchase", "server").args[1], "EpicPack")

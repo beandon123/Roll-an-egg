@@ -48,6 +48,29 @@ function EggMotion.bounceOffset(bounceTime: number?, now: number, duration: numb
 	return height * 4 * u * (1 - u)
 end
 
+-- An egg about to disappear flickers first, so players can see it is going (decided 22 Nov 2026): a riderless egg
+-- nearing its fade line (where it goes, to come back at the start of its zone or for good), and every riderless egg
+-- as the runway closes. For its last Tuning.EGG_FLICKER_TIME seconds it blinks out and back, EGG_FLICKER_START_RATE
+-- times a second at first and steadily faster, up to EGG_FLICKER_END_RATE as it goes (and on at that rate if it is
+-- still there). Whether it is blinked out `secondsLeft` seconds before it goes.
+function EggMotion.flickerOut(secondsLeft: number): boolean
+	local window = Tuning.EGG_FLICKER_TIME
+	if secondsLeft ~= secondsLeft or secondsLeft >= window or window <= 0 then
+		return false
+	end
+	local startRate, endRate = Tuning.EGG_FLICKER_START_RATE, Tuning.EGG_FLICKER_END_RATE
+	-- Blinks so far: the rate rises evenly through the window, then holds.
+	local into = window - secondsLeft
+	local blinks
+	if into <= window then
+		blinks = startRate * into + (endRate - startRate) * into * into / (2 * window)
+	else
+		blinks = (startRate + endRate) * window / 2 + endRate * (into - window)
+	end
+	-- Shown for the first half of every blink, out for the second.
+	return blinks % 1 >= 0.5
+end
+
 -- How far (radians) an egg of this radius has turned after rolling `distance` studs.
 function EggMotion.rollAngle(distance: number, radius: number): number
 	if radius <= 0 then

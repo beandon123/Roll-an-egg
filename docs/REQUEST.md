@@ -86,20 +86,21 @@ Original theme, art, and creatures.
     - [ ] Prehistoric: 2 Epic, 2 Legendary, Mythic, Secret, 2 Eternal (decided: one Mythic, one Secret, two Eternals)
     - [ ] A drop picks a rarity with the zone's odds, then one of the zone's eggs of that rarity (equal chance)
 - [ ] Eggs: lineup rolled per zone at the start of each cycle, at sunrise; down-runway movement fixed by spawn time
-      (decided); one lineup egg for every 75 studs of zone (proposed with the bigger zones, to keep eggs as close
-      together as they were with 8 to a 600-stud zone): 11 in the Forest, 15, 20, 25, 30, then 35 in the
-      Prehistoric zone; more during an Egg Avalanche
+      (decided); one lineup egg for every 62.5 studs of zone: 13 in the Forest, 19, 24, 30, 36, 42, then 47 in the
+      Prehistoric zone; more during an Egg Avalanche. (Was one for every 75 studs, 11 up to 39, proposed with the
+      bigger zones; then 20% more eggs, decided 22 Nov 2026, built)
     - [ ] Lineup eggs appear at the start of their zone a few seconds apart (5 s, or less in the longest zones so
           the whole lineup is out within one lap), roll towards the end of their zone, fade out a quarter of the way
           into the next zone, and appear at the start again, lap after lap, until the closure (decided). One that is
           claimed comes back on its next lap (proposed)
     - [ ] There is always an egg at the start of every zone to jump on (decided): whenever none has left a zone's
           start for 4 s, the zone's lineup egg due next leaves at once (built)
-    - [ ] An egg takes 80 to 110 seconds to cross the Prehistoric zone, so the far end of a long zone has no eggs
+    - [ ] An egg takes 40 to 60 seconds to cross the Prehistoric zone, so the far end of a long zone has no eggs
           for the first part of every day. The cycle was lengthened from 3 to 5 minutes for this (decided): the
           lineup now gets right through even the longest zone twice a day
     - [ ] Mid-cycle drops: now and then an extra egg drops and rolls once; Secret and rarer eggs are greatly reduced
-          compared with the sunrise lineup (decided; 10x rarer, about one drop per zone every 30 s, proposed)
+          compared with the sunrise lineup (decided; 10x rarer, proposed). About one drop per zone every 25 s
+          (20% more often than the 30 s first proposed, decided 22 Nov 2026, built)
     - [ ] Rolling eggs leave a thick cloud of dust in their wake (decided)
 - [ ] Egg lifecycle
     - [ ] Never jumped on: fades out a quarter of the way into the next zone (decided); a ridden egg rolls on past
@@ -108,6 +109,10 @@ Original theme, art, and creatures.
           zone ~5 s later (decided)
     - [ ] Left by its rider any other way (jumped off, died): keeps rolling, free for anyone
     - [ ] At each runway closure, every egg without a rider disappears; ridden eggs stay and keep rolling (decided)
+    - [x] An egg flickers before it disappears (decided 22 Nov 2026; built): a riderless egg blinks out and back for
+          its last 2.5 s before its fade line (where a lineup egg goes to come back at the start of its zone), and
+          every riderless egg does the same before the runway closes; slowly at first (3 blinks a second), faster and
+          faster to 9. Only eggs within 500 studs of the camera flicker; further off they just fade (proposed)
 - [ ] Rarities: Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret, Eternal (decided) + Titan Egg (event) + Robux egg
     - [ ] Rarer eggs are bigger and need more stamina (decided)
     - [ ] Readable from a distance: zone-themed shell + rarity color/glow/particles + size; icon/shape for colorblind players
@@ -119,20 +124,23 @@ Original theme, art, and creatures.
 
 First-pass egg tuning by rarity (same in every zone; adjust in playtests):
 
-    Rarity     Size   Claim time  Roll speed  Duel (beats @ tempo)
-    Common     1.0x   5 s         27 st/s     6 @ 90 bpm
-    Uncommon   1.1x   7 s         31 st/s     6 @ 100 bpm
-    Rare       1.25x  9 s         35 st/s     8 @ 110 bpm
-    Epic       1.4x   12 s        39 st/s     8 @ 125 bpm
-    Legendary  1.6x   15 s        42 st/s     10 @ 135 bpm
-    Mythic     1.8x   18 s        46 st/s     10 @ 150 bpm
-    Secret     2.0x   22 s        50 st/s     12 @ 160 bpm
-    Eternal    2.3x   26 s        54 st/s     12 @ 170 bpm
+    Rarity     Size   Claim time  Roll speed  Pet speed  Duel (beats @ tempo)
+    Common     1.0x   5 s         35 st/s     42 st/s    6 @ 90 bpm
+    Uncommon   1.1x   7 s         40 st/s     48 st/s    6 @ 100 bpm
+    Rare       1.25x  9 s         45 st/s     54 st/s    8 @ 110 bpm
+    Epic       1.4x   12 s        50 st/s     60 st/s    8 @ 125 bpm
+    Legendary  1.6x   15 s        55 st/s     66 st/s    10 @ 135 bpm
+    Mythic     1.8x   18 s        60 st/s     72 st/s    10 @ 150 bpm
+    Secret     2.0x   22 s        65 st/s     78 st/s    12 @ 160 bpm
+    Eternal    2.3x   26 s        70 st/s     84 st/s    12 @ 170 bpm
 
     Roll speed (decided): depends only on rarity, never on the zone (every Mythic egg rolls at the same speed). The
-    base (Common) is 50% faster than the first pass (18 -> 27 st/s), and rarer eggs roll up to 100% faster than that
-    (Eternal 54 st/s), in even steps. Pets were sped up to match (Common 33 st/s up to Eternal 66), so a pet still
-    outruns an egg of its rarity, and so were the leap off the hub (40.5 st/s) and steering (Agility 32).
+    base (Common) was made 50% faster than the first pass (18 -> 27 st/s), then 30% faster again (27 -> 35 st/s,
+    decided 22 Nov 2026, built), and rarer eggs roll up to 100% faster than that (Eternal 70 st/s), in even steps.
+    Pet speed (decided 22 Nov 2026, built): every pet runs 20% faster than an egg of its rarity rolls (a Mythic pet
+    72 st/s, a Mythic egg 60), plus its mutation's small bonus. With the 30% speed-up, the leap off the hub (52.5
+    st/s, half as fast again as a Common egg), steering (Agility 42) and the server's mount tolerance (31 studs) were
+    scaled up to match, as they were the first time (proposed).
 
 First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 500 decided, rest proposed):
 
@@ -524,6 +532,10 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
           during economy tuning)
     - [ ] Double Your Stamina (decided): a repeatable product; each purchase doubles Max Stamina, starting at x2, up to
           x1024 (ten doublings; the owner said "1096x", read as the nearest doubling); one developer product per step
+        - [x] Prices (decided 22 Nov 2026; built): 3, 9 and 27 Robux for the first three steps (x1 to x8), then the
+              owner's own prices: 54, 99, 139, 199, 279, 329, and 499 for the last, x512 to x1024. 1,637 Robux for
+              all ten. Tripling all the way (up to 59,049) and then a 40% rise a step (up to 285) were tried first
+              and dropped
     - [x] Revives (decided; built): +1, +5 and +15 (see Riding & Claiming)
     - [x] Claim x3 on the Welcome Back popup: triples the offline earnings (decided 21 Nov 2026, from the owner's
           reference; built; see Retention)
@@ -536,7 +548,7 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 
     - [ ] "Worth" crossed out on each card is what the parts cost in this shop on their own (dollars at the best dollar
           pack's rate, the stamina doublings, revives one at a time, the luck boost; the pet and trail come on top):
-          514 (-71%) and 1,496 (-80%)
+          326 (-54%) and 1,245 (-76%) (514 and 1,496 before the doublings were repriced, 22 Nov 2026)
     - [x] One of each pack per player (decided 21 Nov 2026; built): once bought, its card says OWNED and the shop
           turns down another purchase
     - [ ] The packs' Max Stamina boosts don't add up, the biggest counts (proposed); it multiplies Max Stamina,
