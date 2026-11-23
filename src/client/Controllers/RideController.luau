@@ -9,10 +9,14 @@
 -- The server decides everything that matters (whether a mount counts, stamina, claims). This controller only
 -- asks, steers, and makes the result feel immediate.
 --
--- Players never walk on the runway, and nor do their pets. Stepping onto it past the start zone (on foot or on a
--- pet, which is sent away) launches them into a long, floaty leap, and so does jumping off an egg; they have
--- Tuning.LEAP_TIME seconds to land on an egg. Touching the runway first, or running out of time, sends them back to
--- the hub. (Only an admin flying is spared. The server does it too if this device does not; see RunwayService.)
+-- Players never walk on the runway. Stepping onto it past the start zone on foot launches them into a long, floaty
+-- leap, and so does jumping off an egg; they have Tuning.LEAP_TIME seconds to land on an egg. Touching the runway
+-- first, or running out of time, sends them back to the hub. (Only an admin flying is spared. The server does it too
+-- if this device does not; see RunwayService.)
+--
+-- A pet carries its rider onto the runway and down it, touching the ground as it runs (decided 23 Nov 2026).
+-- Jumping on it there leaps off it for an egg, and the pet goes away; so does a pet that bucks its rider off (out of
+-- stamina), and the rider leaps for an egg just the same.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -94,6 +98,8 @@ local MOUNT_PENDING_GRACE = 0.5
 local doomed = false
 -- This character missed its leap and is held where it fell while the player decides whether to use a revive.
 local downed = false
+-- How far past the runway's sides still counts as over the runway (falling off the side is not a leap).
+local RUNWAY_SLACK = 4
 
 local function getCharacter(): (Humanoid?, BasePart?)
 	local character = localPlayer.Character
@@ -248,13 +254,26 @@ local function isOnRunway(position: Vector3): boolean
 		and position.Y - Runway.surfaceY(position.Z) < Tuning.STANDING_HEIGHT
 end
 
--- Whether the player is flying (the admin panel): the only way to be over the runway without an egg.
+-- Whether the player is flying (the admin panel).
 local function isFlying(): boolean
 	return localPlayer:GetAttribute(AdminTools.FLYING) == true
 end
 
--- Every frame while not riding an egg: start a leap when the player steps onto the runway, carry a leaping player
--- back one loop at the end of the endless last zone, and kill them if they touch the runway or run out of time.
+-- Whether the player is on their pet (the server says which pet they ride: Net.MountChanged).
+local function onPet(): boolean
+	return UiState.Fusion.peek(UiState.riddenPet) ~= ""
+end
+
+-- Whether a character root at `position` is over the runway: past the start zone, and between its sides (or only
+-- just off them).
+local function isOverRunway(position: Vector3): boolean
+	return position.Z >= 0
+		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + RUNWAY_SLACK
+end
+
+-- Every frame while not riding an egg: start a leap when the player steps onto the runway on foot (or the pet
+-- carrying them there goes away), carry a leaping or pet-riding player back one loop at the end of the endless last
+-- zone, and kill a leaping player if they touch the runway or run out of time.
 local function updateLeap()
 	if downed then
 		-- Out of time to answer the revive offer.
@@ -274,8 +293,7 @@ local function updateLeap()
 	end
 
 	local position = root.Position
-	local across = math.abs(Runway.lateralOf(position.X, position.Z))
-	if position.Z < 0 or across > Runway.halfWidthAt(position.Z) + 4 or isFlying() then
+	if not isOverRunway(position) or isFlying() then
 		-- Back over the hub, off the side (falling), or flying.
 		if leapEndsAt ~= nil then
 			endLeap(root)
@@ -283,15 +301,20 @@ local function updateLeap()
 		return
 	end
 	if position.Z >= Runway.LOOP_END then
+		-- (A pet is welded under its rider, so it comes too.)
 		root.CFrame += Vector3.new(0, 0, -Runway.LOOP_LENGTH)
 		position = root.Position
 	end
+	if onPet() then
+		-- The pet carries them down the runway, its feet on the ground: no leap, and nothing to land on.
+		if leapEndsAt ~= nil then
+			endLeap(root)
+		end
+		return
+	end
 
 	if leapEndsAt == nil then
-		-- Just stepped past the start zone onto the runway. A pet does not come too.
-		if UiState.Fusion.peek(UiState.riddenPet) ~= "" then
-			UiState.actions.ridePet("")
-		end
+		-- Just stepped past the start zone onto the runway on foot, or the pet that carried them here went away.
 		local velocity = root.AssemblyLinearVelocity
 		startLeap(
 			humanoid,
@@ -362,6 +385,28 @@ local function hopOff()
 	Net.RequestDismount:FireServer()
 	-- Let go straight away rather than waiting for the server to answer; it always allows a hop off.
 	release("Dismount")
+end
+
+-- The player pressed jump on their pet over the runway: they leap off it for an egg, carried on at the pet's speed,
+-- and the pet goes away (they can call it again at the hub). Returns whether they did.
+local function leapOffPet(): boolean
+	if UiState.ride ~= nil or doomed or downed or not onPet() or isFlying() then
+		return false
+	end
+	local humanoid, root = getCharacter()
+	if humanoid == nil or root == nil or humanoid.Health <= 0 or not isOverRunway(root.Position) then
+		return false
+	end
+	UiState.actions.ridePet("")
+	-- Off it here at once; the server's word (MountChanged) follows.
+	UiState.riddenPet:set("")
+	local velocity = root.AssemblyLinearVelocity
+	startLeap(
+		humanoid,
+		root,
+		Vector3.new(velocity.X, Tuning.LEAP_UP_SPEED, math.max(velocity.Z, Tuning.LEAP_FORWARD_SPEED))
+	)
+	return true
 end
 
 local function onRideStarted(eggId: number, info)
@@ -514,7 +559,6 @@ local function ignoredEgg(clock: number): number?
 	return if clock - lastLeftAt < SAME_EGG_IGNORE_TIME then lastLeftEggId else nil
 end
 
--- How much higher above an egg the player may be and still get on: riding a pet holds them high up.
 -- Every frame while in the air: pick the egg the player is heading for and circle it, and once they are close enough,
 -- draw them onto it. (A flying admin is not pulled about.)
 local function aim()
@@ -541,8 +585,8 @@ local function aim()
 	local carried = isFlying()
 	local position = root.Position
 	local velocity = root.AssemblyLinearVelocity
-	-- On foot, judged by where the jump is heading (the leap is floaty). On a pet, by where they are now: the pet
-	-- holds them up, so they do not fall the way a jump does.
+	-- Judged by where the jump is heading (the leap is floaty). Flying, by where they are now: flying holds them up,
+	-- so they do not fall the way a jump does.
 	local jumper = {
 		x = position.X,
 		y = position.Y,
@@ -739,6 +783,8 @@ function RideController.Init()
 		lastJumpRequestAt = clock
 		if UiState.ride ~= nil and not awaitingJumpRelease and clock - rideStartedAt >= MIN_RIDE_BEFORE_HOP then
 			hopOff()
+		elseif UiState.ride == nil then
+			leapOffPet()
 		end
 	end)
 

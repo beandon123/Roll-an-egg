@@ -8,9 +8,9 @@
 -- stars), a glowing halo round the ribbon, and a light that travels with you.
 -- First-pass prices and boosts; adjust in economy tuning.
 --
--- Two more trails are never sold at the stall: they come only in the shop's packs (Config/Shop), as each pack's
--- "aura". They are in `PackList`, not `List`, and the stall shows them after the nine, with a button that opens the
--- shop instead of a price.
+-- Two more trails come in the shop's packs (Config/Shop), as each pack's "aura", and are sold at the stall too
+-- (decided 22 Nov 2026: no trail is pack-only), priced by their boost. They are in `PackList`, not `List`, as they
+-- sit outside the nine's rising order of rarity and looks; the stall shows every trail cheapest first (`All`).
 -- Pure data (no Roblox APIs) so the test runner can load it outside Studio.
 
 -- What a trail sheds as it goes (StationService picks the texture and motion for each kind).
@@ -19,13 +19,13 @@ export type ParticleKind = "Dust" | "Bubble" | "Sparkle" | "Ember" | "Spark" | "
 export type TrailInfo = {
 	id: string,
 	name: string,
-	-- Its place in the shop, from 1 (the first trail) to 9 (0 for a pack trail).
+	-- Its place among the nine, from 1 (the first trail) to 9 (0 for a pack trail).
 	level: number,
 	-- A rarity from Config/Rarities, for its colour on the shop card.
 	rarity: string,
-	-- Dollars (0 for a pack trail, which is never sold for dollars).
+	-- Dollars.
 	price: number,
-	-- The pack (Config/Shop) it comes in, for a trail only a pack gives.
+	-- The pack (Config/Shop) that gives it too, for a pack's trail.
 	pack: string?,
 	-- Max Stamina multiplier while equipped.
 	stamina: number,
@@ -190,7 +190,8 @@ local list: { TrailInfo } = {
 	},
 }
 
--- Only in the shop's packs (Config/Shop), never at the stall: each pack's "aura".
+-- Each pack's "aura" (Config/Shop), also sold at the stall. Priced by boost, between the stall's neighbours
+-- (proposed): x5 between the x4 ($50K) and x6 ($300K) trails, x8 between the x6 and x9 ($2M) ones.
 local packList: { TrailInfo } = {
 	{
 		-- Glowing lava at the runner, cooling to black obsidian at the tail, shedding embers.
@@ -198,7 +199,7 @@ local packList: { TrailInfo } = {
 		name = "Molten Trail",
 		level = 0,
 		rarity = "Mythic",
-		price = 0,
+		price = 125000,
 		pack = "EpicPack",
 		stamina = 5,
 		colors = { { 255, 214, 110 }, { 255, 110, 24 }, { 120, 30, 16 }, { 26, 16, 16 } },
@@ -215,7 +216,7 @@ local packList: { TrailInfo } = {
 		name = "Crystal Trail",
 		level = 0,
 		rarity = "Secret",
-		price = 0,
+		price = 1000000,
 		pack = "SuperPack",
 		stamina = 8,
 		colors = { { 255, 255, 255 }, { 150, 255, 246 }, { 120, 168, 255 }, { 255, 150, 228 } },
@@ -233,15 +234,18 @@ local packList: { TrailInfo } = {
 	},
 }
 
--- The stall's nine, in shop order.
+-- The nine, in order.
 Trails.List = list
--- The trails only the shop's packs give.
+-- The packs' trails.
 Trails.PackList = packList
--- Every trail: the stall's, then the packs'.
+-- Every trail, as the stall shows them: cheapest first.
 local all = table.clone(list)
 for _, trail in packList do
 	table.insert(all, trail)
 end
+table.sort(all, function(a, b)
+	return a.price < b.price
+end)
 Trails.All = all
 
 local byId: { [string]: TrailInfo } = {}

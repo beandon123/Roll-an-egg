@@ -33,8 +33,10 @@ local function awayText(seconds: number): string
 		return `{whole // 86400}d {(whole % 86400) // 3600}h`
 	elseif whole >= 3600 then
 		return `{whole // 3600}h {(whole % 3600) // 60}m`
+	elseif whole >= 60 then
+		return `{whole // 60}m`
 	end
-	return `{math.max(1, whole // 60)}m`
+	return `{math.max(1, whole)}s`
 end
 
 -- A piece of a drawing: a frame by its middle, optionally turned, rounded and outlined.

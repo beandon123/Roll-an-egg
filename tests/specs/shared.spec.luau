@@ -579,6 +579,108 @@ return function(harness)
 		end)
 	end)
 
+	describe("EggSpec rare eggs", function()
+		local Tuning = harness.load("src/shared/Config/Tuning")
+		local AdminTools = harness.load("src/shared/Config/AdminTools")
+		local Shop = harness.load("src/shared/Config/Shop")
+
+		-- How many of a rare rarity turn up on the whole runway in a cycle, on average: at sunrise, then by day.
+		local function sunrisePerCycle(rarity, luck)
+			return EggSpec.rareZoneCount(rarity) * EggSpec.sunriseRareChance(rarity, luck)
+		end
+		local function daytimePerCycle(rarity, luck)
+			return EggSpec.rareZoneCount(rarity) * EggSpec.daytimeRareRolls() * EggSpec.daytimeRareChance(rarity, luck)
+		end
+		local function perCycle(rarity, luck)
+			return sunrisePerCycle(rarity, luck) + daytimePerCycle(rarity, luck)
+		end
+
+		it("uses the decided chances", function()
+			-- At sunrise, per zone (decided 22 Nov 2026).
+			expect.equal(Tuning.RARE_EGGS.Secret.sunrise, 0.15)
+			expect.equal(Tuning.RARE_EGGS.Eternal.sunrise, 0.05)
+			expect.equal(Tuning.RARE_EGGS.Divine.sunrise, 0.015)
+			-- By day, somewhere on the runway: a Secret every 2-3 cycles, an Eternal every 8-12, a Divine every 35-40.
+			local function within(value, low, high, what)
+				expect.truthy(value >= low and value <= high, `{what}: {value}`)
+			end
+			within(Tuning.RARE_EGGS.Secret.dayEvery, 2, 3, "Secret")
+			within(Tuning.RARE_EGGS.Eternal.dayEvery, 8, 12, "Eternal")
+			within(Tuning.RARE_EGGS.Divine.dayEvery, 35, 40, "Divine")
+			expect.equal(Tuning.RARE_ROLL_INTERVAL, 10)
+		end)
+
+		it("lists the rare rarities in the game, and the zones that have each", function()
+			-- Divine waits in the config until it is a rarity.
+			expect.equal(table.concat(EggSpec.rareRarities(), ","), "Secret,Eternal")
+			expect.equal(EggSpec.rareZoneCount("Secret"), 5)
+			expect.equal(EggSpec.rareZoneCount("Eternal"), 3)
+			expect.equal(EggSpec.rareZoneCount("Divine"), 0)
+			expect.falsy(EggSpec.hasRare(1, "Secret"), "the Forest has no Secret")
+			expect.truthy(EggSpec.hasRare(3, "Secret"), "the Snow has the Yeti")
+			expect.falsy(EggSpec.hasRare(3, "Eternal"))
+			expect.falsy(EggSpec.hasRare(3, "Mythic"), "Mythic is an ordinary rarity")
+			expect.equal(EggSpec.daytimeRareChance("Divine"), 0)
+		end)
+
+		it("shares the daytime chance out so the runway gets one every `dayEvery` cycles", function()
+			for _, rarity in EggSpec.rareRarities() do
+				local info = Tuning.RARE_EGGS[rarity]
+				expect.near(daytimePerCycle(rarity, 1), 1 / info.dayEvery, 1e-9, rarity)
+				-- A very small chance on each roll.
+				expect.truthy(EggSpec.daytimeRareChance(rarity) < 0.005, rarity)
+			end
+			-- About 1 in 340 for a Secret, 1 in 810 for an Eternal, in each zone that has one.
+			expect.near(1 / EggSpec.daytimeRareChance("Secret"), 337.5, 1e-6)
+			expect.near(1 / EggSpec.daytimeRareChance("Eternal"), 810, 1e-6)
+		end)
+
+		it("makes rare eggs rarer by day than at sunrise", function()
+			for _, rarity in EggSpec.rareRarities() do
+				expect.truthy(daytimePerCycle(rarity, 1) < sunrisePerCycle(rarity, 1), rarity)
+			end
+		end)
+
+		it("raises both chances with server luck, by less for Divines", function()
+			expect.equal(EggSpec.rareLuck("Secret", 2), 2)
+			expect.equal(EggSpec.rareLuck("Secret", 4), 4)
+			expect.equal(EggSpec.rareLuck("Eternal", 4), 4)
+			-- Decided 22 Nov 2026: for Divines, x2 luck counts as x1.5 and x4 as x2.5.
+			expect.equal(EggSpec.rareLuck("Divine", 2), 1.5)
+			expect.equal(EggSpec.rareLuck("Divine", 4), 2.5)
+			expect.equal(EggSpec.rareLuck("Divine", 1), 1)
+			expect.equal(EggSpec.rareLuck("Mythic", 4), 1, "not a rare rarity")
+			expect.equal(EggSpec.rareLuck("Secret", 0.5), 1)
+			expect.equal(EggSpec.rareLuck("Secret", 0 / 0), 1)
+			expect.equal(EggSpec.rareLuck("Secret"), 1)
+			expect.near(EggSpec.sunriseRareChance("Secret", 2), 0.3, 1e-9)
+			expect.near(EggSpec.sunriseRareChance("Eternal", 4), 0.2, 1e-9)
+			expect.near(EggSpec.daytimeRareChance("Secret", 4), 4 * EggSpec.daytimeRareChance("Secret"), 1e-12)
+			expect.equal(EggSpec.sunriseRareChance("Mythic", 4), 0)
+		end)
+
+		it("keeps each rare rarity rarer, even at the strongest luck, than the one before it at normal luck", function()
+			local strongest = 1
+			for _, multiplier in AdminTools.LUCK_MULTIPLIERS do
+				strongest = math.max(strongest, multiplier)
+			end
+			for _, product in Shop.Products do
+				if product.grant.kind == "Luck" then
+					strongest = math.max(strongest, product.grant.multiplier)
+				end
+			end
+			expect.equal(strongest, 4)
+			local rare = EggSpec.rareRarities()
+			for index = 2, #rare do
+				local lucky, before = perCycle(rare[index], strongest), perCycle(rare[index - 1], 1)
+				expect.truthy(lucky < before, `{rare[index]} at x{strongest} ({lucky}) vs {rare[index - 1]} ({before})`)
+			end
+			-- Today: about 1.15 Secrets a cycle on the runway at normal luck, 1 Eternal a cycle at x4.
+			expect.near(perCycle("Secret", 1), 1.15, 1e-9)
+			expect.near(perCycle("Eternal", 4), 1, 1e-9)
+		end)
+	end)
+
 	describe("Runway wall gaps", function()
 		it("puts fairly large gaps in both banks of every zone, clear of the zone's start and end", function()
 			for zoneId = 1, Runway.ZONE_COUNT do

@@ -31,12 +31,32 @@ Tuning.LINEUP_LAUNCH_GAP = 5
 -- There is always an egg at the start of every zone to jump on: whenever no egg has left a zone's start for this
 -- many seconds, the zone's lineup egg due next leaves now instead (Logic/RunwaySim).
 Tuning.START_EGG_GAP = 4
--- Mid-cycle drops: now and then a zone drops an extra egg that rolls once and fades. It is rolled like a lineup egg,
--- except that every rarity from WILD_RARE_FROM up is WILD_RARE_ODDS times as likely.
+-- Mid-cycle drops: now and then a zone drops an extra egg that rolls once and fades. It is rolled like a lineup egg
+-- (so never a Secret or rarer one: those come only from RARE_EGGS below).
 Tuning.WILD_DROP_INTERVAL = 30 / 1.2
 Tuning.WILD_DROP_MAX = 3
-Tuning.WILD_RARE_ODDS = 0.1
-Tuning.WILD_RARE_FROM = "Secret"
+
+-- Secret and rarer eggs (decided 22 Nov 2026). The ordinary rolls never make them (Config/Zones has no drop weight
+-- for them); they come from two rolls of their own, in every zone that has an egg of that rarity:
+--   sunrise   the chance, as each cycle begins, that one of the zone's lineup eggs is one (it takes the place of an
+--             ordinary lineup egg and rolls lap after lap all day). Each rarity is rolled on its own, so a zone can
+--             get a Secret and an Eternal the same morning.
+--   dayEvery  by day, every RARE_ROLL_INTERVAL seconds while the runway is open (until the closing warning), every
+--             zone with one rolls a very small chance of dropping one at its start (it rolls once and fades). There
+--             is no limit on how many come up at once. The chance is worked out (EggSpec.daytimeRareChance) so that,
+--             at normal luck, one drops somewhere on the runway once every `dayEvery` cycles on average (decided: a
+--             Secret every 2-3 cycles, an Eternal every 8-12, a Divine every 35-40; these are the middles). Those
+--             are for the daytime rolls alone, on top of the sunrise chances (decided).
+--   luckShare how much of a server luck boost (Shared/LuckBoost) counts: both chances are multiplied by
+--             1 + luckShare x (luck - 1). Secrets and Eternals get all of it (x4 luck makes them 4 times as likely);
+--             Divines get half (decided 22 Nov 2026: x2 luck counts as x1.5, x4 as x2.5), so they stay exceptional.
+-- Divine eggs are not in the game yet: their numbers wait here, and do nothing until a zone has a Divine egg.
+Tuning.RARE_ROLL_INTERVAL = 10
+Tuning.RARE_EGGS = {
+	Secret = { sunrise = 0.15, dayEvery = 2.5, luckShare = 1 },
+	Eternal = { sunrise = 0.05, dayEvery = 10, luckShare = 1 },
+	Divine = { sunrise = 0.015, dayEvery = 37.5, luckShare = 0.5 },
+} :: { [string]: { sunrise: number, dayEvery: number, luckShare: number } }
 -- During an Egg Avalanche, eggs drop this many times as often (and up to this many times as many per zone).
 Tuning.AVALANCHE_EGG_MULTIPLIER = 2
 -- Eggs appear on the ground at the start of their zone. This is the gap in studs between the zone's start line
@@ -122,11 +142,38 @@ Tuning.REVIVE_DROP_HEIGHT = 6
 Tuning.REVIVE_SEARCH_RANGE = 160
 Tuning.REVIVE_LIFT = 20
 
--- Riding a pet (in the hub; never on the runway) costs this much stamina a second, so the more Max Stamina a player
--- has, the longer they can ride. When it runs out, the pet bucks them off. A player with less than
--- PET_RIDE_MIN_STAMINA is too tired to get on.
+-- Riding a pet (round the hub and down the runway) costs stamina every second, so the more Max Stamina a player has,
+-- the longer they can ride. When it runs out, the pet bucks them off. A Normal-sized Common pet costs PET_RIDE_DRAIN a
+-- second; rarer and bigger pets cost more (decided 23 Nov 2026; the numbers are proposed): PET_RIDE_RARITY_COST
+-- times as much for the pet's rarity, and PET_RIDE_SIZE_COST times that for its size (a pet without a size yet counts
+-- as Normal). A player with less than PET_RIDE_MIN_SECONDS of riding left is too tired to get on (PetWorth.rideDrain).
 Tuning.PET_RIDE_DRAIN = 5
-Tuning.PET_RIDE_MIN_STAMINA = 10
+Tuning.PET_RIDE_RARITY_COST = {
+	Common = 1,
+	Uncommon = 1.5,
+	Rare = 2,
+	Epic = 3,
+	Legendary = 4,
+	Mythic = 6,
+	Secret = 8,
+	Eternal = 10,
+} :: { [string]: number }
+Tuning.PET_RIDE_SIZE_COST = {
+	Tiny = 0.5,
+	Small = 0.75,
+	Normal = 1,
+	Big = 1.5,
+	Huge = 2,
+	Giant = 3,
+	Colossal = 4,
+	Titanic = 5,
+} :: { [string]: number }
+Tuning.PET_RIDE_MIN_SECONDS = 2
+-- A pet its rider leaves (leaping off it, Get Off, bucked off, or onto an egg) stays where they left it, standing
+-- still, for PET_LEFT_LINGER seconds, then fades away over PET_LEFT_FADE seconds (decided 23 Nov 2026: fades after
+-- 3 s; the fade's length is proposed).
+Tuning.PET_LEFT_LINGER = 3
+Tuning.PET_LEFT_FADE = 1
 -- How long a player bucked off their pet staggers.
 Tuning.BUCKED_STAGGER_TIME = 0.8
 
@@ -156,10 +203,10 @@ Tuning.HATCH_BOOST = 30
 
 -- Offline earnings (Logic/Offline). Coming back, a player gets the dollars their pen would have earned in their first
 -- OFFLINE_CAP seconds away (decided: one hour, and nothing for any time beyond it), shown in a "Welcome Back!" popup,
--- as long as they were away at least OFFLINE_MIN_AWAY seconds (proposed, so hopping servers shows no popup).
+-- every time they log in (decided: no minimum time away, OFFLINE_MIN_AWAY = 0), whenever their pets earned anything.
 -- "Claim x3", a Robux product (Config/Shop), pays OFFLINE_CLAIM_MULTIPLIER times as much.
 Tuning.OFFLINE_CAP = 3600
-Tuning.OFFLINE_MIN_AWAY = 60
+Tuning.OFFLINE_MIN_AWAY = 0
 Tuning.OFFLINE_CLAIM_MULTIPLIER = 3
 
 -- Characters

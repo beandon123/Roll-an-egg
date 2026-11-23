@@ -72,6 +72,13 @@ local Hatchery = {}
 -- Jungle went in as zone 4, ahead of the Ocean, at version 3. Older saves' eggs and pets from zone 4 on move one on.
 local ZONE_INSERTS = { { at = 4, version = 3 } }
 
+-- Pets renamed since: the Meerkat became the Horned Lizard (decided 23 Nov 2026).
+local RENAMED_PETS = { Meerkat = "HornedLizard" }
+
+-- Eggs whose rarity has changed since: the Sandy egg (the Horned Lizard's) and the Fennec egg swapped rarities
+-- (decided 23 Nov 2026). Saved eggs and pets keep the rarity they had, so theirs are brought up to date.
+local RERATED_EGGS = { Sandy = true, Fennec = true }
+
 -- Brings data saved by an older version up to date. `savedVersion` is the SchemaVersion the data was saved with
 -- (DataService reads it before filling in defaults); without one, only the version-free fixes run. Safe to run on
 -- every load.
@@ -144,6 +151,35 @@ function Hatchery.migrate(data: Data, savedVersion: number?)
 		for _, kind in silver do
 			data.Discovered[`{kind}/Silver`] = nil
 			data.Discovered[`{kind}/Gold`] = true
+		end
+	end
+	-- Renamed pets go by their new names, in the collection too.
+	for _, pet in data.Pets do
+		pet.kind = RENAMED_PETS[pet.kind] or pet.kind
+	end
+	if data.Discovered then
+		local renamed = {}
+		for key in data.Discovered do
+			local kind, variant = string.match(key, "^(.+)/(.+)$")
+			if kind and RENAMED_PETS[kind] then
+				table.insert(renamed, { key, `{RENAMED_PETS[kind]}/{variant}` })
+			end
+		end
+		for _, pair in renamed do
+			data.Discovered[pair[1]] = nil
+			data.Discovered[pair[2]] = true
+		end
+	end
+	-- Eggs whose rarity has changed, and the pets hatched from them, take their egg's rarity now.
+	for _, list in { data.Eggs or {}, data.Hatching, data.Pets } do
+		for _, item in list :: { any } do
+			local egg = if list == data.Pets then item.egg else item.kind
+			if egg and RERATED_EGGS[egg] then
+				local zone, rarity = EggSpec.placeOf(egg)
+				if zone == item.zone and rarity then
+					item.rarity = rarity
+				end
+			end
 		end
 	end
 	-- Saves from before the collection count it from the pets they have.

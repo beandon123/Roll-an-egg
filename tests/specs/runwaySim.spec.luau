@@ -312,22 +312,153 @@ return function(harness)
 			end
 		end)
 
-		it("makes Secret and Eternal eggs far rarer mid-cycle than at sunrise", function()
-			local function shareOfRare(rareOdds)
-				local rare, total = 0, 2000
-				for index = 0, total - 1 do
-					local rarity = EggSpec.rollRarity(6, (index + 0.5) / total, nil, rareOdds, "Secret")
-					if rarity == "Secret" or rarity == "Eternal" then
-						rare += 1
+		-- Secret and rarer eggs: their own rolls at sunrise and every RARE_ROLL_INTERVAL seconds by day.
+		local function isRare(rarity)
+			return Tuning.RARE_EGGS[rarity] ~= nil
+		end
+
+		it("never makes a Secret or rarer egg from the ordinary rolls", function()
+			-- Random numbers just under 1 pick the rarest rarity the ordinary odds have, in every zone.
+			local sim = RunwaySim.new(function()
+				return 0.99999
+			end, CLEAR_RUNWAY)
+			sim:setLuck(4)
+			sim:step(0)
+			sim:step(Tuning.WILD_DROP_INTERVAL * 2)
+			local rolled = firstOfType(sim:takeEvents(), "LineupRolled")
+			expect.truthy(#rolled.eggs > 0)
+			for _, entry in rolled.eggs do
+				expect.falsy(isRare(entry.rarity), entry.rarity)
+			end
+			for _, egg in sim.eggs do
+				expect.falsy(isRare(egg.rarity), egg.rarity)
+			end
+		end)
+
+		it("rolls a Secret and an Eternal into a zone's lineup at sunrise when their chances come up", function()
+			-- Random numbers of 0 make every chance come up (and pick the first egg of each rarity).
+			local sim = lapsOnly(RunwaySim.new(function()
+				return 0
+			end, CLEAR_RUNWAY))
+			sim:step(0)
+			local rolled = firstOfType(sim:takeEvents(), "LineupRolled")
+			local count, rare = {}, {}
+			for _, entry in rolled.eggs do
+				count[entry.zone] = (count[entry.zone] or 0) + 1
+				if isRare(entry.rarity) then
+					rare[entry.zone] = rare[entry.zone] or {}
+					rare[entry.zone][entry.rarity] = (rare[entry.zone][entry.rarity] or 0) + 1
+				end
+			end
+			for zoneId = 1, Runway.ZONE_COUNT do
+				-- The rare eggs take the place of ordinary ones: the lineup is no bigger.
+				expect.equal(count[zoneId] or 0, EggSpec.lineupSize(zoneId), "zone " .. zoneId)
+				for _, rarity in EggSpec.rareRarities() do
+					local got = rare[zoneId] and rare[zoneId][rarity] or 0
+					expect.equal(got, if EggSpec.hasRare(zoneId, rarity) then 1 else 0, `zone {zoneId} {rarity}`)
+				end
+			end
+			expect.equal(rare[3].Secret, 1, "the Snow has a Secret (the Yeti)")
+			expect.falsy(rare[1], "the Forest has none")
+			expect.equal(rare[7].Eternal, 1, "the Prehistoric zone has Eternals")
+			-- The lineup holds them as well, lapping all day like the rest.
+			local lapping = 0
+			for _, slot in sim.lineup do
+				if isRare(slot.rarity) then
+					lapping += 1
+					local spec = EggSpec.get(slot.zone, slot.rarity)
+					expect.near(slot.lapTime, (Runway.fadeZ(slot.zone) - spec.startZ) / spec.rollSpeed, 1e-6)
+				end
+			end
+			expect.equal(lapping, 5 + 3, "5 zones with a Secret, 3 with an Eternal")
+		end)
+
+		it("rolls no rare eggs at sunrise or by day when the chances do not come up", function()
+			local sim = newSim()
+			for second = 0, 300 do
+				sim:step(second)
+			end
+			for _, event in eventsOfType(sim:takeEvents(), "EggSpawned") do
+				expect.falsy(isRare(event.egg.rarity), event.egg.rarity)
+			end
+		end)
+
+		it("rolls for Secret and rarer eggs every 10 seconds by day, until the closing warning", function()
+			local sim = quiet(RunwaySim.new(function()
+				return 0
+			end, CLEAR_RUNWAY))
+			local function rareDrops()
+				local drops = {}
+				for _, event in eventsOfType(sim:takeEvents(), "EggSpawned") do
+					if isRare(event.egg.rarity) then
+						expect.truthy(event.wild, "it rolls once")
+						expect.truthy(event.announce, "everyone is told")
+						table.insert(drops, event.egg)
 					end
 				end
-				return rare / total
+				return drops
 			end
-			local sunrise = shareOfRare(nil)
-			local midCycle = shareOfRare(Tuning.WILD_RARE_ODDS)
-			expect.truthy(sunrise > 0, "Prehistoric lineups can hold Secret and Eternal eggs")
-			expect.truthy(midCycle > 0, "they can still drop mid-cycle")
-			expect.truthy(midCycle < sunrise / 5, `mid-cycle {midCycle} vs sunrise {sunrise}`)
+			sim:step(0)
+			sim:step(Tuning.RARE_ROLL_INTERVAL - 0.1)
+			expect.equal(#rareDrops(), 0, "nothing before the first roll")
+			-- With every chance coming up, each zone drops one of each rare rarity it has, all on the same roll.
+			sim:step(Tuning.RARE_ROLL_INTERVAL)
+			local drops = rareDrops()
+			expect.equal(#drops, 5 + 3)
+			for _, egg in drops do
+				expect.truthy(EggSpec.hasRare(egg.zone, egg.rarity), `zone {egg.zone} {egg.rarity}`)
+				expect.equal(egg.startZ, EggSpec.get(egg.zone, egg.rarity).startZ, "at the start of its zone")
+			end
+			-- One roll per interval, however often the rules are stepped.
+			sim:step(Tuning.RARE_ROLL_INTERVAL + 5)
+			expect.equal(#rareDrops(), 0)
+			-- A server that stalled skips the rolls it missed, rather than making them all at once.
+			sim:step(Tuning.RARE_ROLL_INTERVAL * 5)
+			expect.equal(#rareDrops(), 8, "one roll")
+			sim:step(Tuning.RARE_ROLL_INTERVAL * 6 - 0.1)
+			expect.equal(#rareDrops(), 0)
+			-- None during the closing warning or the night.
+			sim:setPhase("Warning")
+			sim:step(Tuning.RARE_ROLL_INTERVAL * 8)
+			expect.equal(#rareDrops(), 0, "warning")
+			sim:setPhase("Closed")
+			sim:step(Tuning.RARE_ROLL_INTERVAL * 9)
+			expect.equal(#rareDrops(), 0, "night")
+			-- The next day starts its rolls from sunrise.
+			sim:setPhase("Open")
+			quiet(sim)
+			sim:step(1000)
+			sim:takeEvents()
+			sim:step(1000 + Tuning.RARE_ROLL_INTERVAL)
+			expect.equal(#rareDrops(), 8, "next day")
+		end)
+
+		it("makes 27 daytime rare rolls a cycle", function()
+			local CycleClock = harness.load("src/shared/CycleClock")
+			expect.equal(EggSpec.daytimeRareRolls(), 27)
+			local sim = RunwaySim.new(function()
+				return 0
+			end, CLEAR_RUNWAY)
+			noMidCycle(sim)
+			local rolls = 0
+			-- One cycle from sunrise, every half second, with the phases CycleClock gives.
+			for tick = 0, CycleClock.CYCLE_LENGTH * 2 - 1 do
+				local time = tick / 2
+				sim:setPhase(
+					if time >= CycleClock.CLOSE_AT
+						then "Closed"
+						elseif time >= CycleClock.CLOSE_AT - CycleClock.WARNING_LENGTH then "Warning"
+						else "Open"
+				)
+				sim:step(time)
+				for _, event in eventsOfType(sim:takeEvents(), "EggSpawned") do
+					-- Count the Snow's Secret drops: one a roll.
+					if event.wild and event.egg.zone == 3 and event.egg.rarity == "Secret" then
+						rolls += 1
+					end
+				end
+			end
+			expect.equal(rolls, EggSpec.daytimeRareRolls())
 		end)
 
 		it("places a new egg on the ground at the start of its zone", function()
@@ -1255,6 +1386,23 @@ return function(harness)
 			expect.equal(sim:getRider(ALICE).onPet, false)
 			-- Off the pet, stamina comes back as usual.
 			expect.truthy(sim:getStamina(ALICE, emptyAt + 1) > 0, "regenerates")
+		end)
+
+		it("drains a costlier pet faster, and needs more stamina to get on it", function()
+			local sim = quiet(newSim())
+			sim:addRider(ALICE, 100, 14, 0)
+			sim:takeEvents()
+			-- An Eternal pet: 50 stamina a second.
+			expect.truthy(sim:setOnPet(ALICE, true, 0, 50))
+			expect.equal(firstOfType(sim:takeEvents(), "StaminaChanged").rate, -50)
+			sim:step(1.9)
+			expect.equal(#eventsOfType(sim:takeEvents(), "PetBucked"), 0)
+			sim:step(2)
+			expect.equal(firstOfType(sim:takeEvents(), "PetBucked").rider, ALICE, "100 stamina lasts 2 s")
+			-- Two seconds of it needs 100 stamina: 3 s of rest (12 a second) is not enough, but a cheap pet will do.
+			expect.falsy(sim:setOnPet(ALICE, true, 5, 50), "too tired for the Eternal")
+			expect.truthy(sim:setOnPet(ALICE, true, 5, 5), "fine for a Common")
+			expect.equal(firstOfType(sim:takeEvents(), "StaminaChanged").rate, -5)
 		end)
 
 		it("lets a player with more Max Stamina ride for longer", function()

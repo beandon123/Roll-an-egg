@@ -88,9 +88,9 @@ elseif scene == "shop" then
 elseif scene == "eggs" then
 	UiState.actions.openPanel("Eggs")
 elseif scene == "secret" then
-	UiState.showAnnouncement("Secret egg has spawned in Volcano!", 60)
-	UiState.showAnnouncement("Eternal egg has spawned in Prehistoric!", 60)
-	UiState.showAnnouncement("Secret egg has spawned in Ocean!", 60)
+	UiState.showAnnouncement("Secret spawned in Volcano!", 60)
+	UiState.showAnnouncement("Eternal spawned in Prehistoric!", 60)
+	UiState.showAnnouncement("Secret spawned in Ocean!", 60)
 	UiState.showToast("Runway closes in 30s!", roblox.Color3.fromRGB(255, 170, 70), 60)
 elseif scene == "revive" then
 	-- Missed the leap with two revives left.

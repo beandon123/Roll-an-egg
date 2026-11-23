@@ -89,8 +89,6 @@ local function buyTrail(trailId: string)
 			UiState.showToast("Not enough dollars", BAD_COLOR)
 		elseif result == "Owned" then
 			UiState.showToast("You already own that trail", BAD_COLOR)
-		elseif result == "PackOnly" then
-			UiState.showToast("That trail only comes in the shop's packs", BAD_COLOR)
 		end
 	end)
 end
@@ -130,6 +128,12 @@ function StationController.Init()
 
 	ProximityPromptService.PromptTriggered:Connect(onPromptTriggered)
 	RunService.Heartbeat:Connect(closeWhenFar)
+	-- The Trails cards' sparkles and the Eternal card's rainbow move only while their panel is open.
+	RunService.RenderStepped:Connect(function()
+		if peek(UiState.openPanel) == "Trails" then
+			UiState.stationClock:set(os.clock())
+		end
+	end)
 	-- A new character (after dying or resetting) starts back at its plot, away from every station.
 	localPlayer.CharacterAdded:Connect(closeStation)
 end

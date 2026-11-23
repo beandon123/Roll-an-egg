@@ -3,7 +3,7 @@
 -- Layout (phones first): luck boost top left; Shop and Settings tabs on the left edge; the wallet (Max Stamina,
 -- dollars, eggs) bottom left; Eggs, Pets and Ride tabs on the right edge (Ui/Panels); stamina and claim meters bottom
 -- centre (and, while rolling on the training stick, its card and 2x bubbles: Ui/TrainingUi); the day and night clock
--- bottom right. Across the very top, shiny white lines when a Secret or rarer egg spawns ("Secret egg has spawned in
+-- bottom right. Across the very top, shiny white lines when a Secret or rarer egg spawns ("Secret spawned in
 -- Volcano!"), one beneath another; short messages (toasts) just below them. The Shop and Settings panels open in the
 -- middle over a dimmed backdrop.
 
@@ -549,7 +549,7 @@ function Hud.mount(playerGui: Instance)
 						ZIndex = 30,
 					}),
 
-					-- Secret and rarer eggs: "Secret egg has spawned in Volcano!" in shiny white letters across the top,
+					-- Secret and rarer eggs: "Secret spawned in Volcano!" in shiny white letters across the top,
 					-- each new one beneath the others, while a sparkle sounds (see the client's EggController).
 					scope:New("Frame")({
 						Name = "Announcements",

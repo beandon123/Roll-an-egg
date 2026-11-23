@@ -65,11 +65,14 @@ The tools could not show the 3D world, so the owner has not confirmed these. Ask
 - Offline earnings popup like the reference, with Claim x3 (built).
 - Trails cards look like the reference, but **trails keep boosting Max Stamina**, not Speed.
 
+Later the same day (local session): Claim x3 is **49 Robux**; the popup shows on **every login** (no minimum time away,
+seconds shown under a minute); the X claims at x1; rainbow Eternal cards stay (owner may change them); the night wall
+is **60 studs tall**, just behind the Forest gate sign. The night, wall, popup and Trails cards were checked in a
+Studio play test and work.
+
 ## Still only proposed (in `docs/REQUEST.md`; confirm with the owner before treating as final)
 
-Claim x3 price (29 Robux; the reference showed 27), the 60 s minimum away, the X claiming at x1, offline earnings
-using the pen's income as you come back (x2 Dollars pass included), the 1 s nightfall, the wall's size, rainbow
-Eternal cards.
+Offline earnings using the pen's income as you come back (x2 Dollars pass included), the 1 s nightfall.
 
 ## Owner to-dos
 

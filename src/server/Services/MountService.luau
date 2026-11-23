@@ -6,12 +6,13 @@
 -- and runs at the pet's speed (Humanoid.WalkSpeed). Clients make it walk when its rider moves and seat the rider
 -- (MountController).
 --
--- Riding a pet costs stamina (Tuning.PET_RIDE_DRAIN a second, worked out by the runway rules: RunwayService), so the
--- more Max Stamina a player has, the longer they can ride. When it runs out, the pet bucks them off. A player who is
--- too tired cannot get on.
+-- Riding a pet costs stamina every second, more for rarer and bigger pets (Shared/PetWorth.rideDrain; the runway
+-- rules keep everyone's stamina: RunwayService), so the more Max Stamina a player has, the longer they can ride. When
+-- it runs out, the pet bucks them off. A player who is too tired cannot get on.
 --
--- Pets never go on the runway: a rider who reaches it is taken off their pet (and leaps for an egg, like everyone),
--- and getting on an egg sends the pet away. Either way they have to call it again at the hub.
+-- A pet carries its rider onto the runway and down it (decided 23 Nov 2026); jumping off it there leaps for an egg
+-- (the client's RideController). A pet is only ever called out off the runway, so it cannot catch a player who missed
+-- a leap. Getting on an egg sends the pet away, and it stays away until they call it again.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +22,8 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local PetRig = require(Shared.PetRig)
 local PetWorth = require(Shared.PetWorth)
+local Runway = require(Shared.Runway)
+local Tuning = require(Shared.Config.Tuning)
 
 local DataService = require(script.Parent.DataService)
 local Hatchery = require(script.Parent.Parent.Logic.Hatchery)
@@ -28,12 +31,14 @@ local Hatchery = require(script.Parent.Parent.Logic.Hatchery)
 -- How far above the pet's seat the rider's root part sits.
 local SEAT_RISE = 1.5
 local TIRED_COLOR = { 255, 190, 90 }
+-- How far past the runway's sides still counts as over the runway (as on the client: RideController).
+local RUNWAY_SLACK = 4
 
 local MountService = {}
 
--- Told when a player gets on (true) or off (false) their pet; returns false to keep them off (too tired). Set by
--- RunwayService, which keeps everyone's stamina.
-local ridingChanged: ((Player, boolean) -> boolean)? = nil
+-- Told when a player gets on (true) or off (false) their pet, and on getting on, what riding it costs a second;
+-- returns false to keep them off (too tired). Set by RunwayService, which keeps everyone's stamina.
+local ridingChanged: ((Player, boolean, number?) -> boolean)? = nil
 
 type Riding = {
 	-- The player wants to be on their pet (they pressed Ride and have not got off).
@@ -72,12 +77,43 @@ local function tell(player: Player, uid: string, speed: number)
 	Net.MountChanged:FireClient(player, uid, speed)
 end
 
--- Sends the pet away (if it is out) and puts the rider back on their own feet.
-local function unsummon(player: Player)
+-- Whether a character's root part at `position` is over the runway (past the start zone, between its sides).
+local function isOverRunway(position: Vector3): boolean
+	return position.Z >= 0
+		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + RUNWAY_SLACK
+end
+
+-- A pet its rider has left stays where they left it, standing still, for Tuning.PET_LEFT_LINGER seconds; then every
+-- device fades it away over PET_LEFT_FADE seconds (the client's MountController, from the LeftAt attribute), and it
+-- goes.
+local function leaveBehind(model: Model)
+	local root = model.PrimaryPart
+	if root then
+		local weld = root:FindFirstChild("MountWeld")
+		if weld then
+			weld:Destroy()
+		end
+		-- The rest of the pet hangs from its root by its joints, so it stays put too.
+		root.Anchored = true
+	end
+	model:SetAttribute("Rider", nil)
+	model:SetAttribute("LeftAt", Workspace:GetServerTimeNow())
+	task.delay(Tuning.PET_LEFT_LINGER + Tuning.PET_LEFT_FADE, function()
+		model:Destroy()
+	end)
+end
+
+-- Sends the pet away (if it is out) and puts the rider back on their own feet. `left`: the rider left it (jumped
+-- off, Get Off, bucked off, onto an egg), so it stays behind and fades away (leaveBehind); otherwise it goes at once.
+local function unsummon(player: Player, left: boolean?)
 	local state = stateOf(player)
 	state.token += 1
 	if state.model then
-		state.model:Destroy()
+		if left then
+			leaveBehind(state.model)
+		else
+			state.model:Destroy()
+		end
 		state.model = nil
 		local humanoid = humanoidAndRoot(player)
 		if humanoid then
@@ -103,11 +139,18 @@ local function summon(player: Player)
 	if state.model then
 		unsummon(player)
 	end
+	if isOverRunway(root.Position) then
+		-- Pets come out at the hub (and ride onto the runway from there), never under a player leaping for an egg.
+		state.wants = false
+		tell(player, "", 0)
+		Net.Notice:FireClient(player, "Call your pet at the hub, then ride it onto the runway!", TIRED_COLOR)
+		return
+	end
 	local model = PetRig.build(pet.kind, pet.variant)
 	if model == nil then
 		return
 	end
-	if ridingChanged and not ridingChanged(player, true) then
+	if ridingChanged and not ridingChanged(player, true, PetWorth.rideDrain(pet)) then
 		model:Destroy()
 		state.wants = false
 		tell(player, "", 0)
@@ -181,13 +224,13 @@ function MountService.Refresh(player: Player)
 end
 
 -- Called by RunwayService when the player gets on an egg: the pet goes away, and stays away until they call it
--- again (pets never go on the runway).
+-- again at the hub.
 function MountService.OnRideStarted(player: Player)
 	MountService.GetOff(player)
 end
 
--- Takes the player off their pet, as if they had pressed Get Off (RunwayService does this when a rider reaches the
--- runway, and TrainingService when they get on their training stick).
+-- Takes the player off their pet, as if they had pressed Get Off (TrainingService does this when they get on their
+-- training stick).
 function MountService.GetOff(player: Player)
 	local state = stateOf(player)
 	state.wants = false
@@ -205,9 +248,10 @@ function MountService.Buck(player: Player)
 	Net.PetBucked:FireClient(player, kind)
 end
 
--- Tells this service who to ask before a player gets on a pet, and to tell when they get off. `changed(player, on)`
--- returns false to keep them off (too tired).
-function MountService.OnRidingChanged(changed: (Player, boolean) -> boolean)
+-- Tells this service who to ask before a player gets on a pet, and to tell when they get off. `changed(player, on,
+-- drain)` (drain: the stamina a second riding this pet costs, when getting on) returns false to keep them off (too
+-- tired).
+function MountService.OnRidingChanged(changed: (Player, boolean, number?) -> boolean)
 	ridingChanged = changed
 end
 

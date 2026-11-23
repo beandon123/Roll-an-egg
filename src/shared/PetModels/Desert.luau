@@ -2,7 +2,8 @@
 -- The Desert's pets, in the showpiece style (see PetModels/Forest for what that means): sculpted fine in voxels with
 -- light baked in from above, crisp angled parts for claws, plates, pincers and regalia, and, the rarer they are, more
 -- that glows: jewels, venom, then gold and turquoise eyes, hieroglyphs and auras.
--- Sizes run from about a player's height (the Meerkat) to several times it (the Sphinx).
+-- Sizes run from about a player's height to several times it (the Sphinx). The Horned Lizard, which took the
+-- Meerkat's place, is drawn in the new style, with the new looks (PetModels/NewLooks/Desert).
 -- See PetModels/Kit for the drawing tools and PetModels/Designs for how a design is laid out.
 
 local Kit = require(script.Parent.Kit)
@@ -35,8 +36,9 @@ local EYE = Kit.EYE
 local Desert: { [string]: Design } = {}
 
 ----------------------------------------------------------------------------------------------------------------
--- Meerkat (Common): a meerkat standing up on sentry duty, about a player's height, paws held at its chest, its tail
--- propped on the ground behind it, with a dark mask round its eyes and faint stripes down its back.
+-- Meerkat (Common, shelved: the Horned Lizard took its place, decided 23 Nov 2026): a meerkat standing up on sentry
+-- duty, about a player's height, paws held at its chest, its tail propped on the ground behind it, with a dark mask
+-- round its eyes and faint stripes down its back.
 
 Desert.Meerkat = {
 	name = "Meerkat",

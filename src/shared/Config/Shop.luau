@@ -330,7 +330,7 @@ local packs: { Pack } = {
 }
 
 -- "Claim x3" for offline earnings (proposed price, like the owner's reference).
-Shop.OfflineTriple = { id = "OfflineTriple", productId = 0, robux = 29 } :: OfflineTriple
+Shop.OfflineTriple = { id = "OfflineTriple", productId = 0, robux = 49 } :: OfflineTriple
 
 Shop.Products = products
 Shop.Passes = passes

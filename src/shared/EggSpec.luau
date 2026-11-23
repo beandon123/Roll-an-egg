@@ -3,6 +3,7 @@
 -- claim time and stamina. Every egg of the same zone and rarity shares these; only the look differs.
 
 local Config = script.Parent.Config
+local CycleClock = require(script.Parent.CycleClock)
 local Rarities = require(Config.Rarities)
 local Runway = require(script.Parent.Runway)
 local StaminaMath = require(script.Parent.StaminaMath)
@@ -101,27 +102,17 @@ function EggSpec.lineupGap(zoneId: number, rate: number): number
 	return math.min(Tuning.LINEUP_LAUNCH_GAP, lap / size) / math.max(1, rate)
 end
 
--- Picks a rarity for a zone from a random number in [0, 1), using the zone's drop weights.
+-- Picks an ordinary rarity for a zone from a random number in [0, 1), using the zone's drop weights (never a Secret
+-- or rarer one: see the rare eggs below).
 -- `luck` (default 1) comes from server luck boosts (see Shared/LuckBoost): every rarity above Common is `luck` times
--- as likely (compared with Common) as normal. `rareOdds`, if given, scales the weight of every rarity from
--- `rareFrom` up (mid-cycle drops use it to make Secret and Eternal eggs much rarer than in the sunrise lineup).
-function EggSpec.rollRarity(
-	zoneId: number,
-	random01: number,
-	luck: number?,
-	rareOdds: number?,
-	rareFrom: string?
-): string
+-- as likely (compared with Common) as normal.
+function EggSpec.rollRarity(zoneId: number, random01: number, luck: number?): string
 	local zone = Zones.List[zoneId]
 	local multiplier = math.max(1, luck or 1)
-	local fromOrder = if rareFrom and Rarities.Info[rareFrom] then Rarities.Info[rareFrom].order else math.huge
 	local function weightOf(rarity: string): number
 		local weight = zone.weights[rarity] or 0
 		if rarity ~= "Common" then
 			weight *= multiplier
-		end
-		if rareOdds and Rarities.Info[rarity].order >= fromOrder then
-			weight *= rareOdds
 		end
 		return weight
 	end
@@ -168,6 +159,75 @@ function EggSpec.pickEgg(zoneId: number, rarity: string, random01: number): stri
 		return nil
 	end
 	return list[math.clamp(math.floor(random01 * #list) + 1, 1, #list)]
+end
+
+-- Rare eggs: Secret and rarer (Tuning.RARE_EGGS). They have rolls of their own, at sunrise and every
+-- RARE_ROLL_INTERVAL seconds by day, in every zone that has an egg of that rarity.
+
+-- The rare rarities in the game, from the most common (Secret) to the rarest. (Divine is listed in RARE_EGGS before
+-- it is a rarity, and is left out until it is one.)
+function EggSpec.rareRarities(): { string }
+	local list = {}
+	for _, rarity in Rarities.Order do
+		if Tuning.RARE_EGGS[rarity] then
+			table.insert(list, rarity)
+		end
+	end
+	return list
+end
+
+-- Whether a zone can have a rare egg of this rarity: it has one among its eggs, and a stamina requirement for it.
+function EggSpec.hasRare(zoneId: number, rarity: string): boolean
+	return Tuning.RARE_EGGS[rarity] ~= nil
+		and #EggSpec.eggsOf(zoneId, rarity) > 0
+		and EggSpec.get(zoneId, rarity) ~= nil
+end
+
+-- How many zones can have a rare egg of this rarity.
+function EggSpec.rareZoneCount(rarity: string): number
+	local count = 0
+	for zoneId in Zones.List do
+		if EggSpec.hasRare(zoneId, rarity) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- How much server luck counts for with this rare rarity: the rarity's luckShare of the boost's extra, so with a share
+-- of 0.5 (Divines) x2 luck counts as x1.5 and x4 as x2.5. Luck below 1 (or not a number) counts as none.
+function EggSpec.rareLuck(rarity: string, luck: number?): number
+	local info = Tuning.RARE_EGGS[rarity]
+	local value = if luck and luck == luck then math.max(1, luck) else 1
+	return 1 + (value - 1) * (if info then info.luckShare else 0)
+end
+
+-- The chance, as a cycle begins, that a zone with eggs of this rarity gets one in its lineup.
+function EggSpec.sunriseRareChance(rarity: string, luck: number?): number
+	local info = Tuning.RARE_EGGS[rarity]
+	if info == nil then
+		return 0
+	end
+	return math.min(1, info.sunrise * EggSpec.rareLuck(rarity, luck))
+end
+
+-- How many daytime rare rolls a cycle has: one every RARE_ROLL_INTERVAL seconds after sunrise, while the runway is
+-- open and before the closing warning (27 in a 5-minute cycle).
+function EggSpec.daytimeRareRolls(): number
+	local open = CycleClock.CLOSE_AT - CycleClock.WARNING_LENGTH
+	return math.max(1, math.ceil(open / Tuning.RARE_ROLL_INTERVAL) - 1)
+end
+
+-- The chance, on each daytime rare roll, that a zone with eggs of this rarity drops one: shared out between those
+-- zones so that, at normal luck, one drops somewhere on the runway once every `dayEvery` cycles on average.
+function EggSpec.daytimeRareChance(rarity: string, luck: number?): number
+	local info = Tuning.RARE_EGGS[rarity]
+	local zones = EggSpec.rareZoneCount(rarity)
+	if info == nil or zones == 0 then
+		return 0
+	end
+	local chance = 1 / (info.dayEvery * EggSpec.daytimeRareRolls() * zones)
+	return math.min(1, chance * EggSpec.rareLuck(rarity, luck))
 end
 
 -- The zone and rarity an egg drops at, or nil if it is in no zone's lineup.

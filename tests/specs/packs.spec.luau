@@ -1,5 +1,5 @@
 --!nocheck
--- Checks the shop's packs (Config/Shop, Logic/Packs), revives (Logic/Revives), the pack-only trails and pets, the
+-- Checks the shop's packs (Config/Shop, Logic/Packs), revives (Logic/Revives), the packs' trails and pets, the
 -- leaderboards (Config/Leaderboards, Logic/Rankings, where HubLayout stands them) and the pet collection they count
 -- (Logic/Hatchery), directly on config and saved-data tables.
 
@@ -75,8 +75,9 @@ return function(harness)
 				expect.equal(variant.chance, 0, pack.id .. " variant never hatches")
 				local trail = Trails.ById[pack.trail]
 				expect.truthy(trail and trail.pack == pack.id, pack.id .. " trail")
-				expect.falsy(table.find(Trails.List, trail), "not sold at the stall")
+				expect.falsy(table.find(Trails.List, trail), "not one of the nine")
 				expect.truthy(table.find(Trails.PackList, trail), "listed as a pack trail")
+				expect.truthy(table.find(Trails.All, trail) and trail.price > 0, "sold at the stall too")
 			end
 			-- The pack variants earn between Gold and Rainbow, and carry a rider faster than either.
 			local molten = PetWorth.variant("Molten")
@@ -144,22 +145,35 @@ return function(harness)
 		end)
 	end)
 
-	describe("Packs: pack-only trails at the stall", function()
-		it("never sells them for dollars, but packs give them", function()
+	describe("Packs: the packs' trails at the stall", function()
+		it("sells them for dollars, priced by their boost, and packs give them too", function()
+			-- No trail is pack-only (decided 22 Nov 2026).
+			local stamina = {}
+			for _, trail in Trails.All do
+				expect.truthy(trail.price > 0, trail.id .. " has a price")
+				table.insert(stamina, trail.stamina)
+			end
+			-- Cheapest first, and a dearer trail always boosts more.
+			for index = 2, #Trails.All do
+				expect.truthy(Trails.All[index].price > Trails.All[index - 1].price, Trails.All[index].id)
+				expect.truthy(stamina[index] > stamina[index - 1], Trails.All[index].id .. " boosts more")
+			end
+
 			local data = newData()
-			data.Dollars = 10 ^ 12
+			data.Dollars = 2000000
 			local ok, result = Stalls.buyTrail(data, "Crystal")
-			expect.equal(ok, false)
-			expect.equal(result, "PackOnly")
-			expect.equal(data.Dollars, 10 ^ 12)
-			expect.equal(Stalls.giveTrail(data, "Crystal"), true)
-			expect.equal(Stalls.giveTrail(data, "Crystal"), false, "only once")
-			expect.equal(data.Trails.Equipped, "Crystal")
-			-- Owned pack trails are listed after the stall's.
+			expect.equal(ok, true)
+			expect.equal(result, "BoughtAndEquipped")
+			expect.equal(data.Dollars, 1000000)
+			expect.equal(Stalls.giveTrail(data, "Crystal"), false, "a pack gives nothing new once it is owned")
+			expect.equal(Stalls.giveTrail(data, "Molten"), true)
+			expect.equal(data.Trails.Equipped, "Crystal", "the x8 trail stays on over the x5")
+			-- Owned trails are listed cheapest first.
 			Stalls.buyTrail(data, "Leaf")
 			local owned = Stalls.ownedTrails(data)
 			expect.equal(owned[1], "Leaf")
-			expect.equal(owned[2], "Crystal")
+			expect.equal(owned[2], "Molten")
+			expect.equal(owned[3], "Crystal")
 			expect.equal(select(2, Stalls.equipTrail(data, "Leaf")), "Equipped")
 			expect.equal(select(2, Stalls.equipTrail(data, "Crystal")), "Equipped")
 		end)

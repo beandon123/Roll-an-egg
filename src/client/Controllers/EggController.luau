@@ -19,7 +19,7 @@
 -- seems to move. Dust is the one thing that cannot be moved once made, so near the end of a loop each egg also lays
 -- its trail one loop back ("echo" dust), ready for when the player arrives there.
 --
--- Also shows the shiny line across the top of the screen when a Secret or rarer egg spawns ("Secret egg has spawned
+-- Also shows the shiny line across the top of the screen when a Secret or rarer egg spawns ("Secret spawned
 -- in Volcano!"), with a sparkle sound so the whole server notices, and the red circle round the egg a jumping local
 -- player is heading for (RideController decides which, with Shared/JumpAim).
 --
@@ -551,14 +551,14 @@ local function playAlert()
 end
 
 -- The rare-egg alert for a Secret or rarer egg: a shiny line across the top of the screen saying what spawned and
--- where ("Secret egg has spawned in Volcano!"), beneath any others still up, for ANNOUNCE_TIME seconds, with the
+-- where ("Secret spawned in Volcano!"), beneath any others still up, for ANNOUNCE_TIME seconds, with the
 -- sparkle.
 local function announce(egg: ClientEgg)
 	local info = Rarities.Info[egg.rarity]
 	if not info.announce then
 		return
 	end
-	UiState.showAnnouncement(`{egg.rarity} egg has spawned in {Zones.List[egg.zone].name}!`, ANNOUNCE_TIME)
+	UiState.showAnnouncement(`{egg.rarity} spawned in {Zones.List[egg.zone].name}!`, ANNOUNCE_TIME)
 	playAlert()
 end
 

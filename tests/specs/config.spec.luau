@@ -12,6 +12,7 @@ return function(harness)
 	local Shop = harness.load("src/shared/Config/Shop")
 	local PetWorth = harness.load("src/shared/PetWorth")
 	local Plots = harness.load("src/shared/Plots")
+	local Tuning = harness.load("src/shared/Config/Tuning")
 
 	describe("Rarities", function()
 		it("has info for every rarity, in order", function()
@@ -68,22 +69,51 @@ return function(harness)
 			end
 		end)
 
-		it("runs every pet 20% faster than an egg of its rarity rolls, before its mutation's bonus", function()
+		it("runs every pet 20% faster than an egg of its rarity, and the rarest faster again", function()
 			local Economy = harness.load("src/shared/Config/Economy")
 			expect.equal(Economy.PET_SPEED_OVER_EGG, 1.2)
+			-- On top of that: Mythic pets 50% faster, Secret 75%, Eternal 100%.
+			local boost = { Mythic = 1.5, Secret = 1.75, Eternal = 2 }
 			for _, rarity in Rarities.Order do
 				local egg = Rarities.Info[rarity].rollSpeed
-				expect.equal(Economy.MOUNT_SPEED[rarity], math.round(egg * 1.2), rarity)
+				expect.equal(Economy.MOUNT_SPEED[rarity], math.round(egg * 1.2 * (boost[rarity] or 1)), rarity)
 				expect.equal(PetWorth.mountSpeed({ zone = 1, rarity = rarity }), Economy.MOUNT_SPEED[rarity], rarity)
 			end
 			expect.equal(Economy.MOUNT_SPEED.Common, 42)
-			expect.equal(Economy.MOUNT_SPEED.Mythic, 72, "a Mythic egg rolls 60")
-			expect.equal(Economy.MOUNT_SPEED.Eternal, 84)
+			expect.equal(Economy.MOUNT_SPEED.Legendary, 66, "no boost below Mythic")
+			expect.equal(Economy.MOUNT_SPEED.Mythic, 108, "72 (a Mythic egg rolls 60), 50% faster")
+			expect.equal(Economy.MOUNT_SPEED.Secret, 137, "78, 75% faster")
+			expect.equal(Economy.MOUNT_SPEED.Eternal, 168, "84, twice as fast")
 			expect.equal(
 				PetWorth.mountSpeed({ zone = 1, rarity = "Mythic", variant = "Gold" }),
-				72 + 4,
+				108 + 4,
 				"plus Gold's bonus"
 			)
+		end)
+
+		it("costs more stamina to ride a rarer or bigger pet", function()
+			local PetTraits = harness.load("src/shared/Config/PetTraits")
+			local function drain(rarity, size)
+				return PetWorth.rideDrain({ zone = 1, rarity = rarity, size = size })
+			end
+			expect.equal(drain("Common", nil), Tuning.PET_RIDE_DRAIN, "a Common without a size: the base")
+			expect.equal(drain("Common", "Normal"), 5)
+			expect.equal(drain("Eternal", nil), 50, "x10 for an Eternal")
+			expect.equal(drain("Eternal", "Titanic"), 250, "and x5 for Titanic")
+			expect.equal(drain("Common", "Tiny"), 2.5)
+			for index = 2, #Rarities.Order do
+				local lower, higher = Rarities.Order[index - 1], Rarities.Order[index]
+				expect.truthy(drain(higher, "Normal") > drain(lower, "Normal"), higher .. " costs more")
+			end
+			for index = 2, #PetTraits.Sizes do
+				local smaller, bigger = PetTraits.Sizes[index - 1], PetTraits.Sizes[index]
+				expect.truthy(drain("Rare", bigger) > drain("Rare", smaller), bigger .. " costs more")
+			end
+			-- The mutation changes nothing; the zone neither.
+			expect.equal(PetWorth.rideDrain({ zone = 6, rarity = "Rare", variant = "Rainbow" }), drain("Rare", nil))
+			-- Too tired to get on with less than two seconds' riding left.
+			expect.equal(PetWorth.rideMinStamina({ zone = 1, rarity = "Common" }), 10)
+			expect.equal(PetWorth.rideMinStamina({ zone = 1, rarity = "Eternal" }), 100)
 		end)
 	end)
 
@@ -150,11 +180,16 @@ return function(harness)
 			end
 		end)
 
-		it("gives every droppable rarity a stamina requirement and a drop weight, and nothing else", function()
+		it("gives every droppable rarity a stamina requirement, and every ordinary one a drop weight", function()
 			for _, zone in Zones.List do
 				for rarity in zone.stamina do
 					expect.truthy(Rarities.Info[rarity], rarity)
-					expect.truthy((zone.weights[rarity] or 0) > 0, zone.name .. " weight for " .. rarity)
+					if Tuning.RARE_EGGS[rarity] then
+						-- Secret and rarer eggs come from rolls of their own, never the ordinary odds.
+						expect.falsy(zone.weights[rarity], zone.name .. " has no ordinary weight for " .. rarity)
+					else
+						expect.truthy((zone.weights[rarity] or 0) > 0, zone.name .. " weight for " .. rarity)
+					end
 				end
 				for rarity in zone.weights do
 					expect.truthy(zone.stamina[rarity], zone.name .. " stamina for " .. rarity)
@@ -221,14 +256,16 @@ return function(harness)
 				for step = 0, 999 do
 					local rarity = EggSpec.rollRarity(zone.id, step / 1000)
 					expect.truthy(zone.stamina[rarity], zone.name .. " rolled " .. rarity)
+					expect.falsy(Tuning.RARE_EGGS[rarity], zone.name .. " rolled a rare " .. rarity)
 				end
 				expect.equal(EggSpec.rollRarity(zone.id, 0), zone.eggs[1].rarity, zone.name .. " most common")
 			end
 			expect.equal(EggSpec.rollRarity(1, 0.99999), "Mythic")
 			expect.equal(EggSpec.rollRarity(5, 0), "Rare")
-			expect.equal(EggSpec.rollRarity(6, 0.99999), "Eternal")
+			-- The rarest ordinary rarity: Secret and Eternal eggs have rolls of their own.
+			expect.equal(EggSpec.rollRarity(6, 0.99999), "Mythic")
 			expect.equal(EggSpec.rollRarity(7, 0), "Epic")
-			expect.equal(EggSpec.rollRarity(7, 0.99999), "Eternal")
+			expect.equal(EggSpec.rollRarity(7, 0.99999, 4), "Mythic")
 		end)
 
 		it("picks evenly between a zone's eggs of the same rarity", function()

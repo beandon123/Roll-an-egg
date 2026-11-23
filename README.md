@@ -17,8 +17,9 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
   riders are quietly carried back one repeat at a time, so nobody ever reaches an end or sees one.
 - The hub's stations, in the plaza between the plots: the **Trails** stall (nine trails that stream behind you and
   multiply your Max Stamina), the **Sell** stall (sell eggs you don't want), and the **fuse machine** (its panel
-  explains fusing; fusing itself is not switched on yet). Terraced cliffs of pale stone and grass ring the hub. See
-  [Hub stations](#hub-stations).
+  explains fusing; fusing itself is not switched on yet). The hub is a bright field of studded grass checkered in two
+  greens, with sandy pens, ringed by terraced cliffs of pale checkered stone and grass, in the bright, saturated look
+  of the owner's references. See [Hub stations](#hub-stations) and [The hub's look](#the-hubs-look).
 - Three leaderboard boards in a row beside the start zone: **Top Stamina**, **Top Collectors** (different pets
   found, each mutation counting) and **Top Earners** (dollars a second), each ranking every server's best, with your
   own score and place on a strip under it. See [Leaderboards](#leaderboards).
@@ -29,11 +30,14 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 - At the start of each day every zone rolls a lineup of eggs that appear on the
   ground at the start of their zone and roll down the runway lap after lap; now and then an extra egg drops
   mid-cycle. There is always an egg at the start of every zone to jump on: one leaves it at least every 4 seconds.
+  Secret and Eternal eggs have rolls of their own: at sunrise each zone has a 15% chance of a Secret and a 5%
+  chance of an Eternal in its lineup, and every 10 seconds by day a tiny chance of dropping one (see
+  [The runway](#the-runway)).
   Rarity sets their size, speed (35 studs a second for a Common egg up to 70 for an Eternal one; walking is 16) and
   stamina requirement. Rolling eggs kick up a thick cloud of dust. An egg about to disappear flickers for its last
   few seconds first: at the end of its lap, and as the runway closes.
 - When a Secret or Eternal egg spawns, every player sees a line of shiny white text along the top of the screen for
-  5 seconds ("Secret egg has spawned in Volcano!"), each new one beneath any still up, and hears a sparkle (a lineup
+  5 seconds ("Secret spawned in Volcano!"), each new one beneath any still up, and hears a sparkle (a lineup
   egg on its first lap of the day only). Other eggs spawn quietly.
 - Zone-themed obstacles on the runway, small and big (giant stumps, rock outcrops, buttes, walls of ice blocks,
   shipwrecks, obsidian crags). Eggs nobody is riding steer round them; riders have to steer clear themselves, or
@@ -43,8 +47,7 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
   zone's drawn in the showpiece style (sculpted voxels, glowing Neon, auras, with bloom in the lighting).
 - Players never walk on the runway. Walking past the start zone, or jumping off an egg, launches a floaty leap with
   3.5 seconds to land on an egg. Touching the runway first, or running out of time, kills you (back to your plot).
-  That goes for pet riders too: a pet never goes on the runway, so riding one past the start zone sends it away and
-  launches the same leap.
+  Except on a pet: a pet carries you onto the runway and down it, and jumping off it there launches the same leap.
 - **Revives**: if you have one when you miss your leap, you are held where you fell and asked "Use a revive and
   carry on?" for 6 seconds. **REVIVE** puts you back in the air just above the nearest egg, with a fresh leap;
   **No thanks**, or letting the time run out, sends you back to your plot as usual. Revives are bought in the shop
@@ -69,9 +72,12 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
   mutation.
 - The **Pets** tab shows the eggs hatching and every pet you have. Put pets in your pen or take them out, or
   **Equip best**. Pets in the pen roam it and earn dollars every second. Sell pets for dollars.
-- The green button at the front of your pen buys a bigger pen: room for more eggs at once and more pets.
-- Ride any of your pets round the hub: it carries you faster than walking, but costs stamina while you ride, and
-  bucks you off when your stamina runs out.
+- The green button at the front of your pen buys a bigger pen: room for more eggs at once and more pets. Every
+  level is a new kind of pen, each grander than the last, from a plain wooden Starter Pen to a Golden Palace (see
+  [A bigger pen](#a-bigger-pen)).
+- Ride any of your pets round the hub and down the runway: it carries you faster than the eggs of its rarity roll
+  (much faster for Mythic, Secret and Eternal pets), but costs stamina while you ride, more for rarer and bigger
+  pets, and bucks you off when your stamina runs out.
 - Each player gets one of 8 plots when they join, with their name over the gate, and respawns there. Everything is
   saved (ProfileStore); older saves are brought up to date as they load (eggs and pets saved before the Jungle
   went in as zone 4 move one zone along). See [Eggs, pens and pets](#eggs-pens-and-pets).
@@ -99,10 +105,10 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 - **Settings**: Music / Effects / Nature volume, show others' pets / your pets, reduce camera shake, vibration.
   Saved to the player's account.
 - The Egg Avalanche server event: twice the eggs in every zone for one runway cycle, once an hour.
-- **Offline earnings**: coming back after at least a minute away, a **Welcome Back!** popup shows what your pets
-  earned while you were gone (only your first hour away counts), with a treasure chest heaped with cash and the
-  amount in big gold letters. **Claim!** takes it; **Claim x3** (29 Robux) takes three times as much; the red close
-  button takes it too. Anything not claimed is paid when you leave, so it is never lost. The rules are in
+- **Offline earnings**: every time you log in, a **Welcome Back!** popup shows what your pets earned while you were
+  gone (only your first hour away counts; a new player or an empty pen sees nothing), with a treasure chest heaped
+  with cash and the amount in big gold letters. **Claim!** takes it; **Claim x3** (49 Robux) takes three times as
+  much; the red close button takes it at x1. Anything not claimed is paid when you leave, so it is never lost. The rules are in
   `src/server/Logic/Offline.luau`, the popup in `src/client/Ui/WelcomeBack.luau`.
 - An admin panel for testing (see below), and a Model Showroom far from the hub where every pet and egg stands on
   display.
@@ -185,7 +191,7 @@ is listed in `src/server/Config/Admins.luau`. The server checks every command, s
 | Tab | What it does |
 | --- | --- |
 | Eggs | Pick a zone, then **Drop** any of its eggs on the runway or **Give** it to your inventory. Eggs drop in front of you (on the runway) or at the start of their zone. Drop a random egg, every egg of the zone, or clear the runway. |
-| Pets | Pick a zone and a mutation (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal), then **Spawn** any of the zone's pets next to you or **Give** it to your inventory, in that mutation. Stand all of the zone's pets in front of you (in that mutation too), or remove the ones you spawned. |
+| Pets | Pick a zone and a mutation (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal), then **Spawn** any of the zone's pets next to you or **Give** it to your inventory, in that mutation. Stand all of the zone's pets in front of you (in that mutation too), or remove the ones you spawned. **New looks**: for each pet with a new look being tried out (the Lava Golem, Lava Dragon and T-Rex), **Both** stands the old pet on your left and its new look on your right, and **New** spawns just the new look. |
 | Me | **Fly** (move to fly where the camera looks; Space or E to rise, Q or Ctrl to sink) at 40 to 320 studs a second. Walk speed. Stamina: Max x5, 10M, refill, and reset (back to 100 plus what you bought in the shop and trained). Dollars: add $1K, $1M or $1B, or reset to 0, and **Welcome back** (the offline earnings popup, as if you had been away an hour; nothing is saved in Studio, so a play test never shows it otherwise). Training stick: a tier down or up, the last tier, or clear the Max Stamina trained on it. What is in your inventory, clearing it, and **Hatch eggs now** (finishes every egg hatching in your pen). |
 | Events | Start or stop an **Egg Avalanche**. Close the runway now (night falls and the wall rises), or open it now (skipping the rest of a closure). |
 | Teleport | The hub, the **Model Showroom**, the end of the last zone, the start of any zone, or any other player. |
@@ -220,7 +226,7 @@ in step with your saved eggs (they come back when you respawn); `EggToolControll
 
 **Your pen.** Your plot is one of 8 fenced pens at the hub, four across the back facing the runway and two down
 each side of the plaza, with your name over the gate (`src/shared/Plots.luau` lays them out; `src/server/Services/PlotService.luau` hands them out and builds
-them). It is open grass: hold an egg and click (or tap) anywhere in it, and the egg goes down right there (or as near
+them). It is an open, sandy yard: hold an egg and click (or tap) anywhere in it, and the egg goes down right there (or as near
 as it can without crowding another one), on a little straw bed with a countdown above it. While you hold an egg, a
 see-through egg on a ring shows where it would go: green in your pen, red anywhere else. A new pen hatches 2 eggs at
 once and holds 10 pets.
@@ -243,20 +249,53 @@ zone before) and mutations. **Put in pen** / **In pen** chooses which pets are i
 the ones that earn the most. **Sell** (tap twice) pays 150 seconds of the pet's earnings. Dollars show at the top
 left, with what your pen earns a second.
 
-**A bigger pen.** The green button at the front of your pen, beside the gate, buys the next size up (the price is
-over it): the fence moves out 10 studs, and the pen hatches one more egg at once and holds one more pet, up to 10 eggs
-and 18 pets at level 9. The numbers are in `src/shared/Config/Economy.luau`.
+**A bigger pen.** The green button at the front of your pen, beside the gate, buys the next size up (the price and
+the name of the next pen are over it): the fence moves out 10 studs, and the pen hatches one more egg at once and
+holds one more pet, up to 10 eggs and 18 pets at level 9. The numbers are in `src/shared/Config/Economy.luau`.
+
+Every level is its own kind of pen, each grander and more detailed than the last (names in
+`src/shared/Config/PenLooks.luau`, built from parts by `src/server/Map/PenModels.luau`; the gate posts and the name
+board are restyled to match):
+
+| Level | Pen | What it looks like |
+| --- | --- | --- |
+| 1 | Starter Pen | a sandy yard with a plain wooden fence, like the owner's reference |
+| 2 | Farm Pen | a ranch fence of boards on capped posts, hay bales in the back corners, water troughs, cart wheels |
+| 3 | Picket Pen | a white picket fence round a border of grass with flowers |
+| 4 | Garden Pen | the picket fence inside a hedge, lamp posts, flower boxes, a stepping-stone path from the gate |
+| 5 | Stone Paddock | a low wall of mossy stones, pillars with lanterns, a wooden rail, a cobbled edge, potted bushes |
+| 6 | Castle Yard | battlements, red banners, torches, a tower with a blue roof and a flag at every corner |
+| 7 | Royal Garden | a marble balustrade, gold-capped pillars with red banners, golden urns, a red carpet, a gold-framed board |
+| 8 | Crystal Sanctuary | lavender marble walls grown over with glassy crystals, glowing clusters, sparkling corner crystals |
+| 9 | Golden Palace | golden railings, gem-topped pillars, palace towers, a crowned golden arch over the gate, a rainbow trim |
+
+Everything a pen adds stands on or just outside the fence line, or lies flat on the floor, so it never blocks the
+gate or the ground where eggs go, and never reaches into the next plot (`tests/specs/pens.spec.luau` checks every
+level, as well as a part budget of 900 a pen). The grass behind a pen, where it will grow, is checkered like the
+hub's.
 
 **Riding pets.** **Ride** on a pet's card brings it out under you; then the **RIDE** / **GET OFF** button below the
-tabs gets you on and off it. A pet carries you round the hub 20% faster than an egg of its rarity rolls (42 studs a
-second for a Common pet, 72 for a Mythic one, up to 84 for an Eternal one, plus a little for mutations; walking is
-16). The pet speeds are worked out from the egg speeds (`PET_SPEED_OVER_EGG` in `src/shared/Config/Economy.luau`),
-so they keep up if the eggs change. Riding costs 5 stamina a second (20 seconds at the
-starting 100): when your stamina runs out, the pet bucks you off, and you have to rest until you have at least 10
-again before it will carry you. Your stamina comes back as usual once you are off. Pets never go on the runway:
-ride one past the start zone and it goes away and you leap like anyone else; getting on an egg sends it away too.
-Either way it stays away until you ride it again (`src/server/Services/MountService.luau`, the stamina rules in
-`src/server/Logic/RunwaySim.luau`).
+tabs gets you on and off it. A pet carries you 20% faster than an egg of its rarity rolls, and the rarest pets
+faster again: Mythic pets 50%, Secret 75% and Eternal 100% (42 studs a second for a Common pet, 66 for a Legendary,
+108 for a Mythic, 137 for a Secret, 168 for an Eternal, plus a little for mutations; walking is 16). The pet speeds
+are worked out from the egg speeds (`PET_SPEED_OVER_EGG` and `PET_SPEED_BOOST` in `src/shared/Config/Economy.luau`),
+so they keep up if the eggs change.
+
+Riding costs stamina every second, more for rarer and bigger pets (`PetWorth.rideDrain`, numbers `PET_RIDE_*` in
+`Tuning.luau`): 5 a second for a Normal-sized Common, times 1, 1.5, 2, 3, 4, 6, 8 or 10 from Common to Eternal, times
+0.5, 0.75, 1, 1.5, 2, 3, 4 or 5 from Tiny to Titanic. Pets have no size yet, so every pet counts as Normal for now:
+a Common costs 5 a second (20 seconds at the starting 100 stamina), an Eternal 50. The pet's card shows its cost.
+When your stamina runs out, the pet bucks you off, and you have to rest until you have at least 2 seconds' riding
+again before it will carry you. Your stamina comes back as usual once you are off.
+
+**Pets on the runway.** A pet carries you past the start zone and down the runway, its feet on the ground: no leap,
+and touching the runway is fine. Press jump there to leap off it for an egg, carried on at the pet's speed (the red
+circle and magnet help you land as usual); the pet goes away. If it bucks you off there (or you press GET OFF), you
+leap for an egg the same way, though with no stamina left an egg will not carry you far. A pet only comes out off the
+runway, so it cannot catch you after a missed leap (revives are for that), and getting on an egg sends it away.
+Either way it stays away until you ride it again at the hub. At the end of the endless last zone a pet rider is
+carried back one loop like everyone else (`src/server/Services/MountService.luau`,
+`src/client/Controllers/RideController.luau`; the stamina rules in `src/server/Logic/RunwaySim.luau`).
 
 The rules are in `src/server/Logic/Hatchery.luau` and `src/shared/PetWorth.luau`, run by
 `src/server/Services/InventoryService.luau`.
@@ -347,16 +386,30 @@ steps with the golden "?" egg floating inside, gears, four lamp pillars and thre
   | 8 | Galaxy | Mythic | $100M | x18 | deep space, full of stars |
   | 9 | Rainbow | Eternal | $750M | x25 | a wide rainbow with a white halo, rainbow stars and a light |
 
-  Two more come only in the shop's packs, as each pack's "aura": the **Molten Trail** (Epic Pack: glowing lava
-  cooling to black obsidian, shedding embers, Max Stamina x5) and the **Crystal Trail** (Super Pack: white, cyan,
-  blue and pink glass, sparkling, x8). They cannot be bought for dollars.
+  Two more come in the shop's packs, as each pack's "aura", and are sold at the stall too (no trail is pack-only),
+  priced by their boost: the **Molten Trail** (Epic Pack; Mythic, $125K: glowing lava cooling to black obsidian,
+  shedding embers, Max Stamina x5) and the **Crystal Trail** (Super Pack; Secret, $1M: white, cyan, blue and pink
+  glass, sparkling, x8). The stall lists all eleven cheapest first.
 
-  The stall's panel shows a card for each in a row that scrolls sideways, like the owner's reference: a bright card
-  in the colour of the trail's rarity (grey for Common, green for Uncommon, blue for Rare and so on; a soft rainbow
-  for Eternal) with a faint pattern of blocks, its name and rarity, a big 3D picture of a blocky runner in the
-  trail's colours with the trail sweeping out behind it (its halo and particles too), its boost ("x1.5 Stamina"), and
-  a big button (its price, Equip, or Equipped; for a pack's trail not owned yet, **In Packs**, which opens the shop at
-  its packs). The list is in `src/shared/Config/Trails.luau`; `StationService` draws them on characters.
+  The stall's panel shows a card for each in a row that scrolls sideways, in the style of the owner's "Auras"
+  reference (`src/client/Ui/TrailCards.luau`): a flat, bright card in the trail's own colour (green Leaf, yellow
+  Sunbeam, sand Sandstorm, aqua Bubble ... a slowly turning rainbow for Rainbow) with a grid of little raised squares
+  and a dark outline; the name in white; "Lvl N" (its place in the row) and its rarity, the rarity word in the
+  rarity's colour (letter by letter in rainbow colours for Eternal); a cream picture box with a dark edge, holding a
+  3D runner all in the card's colour (gold on the Rainbow card) with its trail curling out beside it in the trail's
+  real colours (a bold glowing ribbon, with its halo and particles) and a few twinkling sparkles. The runner is drawn
+  like the reference's figures: saturated, every block outlined in dark lines, lit hard (bright tops and chest, deep
+  coloured shadows), in a dynamic running pose, wrapped in a flame aura of its own colour (a band hugging its
+  outline and tongues of flame licking up all round it, each outlined in a deep shade) that, with the runner, fills
+  most of the box. Then the boost ("x4 Stamina") on a strip in a dark shade of the card's colour; and a chunky button with light stripes across its right end: the price (green once affordable, grey until
+  then), Equip (green) or Equipped (gold). The trail you wear has a gold outline. The sparkles and the rainbow move
+  with `UiState.stationClock`, which `StationController` moves only while the panel is open. Unlike the other
+  panels, the Trails panel itself copies the reference too: a pale lavender title bar outlined in navy, a little
+  wider than the body and sitting over its top edge, with "TRAILS" in big white block letters (GothamBlack), a
+  lightning bolt and a square red "X" in a lavender frame; a dark slate body covered in little raised squares,
+  outlined in near-black; a lavender scroll bar; and no line of small print. The cards use the same block letters
+  for the level line, stamina strip and button (the name in GothamBold), and the reference's bold rarity colours
+  (magenta Epic, orange-gold Legendary, red Mythic ...). The list is in `src/shared/Config/Trails.luau`; `StationService` draws them on characters.
 - **Sell**: sell 1 or all of a kind of egg from your inventory, for half its stamina requirement in dollars (a
   Forest Common egg sells for $25). Eggs already hatching in your pen are not for sale; pets sell from the Pets tab.
 - **Fuse machine**: three of the same pet go in, and an egg of that pet comes out, usually hatching a size bigger.
@@ -365,6 +418,22 @@ steps with the golden "?" egg floating inside, gears, four lamp pillars and thre
 
 The rules are in `src/server/Logic/Stalls.luau` (and `Logic/Stats.luau` for Max Stamina), run by
 `src/server/Services/StationService.luau`; the panels are `src/client/Ui/StationPanels.luau`.
+
+## The hub's look
+
+The hub follows the owner's reference screenshots from other games (the idea, in the game's own style):
+
+- **Ground**: Roblox's classic studded plastic in a bright green, checkered in 8-stud squares of two greens lined up
+  with the world grid, so the plaza and every plot's grass meet without a seam (`Build.checker` in
+  `src/server/Map/Build.luau`, laid by `MapService` for the plaza and `PenModels` behind each pen). The brick path up
+  the middle of the plaza is gone. Pens have sandy, studded floors.
+- **Cliffs**: pale stone, the blocks checkered in two greys, under thick, bright studded grass
+  (`src/server/Map/Cliffs.luau`).
+- **Light**: bright and saturated. `MapService` lets the sky's light fill the shade (`EnvironmentDiffuseScale` 0.6)
+  and adds a colour grade (`Lighting.ColorGrade`: a little more saturation and contrast), and keeps the fog far
+  enough out that the hub stays crisp. The colours and amounts are at the top of `MapService` and `Cliffs`.
+
+The runway's zones keep their own colours.
 
 ## Leaderboards
 
@@ -402,7 +471,7 @@ can buy each pack once (the card then says OWNED).
 | Pet | Molten Sabertooth Cat, $6.5K a second | Crystal Mantis Empress, $160K a second |
 | Dollars | +$250K | +$1M |
 | Max Stamina | x8, for good | x16, for good |
-| Trail (the pack's "aura") | Molten Trail (x5) | Crystal Trail (x8) |
+| Trail (the pack's "aura"; also sold at the stall) | Molten Trail (x5) | Crystal Trail (x8) |
 | Revives | +2 | +3 |
 | Server luck | | x2 for 15 minutes |
 | "Worth" (crossed out) | 326 Robux (-54%) | 1,245 Robux (-76%) |
@@ -435,10 +504,10 @@ wider than the one before, to the nearest whole 20-stud ground tile, up to zone 
 as wide as it). The last zone's endless repeats keep its width. Wider zones get more obstacles to a row, and longer
 ones more rows, so none is emptier than the first.
 
-A bright, milky fog hangs over everything, like the owner's reference: close by is crisp, and from 80 studs away
-everything fades into pale white-blue, half gone by about 490 studs and lost in it by 900 (Lighting's own fog, set in
-studs by `MapService`; there is no `Atmosphere`, which would hide it). It turns a soft blue at night
-(`DayNightController`).
+A bright, milky fog hangs over the runway far ahead: the hub and its cliffs stay crisp and clear, and from 260 studs
+away everything fades into pale white-blue, lost in it by 1,500 (Lighting's own fog, set in studs by `MapService`;
+there is no `Atmosphere`, which would hide it). It turns a soft blue at night (`DayNightController`). See
+[The hub's look](#the-hubs-look) for the rest of the lighting.
 
 **It winds** like a canyon: its centre line swings out to one side and back, or across from one side to the other
 (`Runway.BENDS`), up to about 70 studs, once for every 650 studs or so of each zone, and is back in the middle,
@@ -470,7 +539,8 @@ daylight as a cycle begins, and the sun crosses from morning (9 o'clock) to afte
 50 seconds the runway is open (long enough for an egg to roll right through the longest zone twice). As the runway
 closes, night falls in one second to a moonlit midnight (lighter than a real night: brighter ambient light and a
 little extra exposure), and the night wall springs up out of the ground just past the start zone
-(`HubLayout.NIGHT_WALL`: 136 studs wide, its ends tucked into the banks, 44 high), with a moon in the clouds and a
+(`HubLayout.NIGHT_WALL`: 136 studs wide, its ends tucked into the banks, 60 high, so it fills the entrance up to just
+under the Forest's gate sign, which hangs in front of it), with a moon in the clouds and a
 countdown on both faces. Each device raises its own wall and works out the sky from the shared clock
 (`DayNightController`), so nothing is sent. Ten seconds later the next cycle begins: the wall is gone and it is day
 at once, with no dawn. At the start of each day every zone rolls a lineup of eggs with its usual odds: one egg for every 62.5 studs the zone is long
@@ -481,10 +551,39 @@ the start again, lap after lap, until the runway closes. So that there is always
 every zone, whenever none has left it for 4 seconds the zone's lineup egg due next leaves at once. A lineup egg that
 is claimed comes back on its next lap; one that cracks (only when its rider runs out of stamina) comes back 5
 seconds later.
-About every 25 seconds a zone also drops an extra, mid-cycle egg that rolls once; Secret and Eternal eggs are 10
-times rarer mid-cycle than at sunrise. (Both were made 20% more plentiful on 22 Nov 2026: one egg for every 75
-studs, and a drop every 30 seconds, before.) A ridden egg rolls on past its fade line until its rider leaves it. The
-numbers are in `src/shared/Config/Tuning.luau`; the rules are in `src/server/Logic/RunwaySim.luau`.
+About every 25 seconds a zone also drops an extra, mid-cycle egg that rolls once. (Both were made 20% more plentiful
+on 22 Nov 2026: one egg for every 75 studs, and a drop every 30 seconds, before.) The lineup and the mid-cycle drops
+only ever roll ordinary rarities, Common to Mythic. A ridden egg rolls on past its fade line until its rider leaves
+it. The numbers are in `src/shared/Config/Tuning.luau`; the rules are in `src/server/Logic/RunwaySim.luau`.
+
+**Secret and rarer eggs.** Secret and Eternal eggs (and Divine ones, once they exist) never come from the ordinary
+odds. They have two rolls of
+their own, in every zone that has an egg of that rarity (Secrets: Snow, Jungle, Ocean, Volcano, Prehistoric;
+Eternals: Jungle, Volcano, Prehistoric):
+
+- **At sunrise**, each zone has a set chance of one in its lineup: 15% for a Secret, 5% for an Eternal, 1.5% for a
+  Divine. One that comes up takes the place of an ordinary lineup egg and laps all day. Each rarity is rolled on its
+  own, so one morning can bring both.
+- **By day**, every 10 seconds while the runway is open (27 rolls a day, stopping when the closing warning starts),
+  every such zone has a tiny chance of dropping one at its start, which rolls once. There is no limit, so two zones
+  can drop one on the same roll. The chance is worked out from how often one should drop somewhere on the runway at
+  normal luck: a Secret every 2.5 cycles, an Eternal every 10, a Divine every 37.5. That is shared out between the
+  zones that have one: about 1 in 340 a roll for each Secret zone, 1 in 810 for each Eternal zone.
+
+Every one of them gets the on-screen alert ("Secret spawned in Snow!") and sparkle. **Server luck** (x2 or x4)
+multiplies both chances in full for Secrets and Eternals; for Divines it counts for half its extra, so x2 luck
+counts as x1.5 and x4 as x2.5. (These daytime targets come on top of the sunrise chances.) On average, on the whole
+runway:
+
+| | Normal luck | x2 luck | x4 luck |
+|---|---|---|---|
+| Secret | 1.15 a cycle (one every ~4 min) | 2.3 a cycle | 4.6 a cycle |
+| Eternal | 0.25 a cycle (one every ~20 min) | 0.5 a cycle | 1 a cycle |
+| Divine (if one zone has it) | 0.04 a cycle (one every ~2 hours) | 0.06 a cycle (~80 min) | 0.1 a cycle (~48 min) |
+
+A test (`tests/specs/shared.spec.luau`, "EggSpec rare eggs") makes sure that even the strongest luck the game sells
+keeps each rare rarity rarer than the one before it at normal luck. The numbers are `RARE_EGGS` and
+`RARE_ROLL_INTERVAL` in `src/shared/Config/Tuning.luau`; the chances are worked out in `src/shared/EggSpec.luau`.
 
 **Flickering before an egg goes.** A riderless egg flickers for its last 2.5 seconds before it reaches its fade line,
 and every riderless egg does the same for the last 2.5 seconds before the runway closes, so players can see it is
@@ -623,7 +722,13 @@ Pets are built the same blocky way, one design per pet. Each egg in `Config/Zone
 from it. Every pet has its model:
 
 - Forest: Squirrel, Bunny, Hedgehog, Fox, Owl, Bear, Moss Stag, Treant
-- Desert: Meerkat, Armadillo, Fennec Fox, Camel, Giant Scorpion, Pharaoh Jackal, Sphinx, Golden Scarab
+- Desert: Fennec Fox, Armadillo, Horned Lizard, Camel, Giant Scorpion, Pharaoh Jackal, Sphinx, Golden Scarab (the
+  Horned Lizard took the Meerkat's place and swapped rarities with the Fennec Fox: the Fennec egg is the Desert's
+  Common egg, its ears painted on as Commons are plain, and the Sandy egg an Uncommon one that hatches the Horned
+  Lizard. It is drawn in the new style, below, and
+  has no older look; the Meerkat is shelved. Saves from before are brought up to date when they load
+  (`Hatchery.migrate`): Meerkats become Horned Lizards, in the collection too, and saved Sandy and Fennec eggs and the
+  pets from them take their new rarities)
 - Snow: Snow Hare, Arctic Fox, Reindeer, Frost Wolf, Sabertooth Cat, Aurora Owl, Woolly Mammoth, Yeti
 - Jungle: Poison Dart Frog, Giant Leafcutter Ant, Giant Centipede, Hercules Beetle, Titan Anaconda, Mantis Empress,
   Vine Hydra, Jade Temple Guardian (two Eternals)
@@ -672,6 +777,126 @@ a pet is shown. Some carry Roblox `Fire` too: the Lava Dragon's flames, the Luna
 Chimera's breath, the Volcano Tortoise's crater and the Fire Salamander's tail. (The Eternal Phoenix, built wholly
 from angled parts, is shelved for now, its design kept.) `PetRig` builds the angled parts as turned parts,
 `WedgePart`s, parts with a sphere `SpecialMesh`, and small welded parts holding each `Fire`.
+
+**New looks, to compare.** Every pet in the game has a second design in a newer style, kept beside the old one so the
+two can be compared before either is chosen (`PetModels/NewLooks/`, one file a zone, each design named after its pet
+with `New` on the end, such as `LavaGolemNew`, and the helpers they share in `NewLooks/Common.luau`). No egg hatches
+them; each names the pet it is a new look for (`newLookOf`), which gives it that pet's zone and rarity, and it keeps
+that pet's skeleton so it moves the same way, except the Lunar Dragon's, which is a different kind of dragon altogether.
+How much detail each has grows with its rarity: the commonest stay light (a player may own many), and the Secret and
+Eternal pets and the Treant are the grandest. Instead of sculpted voxels they are built the way the
+big glowing showpieces of other Roblox games are, from chunky blocks turned to follow curves, with the toolkit in
+`PetModels/Segmented.luau`: `chain` runs a neck, body or tail as a chain of blocks through a list of points, each block
+with a lighter cap on top, a pale belly plate underneath, glowing bands leaning forward like ribs, a glowing fin and
+side spikes; `seg`, `block`, `wedge`, `spike`, `plate`, `ball` and `horn` draw in a `frame` that can be moved, turned
+and grown, so a head is modelled straight, then tilted and sized into place; `plated` builds a limb of hewn rock over a
+glowing core that shows through the cracks; and `boulder` and `pillar` tile an egg shape or a tapering rod with slabs of
+rock round a glowing core, each slab tipped, sized and nudged a little so the glowing gaps between them wander like a
+web of cracks, some slabs cracked across, and a `pick` function colouring each slab (or leaving it out, for a hollow).
+`NewLooks/Common.luau` adds what the creatures share: fur as tapering strands (`tuft`, and along a chain `mane` and
+hanging `fringe`), `leaf`, `flower` and masses of `foliage`, layered `flame`s, eyes (`eye`, big with a glint, and
+`glare`, narrow and glowing, for anything menacing), an `ankh`, `branch`es, horns and tusks wound round a `spiral`,
+dangling vines (`tendril`), pairs of legs (`legPair`, with or without a shin limb) and jointed insect legs
+(`insectLeg`), and patterns laid along a chain's blocks (`stripes` like a tiger's, `cracks` of light, `crystals`,
+`spines` and `scutes`). Each new look has features of its own, so it is not just a plainer copy of the style. A few
+differ from their old pet on purpose: the Fire Salamander's is twice as big, and the Leafcutter Ant's (its leaf gone)
+and the Brachiosaurus's are drawn bigger; `petModels.spec` lists these. The Horned Lizard, which replaced the Meerkat
+(too small for the game), is drawn in this style from the start, so it has no new look of its own. The new looks of the
+latest rounds:
+
+- **Forest**: a Squirrel with an acorn and a huge curling tail tipped with a glowing leaf; a Bunny with a crown of
+  little flowers; a plump Hedgehog under rows of banded, cream-tipped quills laid like shingles, with a pointed cream
+  face, an acorn and an oak leaf; a Fox with black socks, a white-tipped brush and a glowing leaf on its brow; a plump
+  barred Owl with huge glowing eyes; and a Bear built after the old one, its grizzled hump and mane, its head held low
+  and snarling, small amber eyes under a scowling brow, moss and glowing mushrooms on its back, glowing claw-mark runes
+  on its shoulders and long pale claws.
+- **Desert**: the Horned Lizard (the Meerkat's replacement, hatched in the game as it is), wide and low enough to
+  ride, with a crown of horns, spiny brows and a fringe of spikes down its flanks; an Armadillo banded in dark rings
+  with a glowing gem on its brow; a big-eared Fennec Fox in a gold collar; a Camel with a lapis saddle blanket, tassels
+  and a gold bridle; a menacing Giant Scorpion in amber and bronze with a sting glowing turquoise; and a grand Golden
+  Scarab inlaid with lapis, wings of gold, lapis and turquoise feathers spread wide, holding up a blazing sun disc.
+- **Snow**: a Snow Hare with frost glowing at its ear tips and whiskers; an Arctic Fox with a gem of ice on its brow; a
+  Reindeer with frost-tipped antlers and a red-and-gold harness of bells; and an Aurora Owl whose feathers fade into the
+  glowing colours of the aurora, a crest of stars on its brow.
+- **Jungle**: a glossy blue Poison Dart Frog spotted in black (some spots glowing), with bulging eyes, a wide mouth
+  and round toe pads; a Leafcutter Ant with jagged mandibles and no leaf; a Giant Centipede whose every plate is clearly
+  its own (red in two tones, a dark band and joint behind each, a gold stripe, turquoise spots, yellow and orange legs);
+  a Hercules Beetle with its great horns and a spotted olive-gold shell; a coiled Titan Anaconda ringed in black with
+  glowing gold spots, moss and ferns, its thick neck tapering evenly through its coils to its tail; and a grand orchid
+  Mantis Empress in pink and white trimmed in gold, a gown of great petals, raptorial arms spiked in gold.
+- **Ocean**: a Sea Turtle with a closed shell carrying coral, a starfish and a pearl; a Dolphin with a glowing stripe; a
+  Manta Ray patterned in glowing chevrons; a scarred Great Shark with a long tapering snout and a gaping mouth of teeth
+  under it; a Narwhal with a tusk wound in light; a Hippocampus with a mane of glowing fins and a curling fish's tail; a
+  grand Kraken with one great glowing eye, a towering banded mantle and eight tentacles (one hung with an anchor); and a
+  grand Leviathan rearing its dragon's head high, ribbon fins all along its back.
+- **Volcano**: an Obsidian Goat split by lava, with a coat and mane of obsidian shards, a crystal crest, a lava blaze
+  and lava-ringed horns; a Cinder Boar with a crest of fire and lava-tipped tusks; a Volcano Tortoise whose shell is a
+  volcano, lava running down from its burning crater; and a Fire Salamander, twice as big, spotted in glowing orange
+  down its back and flanks, with flames down its back and glowing glands behind its eyes.
+- **Prehistoric**: a feathered Velociraptor striped in glowing amber with glowing sickle claws; a Pteranodon with
+  amber-veined wings and a crest edged in light; a Triceratops with a spiked frill bearing glowing eye-spots; a
+  Stegosaurus with plates all along its back and tail, glowing at their edges; and a Brachiosaurus half as big again,
+  with amber crystals up its neck, the whole neck swaying with its head.
+
+The earlier rounds' new looks:
+
+- **Moss Stag**: warm brown segments, a moss mane and beard, a glowing vine with leaves down each flank, and great
+  antlers hung with moss and tipped with glowing leaves.
+- **Treant** (built grand): a walking oak of bark plates split by green light, a glowing heart in its chest, a scowling
+  face, a crown of leaves in blossom on branches with glowing sap knots, mossy shoulders trailing vines and flowers,
+  twig fingers, and legs flaring into roots over the ground.
+- **Pharaoh Jackal**: sleek black with a blue sheen, a stepped collar of gold, lapis and turquoise, tall ears cuffed in
+  gold, a golden cobra at its brow, gold-lined glowing eyes, and glowing ankhs on its flanks.
+- **Sphinx**: dark weathered sandstone with turquoise light through the cracks, the striped headdress and beard of a
+  pharaoh, a cobra with its hood flared and eyes alight, a calm, stern face (level eyes, a straight brow, a closed
+  mouth), great wings of gold, lapis and turquoise raised up and back, a glowing ankh and inscriptions.
+- **Frost Wolf**: a pale coat under a slate saddle, a thick mane, a dark mask round glowing eyes with frost markings, a
+  snarl, ice crystals and ice claws, and a great bushy tail.
+- **Sabertooth Cat**: front-heavy, navy-striped silver-blue, long flat sabres frosted at the tips, a rune on its brow,
+  ice-crystal armour, and claws of ice.
+- **Woolly Mammoth**: long hanging wool capped with snow, a domed head, a curling trunk, huge tusks banded with
+  glowing frost runes, and ice crystals on its back.
+- **Yeti** (grand, made menacing): hunched, its head thrust low and forward, a rounded barrel of a body under a
+  shaggy coat of white fur hanging in rows, icicles at its hem, a navy chest following its curve, a scarred navy face
+  scowling over narrow icy eyes, a face like a great ape's (a heavy brow under a fringe of fur, high cheekbones, a broad
+  flat nose, a snarling muzzle with two fangs above and two below and ice glowing in its throat, short tusks and a
+  white beard), ram's horns tipped with ice, ice cuffs on its forearms, and great hands hanging near the ground the way
+  real ones hang, palms turned in towards its legs, knuckles along the outside, a thumb in front and four thick
+  fingers curling in under them, each claw of ice hooking down.
+- **Vine Hydra** (grand, loosened up): a bulb of bark wrapped in spiralling vines with leaves, seed pods and orchids,
+  vines trailing from it, giant leaves round its foot, a crown of huge red petals that a rider sits in, three flytrap
+  heads glowing red inside on long necks that wind like vines, leaves and dangling tendrils on them, each head tilted
+  its own way, the middle neck belonging to its head so the whole neck sways, root legs, and a tail ending in a bud.
+- **Jade Temple Guardian** (grand, bulky): a hulking jade idol hunched forward, its head resting on a gold collar
+  between huge spiked shoulders, a calm, strong face (level jade eyes under a straight heavy brow, a closed mouth), a
+  gold sun disc between broad chest plates, obsidian spikes on its back, shoulders and knees, fists and feet of carved
+  stone with no claws, a stepped headdress fanned with feathers, gold ear spools, vines and orchids.
+- **Chimera**: a tawny lion with a mane of living fire and jaws open on flames, a black goat's head with spiral horns
+  and violet eyes rising from its haunches, and a rearing serpent for a tail.
+- **Lava Golem**: the old golem's shape and face (none) in slabs of basalt with lava through every crack.
+- **Cerberus** (grand): three hounds' heads, each wreathed in fire, glaring and fanged, with spiked iron collars
+  trailing broken chain, on a charcoal body split by lava, with obsidian spines, molten claws and a tail of fire.
+- **Lava Dragon** (made menacing): dark crimson split by lava, a fire mane, volcanoes on its hips, a long cruel head
+  with narrow glaring eyes under spiked brows, a nose horn, a curling horn crown, jaws gaping on white-hot fangs, spikes
+  down its jaw, and deeply scalloped wings.
+- **T-Rex** (made menacing): near-black with glowing orange tiger stripes, fiery amber crystals, a skull carried low and
+  crested with dark horns, narrow red eyes under horned brows, three claw scars, jaws gaping on great teeth, and a stiff
+  tail ending in a crystal.
+- **Mosasaurus** (grand): a deep sea-blue sea monster swimming through the air, violet chevrons and lines of light down
+  it with glowing spots, a ridge of spines glowing at their points, a long crocodile skull agape on rows of teeth, great
+  paddles edged in light, and a tail bending down into a tall glowing fin.
+- **Lunar Dragon** (grand, a new kind of dragon): no wings and no hind legs, a serpent of the night sky (the `Serpent`
+  skeleton, swimming through the air) coiling in waves, starry midnight scales, a silver mane all along it, violet
+  ribbon fins, moonstone crystals, crescent-moon horns, long glowing whiskers, a crescent moon rising behind its head,
+  two clawed arms each holding a glowing moon pearl, and a crescent blade of moonlight on its tail.
+
+Spawn them in Studio from the admin panel (Pets tab, **New looks**), or see them on the preview page with
+`lune run tools/pet-preview --new-looks` (then open `tools/out/pet-preview.html`).
+
+`PetRig` has always placed the older designs' angled parts spun half a turn about their own up. Blocks and balls look
+the same either way, but wedges come out back to front in the game (wing webs show as jagged shards, claws and teeth
+slope the wrong way), though the preview pages draw them as designed. The new looks set `trueWedges`, so their wedges
+are placed exactly as drawn; the older pets were left as they are so they keep the look they have in the game.
 
 Rare pets give off light and particles (`pet:light`, `pet:particles`: sparkles, embers, bubbles, snow, or fireflies
 that blink as they drift), and the rarest an aura (`pet:aura`): wisps of light winding up from a ring round their
@@ -753,8 +978,8 @@ src/shared/            ReplicatedStorage.Shared: config and math used by both se
 src/server/            ServerScriptService.Server
   Config/                Server-only settings: who the admins are
   Logic/                 The rules of the game, with no Roblox objects, so they can be tested outside Studio
-  Map/                   Builds the look of the map: zone scenery, obstacle models, the players' plots, the hub's
-                         stations and the cliffs round it
+  Map/                   Builds the look of the map: zone scenery, obstacle models, the players' plots and each
+                         level's pen (PenModels), the hub's stations and the cliffs round it
   Services/              Connect the rules to players, saved data, the map, and remotes; events, teleports,
                          the Model Showroom, and the admin panel's commands
 src/client/            StarterPlayerScripts.Client
@@ -800,7 +1025,8 @@ There are two kinds:
   stick's reps, bubbles, upgrades and rider's pose, packs, revives, offline earnings, and the leaderboards' rankings
   and where they stand), and that every
   egg and pet model exists, is unique and has nothing floating loose, and that every egg stays within its part
-  budget. Pets have none. They are also checked for the limbs their skeleton needs, and for differently coloured
+  budget. Pets have none. Every level of pen is built and checked against its part budget, the gate and the egg
+  ground (`pens.spec`). Pets are also checked for the limbs their skeleton needs, and for differently coloured
   blocks sharing a face (which flicker in Roblox).
 - **Smoke tests** build the place with Rojo and run the real server and client scripts against a stand-in for
   Roblox Studio (`tests/studio.luau`). They catch misspelled properties and wiring mistakes. Purchases are tested

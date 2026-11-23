@@ -17,10 +17,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local AdminTools = require(Shared.Config.AdminTools)
 local Obstacles = require(Shared.Obstacles)
+local Plots = require(Shared.Plots)
 local Runway = require(Shared.Runway)
 local Tuning = require(Shared.Config.Tuning)
 local Zones = require(Shared.Config.Zones)
 
+local Build = require(script.Parent.Parent.Map.Build)
 local Cliffs = require(script.Parent.Parent.Map.Cliffs)
 local Scenery = require(script.Parent.Parent.Map.Scenery)
 local Stations = require(script.Parent.Parent.Map.Stations)
@@ -44,22 +46,35 @@ local function newPart(name: string, parent: Instance): Part
 	return part
 end
 
--- The hub: a stone plaza behind the start of the runway, with the spawn in the middle. PlotService adds the
--- players' plots across its back and down its sides.
+-- The hub: a field of bright, studded grass checkered in two greens behind the start of the runway, like the owner's
+-- references (decided 23 Nov 2026; it was a cobbled plaza with a brick path up the middle), with the spawn in the
+-- middle. PlotService adds the players' plots across its back and down its sides; each plot's own grass carries on
+-- the same checkerboard, so the squares under a plot are left out here.
 local function buildHub(map: Instance)
 	local hub = newPart("Hub", map)
 	hub.Size = Vector3.new(Runway.HUB_WIDTH, SLAB_THICKNESS, Runway.HUB_LENGTH)
 	hub.CFrame = CFrame.new(0, Runway.BASE_Y - SLAB_THICKNESS / 2, -Runway.HUB_LENGTH / 2)
-	hub.Color = Color3.fromRGB(150, 152, 158)
-	hub.Material = Enum.Material.Cobblestone
+	hub.Color = Build.color(Build.GRASS)
+	hub.Material = Enum.Material.Plastic
+	hub.TopSurface = Enum.SurfaceType.Studs
 
-	-- A paved path up the middle of the plaza to the runway.
-	local path = newPart("Path", map)
-	path.Size = Vector3.new(Runway.START_WIDTH * 0.6, 0.2, Runway.HUB_LENGTH)
-	path.CFrame = CFrame.new(0, Runway.BASE_Y + 0.1, -Runway.HUB_LENGTH / 2)
-	path.Color = Color3.fromRGB(196, 178, 140)
-	path.Material = Enum.Material.Brick
-	path.CanCollide = false
+	local squares = Instance.new("Folder")
+	squares.Name = "HubSquares"
+	squares.Parent = map
+	local lands = {}
+	for index = 1, Plots.COUNT do
+		local x, z, sizeX, sizeZ = Plots.rect(index)
+		table.insert(lands, { x - sizeX / 2, x + sizeX / 2, z - sizeZ / 2, z + sizeZ / 2 })
+	end
+	local halfWidth = Runway.HUB_WIDTH / 2
+	Build.checker(squares, -halfWidth, halfWidth, -Runway.HUB_LENGTH, 0, Runway.BASE_Y, function(x0, x1, z0, z1)
+		for _, land in lands do
+			if x0 >= land[1] and x1 <= land[2] and z0 >= land[3] and z1 <= land[4] then
+				return true
+			end
+		end
+		return false
+	end)
 
 	local spawnPad = Instance.new("SpawnLocation")
 	spawnPad.Name = "Spawn"
@@ -172,29 +187,36 @@ local function buildObstacles(map: Instance)
 	end
 end
 
--- A bright, milky fog, like the owner's reference: crisp close by, then everything fading into pale white-blue from
--- FOG_START studs away, half gone by about 490 and lost in it by FOG_END (pushed back from 40 and 600, decided:
--- the owner wanted a little less fog). It is Lighting's own fog, which is set in studs (an Atmosphere's strength
--- can only be judged by eye, and hides this fog, so there is none). The time of day, and the fog's colour with it,
--- are set by each client from the cycle (see the client's DayNightController).
-local FOG_START = 80
-local FOG_END = 900
+-- A bright, milky fog: the hub and its cliffs crisp and clear, like the owner's newer references (decided 23 Nov
+-- 2026; it started at 80 studs and was gone by 900, which greyed out the cliffs), and the runway far ahead still
+-- fading into pale white-blue, from FOG_START studs away and lost in it by FOG_END. It is Lighting's own fog, which
+-- is set in studs (an Atmosphere's strength can only be judged by eye, and hides this fog, so there is none). The
+-- time of day, and the fog's colour with it, are set by each client from the cycle (see the client's
+-- DayNightController).
+local FOG_START = 260
+local FOG_END = 1500
 
 -- Bloom, so Neon glows the way it does round the showpiece pets of other games: their eyes, runes, cracks and auras
 -- throw a soft halo of light. Only light brighter than the threshold blooms, which Neon is and sunlit ground is not.
 -- To try the game without it, delete Lighting.Bloom in Studio (or remove it here).
 local BLOOM = { intensity = 1, size = 28, threshold = 1.4 }
 
+-- The bright, saturated look of the owner's references (decided 23 Nov 2026): some light from the sky fills in the
+-- shade, and colours are a little richer and crisper than Roblox's own.
+local SKY_FILL = 0.6
+local COLOR_GRADE = { saturation = 0.12, contrast = 0.05, brightness = 0.02 }
+
 local function setUpSky()
 	Lighting.ClockTime = 14
 	for _, child in Lighting:GetChildren() do
-		if child:IsA("Atmosphere") or child:IsA("BloomEffect") then
+		if child:IsA("Atmosphere") or child:IsA("BloomEffect") or child:IsA("ColorCorrectionEffect") then
 			child:Destroy()
 		end
 	end
 	Lighting.FogStart = FOG_START
 	Lighting.FogEnd = FOG_END
 	Lighting.FogColor = Color3.fromRGB(220, 233, 245)
+	Lighting.EnvironmentDiffuseScale = SKY_FILL
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "Bloom"
@@ -202,6 +224,13 @@ local function setUpSky()
 	bloom.Size = BLOOM.size
 	bloom.Threshold = BLOOM.threshold
 	bloom.Parent = Lighting
+
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "ColorGrade"
+	grade.Saturation = COLOR_GRADE.saturation
+	grade.Contrast = COLOR_GRADE.contrast
+	grade.Brightness = COLOR_GRADE.brightness
+	grade.Parent = Lighting
 end
 
 -- Sends characters that have fallen out of the world back to the hub.

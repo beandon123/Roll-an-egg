@@ -4,7 +4,11 @@
 -- Eggs: at sunrise (the start of each cycle) every zone rolls a lineup of eggs. They appear on the ground at the
 -- start of the zone a few seconds apart, roll down the runway, fade out a quarter of the way into the next zone, and
 -- appear at the start again, lap after lap, until the runway closes. Now and then a zone also drops an extra,
--- mid-cycle egg, which rolls once; Secret and rarer eggs are much less likely mid-cycle than in the sunrise lineup.
+-- mid-cycle egg, which rolls once.
+--
+-- Secret and rarer eggs have rolls of their own (Tuning.RARE_EGGS, chances in Shared/EggSpec): at sunrise each zone
+-- has a set chance of one in its lineup, and by day, every Tuning.RARE_ROLL_INTERVAL seconds until the closing
+-- warning, each zone has a very small chance of dropping one that rolls once. Server luck raises both.
 --
 -- There is always an egg at the start of every zone to jump on: whenever none has left a zone's start for
 -- Tuning.START_EGG_GAP seconds, the zone's lineup egg due next leaves now.
@@ -122,8 +126,10 @@ export type Rider = {
 	lastLeaveVoluntary: boolean,
 	lastLeftEggId: number?,
 	combo: number,
-	-- Riding a pet (not an egg): stamina drains at Tuning.PET_RIDE_DRAIN, and the pet bucks them off at `petEmptyAt`.
+	-- Riding a pet (not an egg): stamina drains at `petDrain` a second (Shared/PetWorth.rideDrain: rarer and bigger
+	-- pets cost more), and the pet bucks them off at `petEmptyAt`.
 	onPet: boolean,
+	petDrain: number,
 	petEmptyAt: number,
 }
 
@@ -211,6 +217,8 @@ export type RunwaySim = typeof(setmetatable(
 		nextEggId: number,
 		lineup: { Slot }?,
 		nextWildAt: { [number]: number },
+		-- When the next daytime roll for Secret and rarer eggs is due.
+		nextRareRollAt: number?,
 		-- When an egg last left each zone's start, and the longest a zone's start may go without one
 		-- (Tuning.START_EGG_GAP; tests about laps turn it off with math.huge).
 		lastStartLaunch: { [number]: number },
@@ -236,6 +244,7 @@ function RunwaySim.new(random: () -> number, obstacles: typeof(Obstacles)?): Run
 		nextEggId = 0,
 		lineup = nil,
 		nextWildAt = {},
+		nextRareRollAt = nil,
 		lastStartLaunch = {},
 		startEggGap = Tuning.START_EGG_GAP,
 		respawns = {},
@@ -428,6 +437,11 @@ function RunwaySim.spawnEgg(
 	return self:_launch(zoneId, rarity, kind, now, true, placement)
 end
 
+-- Seconds a lineup egg of this spec takes from its zone's chute to its fade line.
+local function lapTimeOf(zoneId: number, spec: EggSpec.Spec): number
+	return (Runway.fadeZ(zoneId) - spec.startZ) / spec.rollSpeed
+end
+
 -- How many eggs a zone's lineup holds at the current egg rate (EggSpec.lineupSize at the usual rate).
 local function lineupSize(zoneId: number, rate: number): number
 	local usual = EggSpec.lineupSize(zoneId)
@@ -454,13 +468,12 @@ function RunwaySim._rollSlots(
 		local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
 		local spec = EggSpec.get(zoneId, rarity)
 		if kind and spec then
-			local startZ = spec.startZ
 			table.insert(into, {
 				zone = zoneId,
 				rarity = rarity,
 				kind = kind,
 				nextLaunch = firstLaunch + (index - 1) * gap,
-				lapTime = (Runway.fadeZ(zoneId) - startZ) / spec.rollSpeed,
+				lapTime = lapTimeOf(zoneId, spec),
 				extra = if extra then true else nil,
 			})
 			table.insert(rolled, { zone = zoneId, rarity = rarity, kind = kind })
@@ -468,15 +481,62 @@ function RunwaySim._rollSlots(
 	end
 end
 
--- Rolls every zone's lineup for a new day.
+-- Sunrise rare eggs for one zone: for each Secret or rarer rarity the zone has, a chance (EggSpec.sunriseRareChance,
+-- raised by luck) that one of its lineup eggs is one. Each that comes up takes the place of a random ordinary egg of
+-- the zone's lineup, `lineup[first]` onwards (`rolled` lists the same eggs in the same order).
+function RunwaySim._rollSunriseRares(self: RunwaySim, zoneId: number, lineup: { Slot }, rolled: { any }, first: number)
+	local ordinary = {}
+	for index = first, #lineup do
+		table.insert(ordinary, index)
+	end
+	for _, rarity in EggSpec.rareRarities() do
+		if #ordinary == 0 then
+			return
+		end
+		if EggSpec.hasRare(zoneId, rarity) and self.random() < EggSpec.sunriseRareChance(rarity, self.luck) then
+			local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
+			local spec = EggSpec.get(zoneId, rarity)
+			if kind and spec then
+				local pick = math.clamp(math.floor(self.random() * #ordinary) + 1, 1, #ordinary)
+				local index = table.remove(ordinary, pick) :: number
+				local slot = lineup[index]
+				slot.rarity = rarity
+				slot.kind = kind
+				slot.lapTime = lapTimeOf(zoneId, spec)
+				rolled[index] = { zone = zoneId, rarity = rarity, kind = kind }
+			end
+		end
+	end
+end
+
+-- Rolls every zone's lineup for a new day, with its sunrise rare eggs, and starts the day's rare rolls.
 function RunwaySim._rollLineup(self: RunwaySim, now: number)
 	local lineup: { Slot } = {}
 	local rolled = {}
 	for zoneId = 1, #Zones.List do
+		local first = #lineup + 1
 		self:_rollSlots(zoneId, lineupSize(zoneId, self.spawnRateMultiplier), now, false, lineup, rolled)
+		self:_rollSunriseRares(zoneId, lineup, rolled, first)
 	end
 	self.lineup = lineup
+	self.nextRareRollAt = now + Tuning.RARE_ROLL_INTERVAL
 	self:_emit({ type = "LineupRolled", eggs = rolled })
+end
+
+-- One daytime roll for Secret and rarer eggs: every zone with eggs of a rare rarity has a very small chance
+-- (EggSpec.daytimeRareChance, raised by luck) of dropping one at its start now, which rolls once. There is no limit:
+-- several zones can drop one on the same roll.
+function RunwaySim._rollDaytimeRares(self: RunwaySim, now: number)
+	for zoneId = 1, #Zones.List do
+		for _, rarity in EggSpec.rareRarities() do
+			if EggSpec.hasRare(zoneId, rarity) and self.random() < EggSpec.daytimeRareChance(rarity, self.luck) then
+				local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
+				if kind then
+					self:_launch(zoneId, rarity, kind, now, true)
+				end
+			end
+		end
+	end
 end
 
 -- Sets how many eggs drop, as a multiple of the usual (2 during an Egg Avalanche). Started mid-cycle, every zone's
@@ -621,6 +681,7 @@ function RunwaySim.addRider(self: RunwaySim, riderId: number, maxStamina: number
 		lastLeftEggId = nil,
 		combo = 0,
 		onPet = false,
+		petDrain = Tuning.PET_RIDE_DRAIN,
 		petEmptyAt = math.huge,
 	}
 	self.riders[riderId] = rider
@@ -647,20 +708,19 @@ function RunwaySim._restartStamina(self: RunwaySim, rider: Rider, value: number,
 	local ride = rider.ride
 	local onEgg = ride ~= nil and not ride.claimed
 	local onPet = rider.onPet and rider.eggId == nil
-	local rate = if ride and onEgg then -ride.drain elseif onPet then -Tuning.PET_RIDE_DRAIN else self:_regenRate(rider)
+	local rate = if ride and onEgg then -ride.drain elseif onPet then -rider.petDrain else self:_regenRate(rider)
 	self:_setStamina(rider, value, now, rate)
 	if ride and onEgg then
 		ride.emptyAt = now + StaminaMath.timeUntilEmpty(rider.staminaValue, ride.drain)
 	end
-	rider.petEmptyAt = if onPet
-		then now + StaminaMath.timeUntilEmpty(rider.staminaValue, Tuning.PET_RIDE_DRAIN)
-		else math.huge
+	rider.petEmptyAt = if onPet then now + StaminaMath.timeUntilEmpty(rider.staminaValue, rider.petDrain) else math.huge
 end
 
--- The player gets on their pet (`onPet`), or off it. Riding a pet costs PET_RIDE_DRAIN stamina a second; when it
--- runs out the pet bucks them off (a PetBucked event). Returns false, changing nothing, if they are too tired to get
--- on (less than PET_RIDE_MIN_STAMINA) or are riding an egg.
-function RunwaySim.setOnPet(self: RunwaySim, riderId: number, onPet: boolean, now: number): boolean
+-- The player gets on their pet (`onPet`), or off it. Riding the pet costs `drain` stamina a second (Shared/PetWorth
+-- .rideDrain; Tuning.PET_RIDE_DRAIN if not given); when it runs out the pet bucks them off (a PetBucked event).
+-- Returns false, changing nothing, if they are too tired to get on (less than Tuning.PET_RIDE_MIN_SECONDS of riding
+-- left) or are riding an egg.
+function RunwaySim.setOnPet(self: RunwaySim, riderId: number, onPet: boolean, now: number, drain: number?): boolean
 	local rider = self.riders[riderId]
 	if rider == nil then
 		return false
@@ -669,10 +729,14 @@ function RunwaySim.setOnPet(self: RunwaySim, riderId: number, onPet: boolean, no
 		return true
 	end
 	local stamina = self:getStamina(riderId, now)
-	if onPet and (rider.eggId ~= nil or stamina < Tuning.PET_RIDE_MIN_STAMINA) then
+	local cost = if drain and drain == drain and drain > 0 then drain else Tuning.PET_RIDE_DRAIN
+	if onPet and (rider.eggId ~= nil or stamina < cost * Tuning.PET_RIDE_MIN_SECONDS) then
 		return false
 	end
 	rider.onPet = onPet
+	if onPet then
+		rider.petDrain = cost
+	end
 	self:_restartStamina(rider, stamina, now)
 	return true
 end
@@ -1048,9 +1112,11 @@ function RunwaySim.setPhase(self: RunwaySim, phase: Phase)
 		end
 		self.respawns = {}
 	elseif wasClosed then
-		-- Sunrise: a new cycle, so every zone rolls a fresh lineup on the next step.
+		-- Sunrise: a new cycle, so every zone rolls a fresh lineup on the next step (and the day's rare rolls start
+		-- from then).
 		self.lineup = nil
 		self.nextWildAt = {}
+		self.nextRareRollAt = nil
 		self.lastStartLaunch = {}
 	end
 end
@@ -1123,8 +1189,7 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 		end
 		if now >= at then
 			if self:_countWild(zoneId) < Tuning.WILD_DROP_MAX * self.spawnRateMultiplier then
-				local rarity =
-					EggSpec.rollRarity(zoneId, self.random(), self.luck, Tuning.WILD_RARE_ODDS, Tuning.WILD_RARE_FROM)
+				local rarity = EggSpec.rollRarity(zoneId, self.random(), self.luck)
 				local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
 				if kind then
 					self:_launch(zoneId, rarity, kind, now, true)
@@ -1133,6 +1198,16 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 			self.nextWildAt[zoneId] = now + interval * (0.7 + 0.6 * self.random())
 		end
 	end
+
+	-- Secret and rarer eggs by day: a roll every RARE_ROLL_INTERVAL seconds while the runway is open (none once the
+	-- closing warning starts). If the server stalled, the rolls it missed are skipped, like a lineup egg's laps.
+	local rareInterval = Tuning.RARE_ROLL_INTERVAL
+	local rareAt = self.nextRareRollAt or now + rareInterval
+	if self.phase == "Open" and now >= rareAt then
+		self:_rollDaytimeRares(now)
+		rareAt += (math.floor((now - rareAt) / rareInterval) + 1) * rareInterval
+	end
+	self.nextRareRollAt = rareAt
 end
 
 -- Advances the rules to `now`: sends out eggs, checks obstacles, finishes claims, throws off exhausted riders,

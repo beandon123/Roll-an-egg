@@ -210,17 +210,41 @@ return function(harness)
 					expect.truthy(model:FindFirstChild("Lid") and model:FindFirstChild("Shell"), "clam")
 				end
 			end
-			-- Fog, set in studs: crisp close by, everything far off lost in pale white-blue (no Atmosphere, which would
-			-- hide it).
+			-- The hub: bright studded grass, checkered in squares lined up with the world grid, none of them hidden
+			-- under a plot's grass.
+			expect.equal(map.Hub.Material, roblox.Enum.Material.Plastic)
+			expect.equal(map.Hub.TopSurface, roblox.Enum.SurfaceType.Studs)
+			expect.falsy(map:FindFirstChild("Path"), "no paved path: the plaza is all grass")
+			local squares = map.HubSquares:GetChildren()
+			expect.truthy(#squares > 400, "checkered")
+			local plotsLayout = session:require(session:service("ReplicatedStorage").Shared.Plots)
+			for _, square in squares do
+				local position = square.CFrame.Position
+				expect.equal(square.CanCollide, false)
+				expect.near(position.Y - square.Size.Y / 2, runway.BASE_Y, 1e-6)
+				for index = 1, plotsLayout.COUNT do
+					local x, z, sizeX, sizeZ = plotsLayout.rect(index)
+					local inside = math.abs(position.X - x) + square.Size.X / 2 <= sizeX / 2 + 1e-6
+						and math.abs(position.Z - z) + square.Size.Z / 2 <= sizeZ / 2 + 1e-6
+					expect.falsy(inside, "a square hidden under a plot")
+				end
+			end
+			-- Fog, set in studs: the hub crisp and clear, the runway far ahead lost in pale white-blue (no Atmosphere,
+			-- which would hide it).
 			local lighting = session:service("Lighting")
 			expect.equal(lighting:FindFirstChildOfClass("Atmosphere"), nil)
-			expect.truthy(lighting.FogStart >= 80 and lighting.FogStart < 150, "fog starts a little way off")
-			expect.truthy(lighting.FogEnd >= 900 and lighting.FogEnd <= 1000, "and hides what is far off")
+			expect.truthy(lighting.FogStart >= 200 and lighting.FogStart <= 320, "fog starts past the hub's middle")
+			expect.truthy(lighting.FogEnd >= 1200 and lighting.FogEnd <= 1800, "and hides what is far off")
 			expect.truthy(lighting.FogColor.R > 0.8 and lighting.FogColor.B > 0.9, "pale white-blue")
 			-- Bloom, so Neon glows; only light brighter than everyday sunlit ground blooms.
 			local bloom = lighting:FindFirstChild("Bloom")
 			expect.truthy(bloom and bloom:IsA("BloomEffect"), "Lighting.Bloom")
 			expect.truthy(bloom.Threshold > 1, "only bright light blooms")
+			-- The bright, saturated look of the owner's references: sky light in the shade, richer colours.
+			expect.truthy(lighting.EnvironmentDiffuseScale > 0, "sky fills the shade")
+			local grade = lighting:FindFirstChild("ColorGrade")
+			expect.truthy(grade and grade:IsA("ColorCorrectionEffect"), "Lighting.ColorGrade")
+			expect.truthy(grade.Saturation > 0 and grade.Saturation < 0.3, "a little more colour")
 			expect.equal(session:service("Players").RespawnTime, 2)
 			expect.equal(#session.warnings, 0, "warnings: " .. table.concat(session.warnings, "; "))
 		end)
@@ -833,6 +857,9 @@ return function(harness)
 			expect.equal(plot:GetAttribute("PenLevel"), 1)
 			expect.equal(signText(plot), "Tester's Pen")
 			expect.near(plot.Pen.Floor.Size.X, plots(session).penWidth(1))
+			expect.equal(plot:GetAttribute("PenLook"), "Starter Pen")
+			expect.equal(plot.Pen.Floor.Material, roblox.Enum.Material.Plastic, "a sandy, studded floor")
+			expect.equal(plot.UpgradeButton.Board.Price.Look.Text, "Next: Farm Pen")
 			expect.falsy(plot:FindFirstChild("Nests"), "no nests: eggs go anywhere")
 			local prompt = plot.UpgradeButton.Pad.Upgrade
 			expect.truthy(prompt:IsA("ProximityPrompt"))
@@ -1141,6 +1168,10 @@ return function(harness)
 			expect.equal(data.Dollars, 250)
 			expect.equal(plot:GetAttribute("PenLevel"), 2)
 			expect.near(plot.Pen.Floor.Size.X, plots(session).penWidth(2))
+			-- The pen is rebuilt in the next level's own look, and the button names the one after.
+			expect.equal(plot:GetAttribute("PenLook"), "Farm Pen")
+			expect.equal(plot.Pen:GetAttribute("Look"), "Farm Pen")
+			expect.equal(plot.UpgradeButton.Board.Price.Look.Text, "Next: Picket Pen")
 			expect.equal(prompt.ObjectText, "$5K")
 			expect.equal(session:lastSent("InventoryChanged", player).args[1].eggCapacity, 3)
 		end)
@@ -1234,7 +1265,7 @@ return function(harness)
 			session:heartbeat(1 / 60)
 			task.wait(3.3)
 			session:heartbeat(1 / 60)
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0, "pets never go on the runway")
+			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0, "it does not come back by itself")
 			expect.equal(humanoid.WalkSpeed, 16)
 			expect.equal(data.Mount, "steed", "still the pet they ride, for next time")
 
@@ -1246,7 +1277,7 @@ return function(harness)
 
 		it("costs stamina to ride a pet, and the pet bucks its rider off when it runs out", function()
 			local session = startServer()
-			local tuning = shared(session).Tuning
+			local PetWorth = session:require(session:service("ReplicatedStorage").Shared.PetWorth)
 			local player, humanoid = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
 			giveSteed(session)
@@ -1255,10 +1286,13 @@ return function(harness)
 			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 1)
 			-- (Stamina changes go out on the server's next frame.)
 			session:heartbeat(1 / 60)
-			expect.equal(session:lastSent("StaminaChanged", player).args[3], -tuning.PET_RIDE_DRAIN, "draining")
+			-- An Uncommon pet: half as much again as a Common.
+			local drain = PetWorth.rideDrain({ zone = 1, rarity = "Uncommon" })
+			expect.equal(drain, 7.5)
+			expect.equal(session:lastSent("StaminaChanged", player).args[3], -drain, "draining")
 
-			-- 100 stamina lasts 20 s.
-			session:heartbeat(0.5, math.floor(100 / tuning.PET_RIDE_DRAIN * 2) - 1)
+			-- 100 stamina lasts 13 1/3 s.
+			session:heartbeat(0.5, math.floor(100 / drain * 2) - 1)
 			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 1, "still riding")
 			session:heartbeat(0.5, 2)
 			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0, "bucked off")
@@ -1276,17 +1310,33 @@ return function(harness)
 			expect.truthy(notice and string.find(notice.args[1], "Too tired"), "told why")
 		end)
 
-		it("takes a pet rider off their pet as soon as they reach the runway", function()
+		it("lets a pet carry its rider down the runway, and only brings one out off it", function()
 			local session = startServer()
-			local player, _, root = session:addPlayer(1, "Tester")
+			local tuning = shared(session).Tuning
+			local player, humanoid, root = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
 			giveSteed(session)
 			session:fromClient("RidePet", player, "steed")
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 1)
-			root.Position = roblox.Vector3.new(0, 20, 30)
-			session:heartbeat(1 / 60)
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0)
-			expect.equal(session:lastSent("MountChanged", player).args[1], "")
+			local mounts = session:service("Workspace").Mounts
+			expect.equal(#mounts:GetChildren(), 1)
+			-- On the runway, close to the ground, for longer than any leap lasts.
+			root.Position = roblox.Vector3.new(0, 16, 30)
+			local longerThanALeap = math.ceil((tuning.LEAP_TIME + tuning.LEAP_SERVER_GRACE) * 2) + 2
+			session:heartbeat(0.5, longerThanALeap)
+			expect.equal(#mounts:GetChildren(), 1, "still on the pet")
+			expect.equal(humanoid.Health, 100, "a pet rider is not on foot")
+
+			-- Off it there (they jumped off for an egg), it cannot be called out again on the runway.
+			session:fromClient("RidePet", player, "")
+			expect.equal(#mounts:GetChildren(), 0)
+			session:heartbeat(0.3)
+			session:fromClient("RidePet", player, "steed")
+			expect.equal(#mounts:GetChildren(), 0, "not on the runway")
+			local notice = session:lastSent("Notice", player)
+			expect.truthy(notice and string.find(notice.args[1], "at the hub", 1, true), "told why")
+			-- On foot now: they have to land on an egg, or the server sends them back.
+			session:heartbeat(0.5, longerThanALeap)
+			expect.equal(humanoid.Health, 0)
 		end)
 
 		it("can give eggs, pets and dollars and finish hatching from the admin panel", function()
@@ -1713,6 +1763,53 @@ return function(harness)
 			expect.truthy(wedges > 20, "wedges in its wings: " .. wedges)
 			expect.truthy(turned > 30, "parts at an angle: " .. turned)
 			expect.truthy(fires >= 3, "flames: " .. fires)
+		end)
+
+		it("shows a pet and its new look side by side, the new one's wedges placed as drawn", function()
+			local session = startServer()
+			local player, _, root = session:addPlayer(1, "Tester")
+			-- Facing down the runway (+Z): their right is -X.
+			root.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(0, 13, -100), roblox.Vector3.new(0, 13, 0))
+			session:heartbeat(1 / 60)
+			local ok, message = admin(session, player, "ComparePets", { pet = "LavaDragon", mutation = "Gold" })
+			expect.truthy(ok, message)
+			expect.equal(message, "Old Gold Lava Dragon on the left, new look on the right.")
+			local folder = session:service("Workspace").AdminPets.ComparePets
+			local old, new = folder.LavaDragon, folder.LavaDragonNew
+			expect.truthy(
+				old.Root.CFrame.Position.X > new.Root.CFrame.Position.X,
+				"old on their left, new on their right"
+			)
+			for _, pet in { old, new } do
+				expect.truthy(pet.Root.CFrame.LookVector.Z < -0.99, pet.Name .. " faces them")
+				expect.equal(pet:GetAttribute("Variant"), "Gold")
+			end
+
+			-- The new look's wedges point the way the design draws them.
+			local PetModels = harness.load("src/shared/PetModels")
+			local design = PetModels.get("LavaDragonNew")
+			local checked = 0
+			for _, limb in design.limbs do
+				for index, box in limb.boxes do
+					if box.shape == "Wedge" and checked < 5 then
+						local r = box.rotation
+						local look = new[limb.name .. "Block" .. index].CFrame.LookVector
+						expect.near(look.X, r[3], 1e-3, "wedge look x")
+						expect.near(look.Y, -r[6], 1e-3, "wedge look y")
+						expect.near(look.Z, r[9], 1e-3, "wedge look z")
+						checked += 1
+					end
+				end
+			end
+			expect.equal(checked, 5)
+
+			-- Again replaces the pair; something with no new look (a new look itself) is refused.
+			admin(session, player, "ComparePets", { pet = "TRex" })
+			expect.equal(#session:service("Workspace").AdminPets:GetChildren(), 1)
+			expect.truthy(session:service("Workspace").AdminPets.ComparePets:FindFirstChild("TRexNew"))
+			ok, message = admin(session, player, "ComparePets", { pet = "FoxNew" })
+			expect.falsy(ok)
+			expect.equal(message, "That pet has no new look to compare.")
 		end)
 
 		it("shows the Prehistoric pets, the Lunar Dragon with starry wings and moonfire", function()

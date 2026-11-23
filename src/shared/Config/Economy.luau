@@ -43,14 +43,17 @@ Economy.VARIANTS = {
 	{ name = "Crystal", chance = 0, worth = 10, speedBonus = 8 },
 } :: { Variant }
 
--- How fast a pet carries its rider round the hub (studs per second; walking is 16), by rarity: PET_SPEED_OVER_EGG
--- times as fast as an egg of its rarity rolls (Config/Rarities), so a Mythic pet is 20% faster than a Mythic egg
--- (decided 22 Nov 2026). That is 42 for a Common pet up to 84 for an Eternal one; mutations add their speedBonus on
--- top (PetWorth.mountSpeed). Pets never go on the runway.
+-- How fast a pet carries its rider, round the hub and down the runway (studs per second; walking is 16), by rarity:
+-- PET_SPEED_OVER_EGG times as fast as an egg of its rarity rolls (Config/Rarities), so a pet is 20% faster than an
+-- egg of its rarity (decided 22 Nov 2026), and the rarest pets are faster again, PET_SPEED_BOOST times that (decided
+-- 23 Nov 2026: Mythic 50% faster, Secret 75%, Eternal 100%). That is 42 for a Common pet, 108 for a Mythic, 137 for
+-- a Secret and 168 for an Eternal; mutations add their speedBonus on top (PetWorth.mountSpeed).
 Economy.PET_SPEED_OVER_EGG = 1.2
+Economy.PET_SPEED_BOOST = { Mythic = 1.5, Secret = 1.75, Eternal = 2 } :: { [string]: number }
 Economy.MOUNT_SPEED = {} :: { [string]: number }
 for _, rarity in Rarities.Order do
-	Economy.MOUNT_SPEED[rarity] = math.round(Rarities.Info[rarity].rollSpeed * Economy.PET_SPEED_OVER_EGG)
+	local boost = Economy.PET_SPEED_BOOST[rarity] or 1
+	Economy.MOUNT_SPEED[rarity] = math.round(Rarities.Info[rarity].rollSpeed * Economy.PET_SPEED_OVER_EGG * boost)
 end
 
 -- The pen. It starts at level 1; each level makes it wider and holds one more egg and one more pet.

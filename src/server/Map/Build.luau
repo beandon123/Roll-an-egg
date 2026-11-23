@@ -63,6 +63,8 @@ export type PartOptions = {
 	shape: Enum.PartType?,
 	-- "Wedge" makes a WedgePart.
 	class: string?,
+	-- Roblox's classic studs on the top face (shown on Plastic), like the ground in the owner's references.
+	studs: boolean?,
 }
 
 -- An anchored part. Map parts never take part in hit checks for eggs (that is Shared/Obstacles' job), so they are
@@ -91,7 +93,7 @@ function Build.part(
 	part.CanTouch = false
 	part.CanCollide = if opts.collide == nil then true else opts.collide
 	part.CanQuery = part.CanCollide
-	part.TopSurface = Enum.SurfaceType.Smooth
+	part.TopSurface = if opts.studs then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Material = opts.material or Enum.Material.SmoothPlastic
 	part.Color = Build.color(rgb)
@@ -154,6 +156,49 @@ function Build.log(
 	local opts = table.clone(options or {})
 	opts.shape = Enum.PartType.Cylinder
 	return Build.part(parent, "Log", Vector3.new(length, diameter, diameter), cframe, rgb, opts)
+end
+
+-- The bright studded grass of the hub and the plots, like the owner's references (decided 23 Nov 2026): plastic
+-- with studs, checkered in two greens in squares lined up with the world grid, so every patch of it meets the next
+-- without a seam.
+Build.GRASS = { 56, 156, 50 } :: Rgb
+Build.GRASS_SQUARE = { 48, 142, 44 } :: Rgb
+Build.CHECKER_TILE = 8
+
+-- Lays the darker squares of the checkerboard over a rectangle of ground (world x and z bounds), as thin parts just
+-- above `top` (the top of a plain ground part of Build.GRASS beneath). Squares cut by the edge are trimmed to it.
+-- `skip`, if given, can leave out a square: it gets the square's bounds (x0, x1, z0, z1).
+function Build.checker(
+	parent: Instance,
+	minX: number,
+	maxX: number,
+	minZ: number,
+	maxZ: number,
+	top: number,
+	skip: ((number, number, number, number) -> boolean)?
+): number
+	local tile = Build.CHECKER_TILE
+	local count = 0
+	for cx = math.floor(minX / tile), math.ceil(maxX / tile) - 1 do
+		for cz = math.floor(minZ / tile), math.ceil(maxZ / tile) - 1 do
+			if (cx + cz) % 2 == 0 then
+				local x0, x1 = math.max(cx * tile, minX), math.min((cx + 1) * tile, maxX)
+				local z0, z1 = math.max(cz * tile, minZ), math.min((cz + 1) * tile, maxZ)
+				if x1 - x0 > 0.05 and z1 - z0 > 0.05 and not (skip and skip(x0, x1, z0, z1)) then
+					Build.part(
+						parent,
+						"Square",
+						Vector3.new(x1 - x0, 0.1, z1 - z0),
+						CFrame.new((x0 + x1) / 2, top + 0.05, (z0 + z1) / 2),
+						Build.GRASS_SQUARE,
+						{ material = Enum.Material.Plastic, studs = true, collide = false }
+					)
+					count += 1
+				end
+			end
+		end
+	end
+	return count
 end
 
 function Build.model(parent: Instance, name: string): Model

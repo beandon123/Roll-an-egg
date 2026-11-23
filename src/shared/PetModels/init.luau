@@ -68,6 +68,8 @@ export type Model = {
 	scale: number,
 	-- For winged pets: how far each wing turns out to be spread for flight (see PetAnimations).
 	wingSpread: number,
+	-- Whether its wedges are placed in the game exactly as drawn (see Kit.Design.trueWedges).
+	trueWedges: boolean,
 	limbs: { Limb },
 	-- Where a rider sits, in voxels.
 	seat: { number },
@@ -714,7 +716,8 @@ function PetModels.get(kind: string): Model?
 	if design == nil then
 		return nil
 	end
-	local place = hatchPlaces()[kind]
+	local places = hatchPlaces()
+	local place = places[kind] or (if design.newLookOf then places[design.newLookOf] else nil)
 	local rarity = if place then place.rarity else "Common"
 
 	local pet = newPet()
@@ -785,6 +788,7 @@ function PetModels.get(kind: string): Model?
 		hover = (design.hover or 0) + gap,
 		scale = design.scale or PetModels.VOXEL,
 		wingSpread = design.wingSpread or 0,
+		trueWedges = design.trueWedges == true,
 		limbs = limbs,
 		seat = pet.seatPoint or { 0, high[2], 0 },
 		size = { high[1] - low[1], high[2] - low[2], high[3] - low[3] },
@@ -837,6 +841,28 @@ function PetModels.describe(kind: string): { name: string }?
 		return nil
 	end
 	return { name = design.name }
+end
+
+-- The new looks being tried out (PetModels/NewLooks), each with the pet it is a new look for, in the order their
+-- pets' eggs appear in the zones: { { old = "LavaGolem", new = "LavaGolemNew" }, ... }.
+function PetModels.newLooks(): { { old: string, new: string } }
+	local order = {}
+	for index, kind in PetModels.all() do
+		order[kind] = index
+	end
+	local list = {}
+	for kind, design in Designs do
+		if design.newLookOf and order[design.newLookOf] then
+			table.insert(list, { old = design.newLookOf, new = kind })
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.old ~= b.old then
+			return order[a.old] < order[b.old]
+		end
+		return a.new < b.new
+	end)
+	return list
 end
 
 -- The pet that hatches from an egg (its design name), or nil.

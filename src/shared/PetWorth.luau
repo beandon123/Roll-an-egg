@@ -5,9 +5,10 @@
 -- Pure math (no Roblox APIs) so the test runner can load it outside Studio.
 
 local Economy = require(script.Parent.Config.Economy)
+local Tuning = require(script.Parent.Config.Tuning)
 
--- The parts of a pet this needs.
-export type PetLike = { zone: number, rarity: string, variant: string? }
+-- The parts of a pet this needs. `size` is its place on the size ladder (Config/PetTraits), once pets have one.
+export type PetLike = { zone: number, rarity: string, variant: string?, size: string? }
 
 local PetWorth = {}
 
@@ -34,6 +35,19 @@ end
 -- How fast the pet carries a rider, in studs per second.
 function PetWorth.mountSpeed(pet: PetLike): number
 	return (Economy.MOUNT_SPEED[pet.rarity] or 22) + PetWorth.variant(pet.variant).speedBonus
+end
+
+-- Stamina a second riding the pet costs: more for rarer and bigger pets (Tuning.PET_RIDE_*). A pet without a size
+-- counts as Normal.
+function PetWorth.rideDrain(pet: PetLike): number
+	local rarity = Tuning.PET_RIDE_RARITY_COST[pet.rarity] or 1
+	local size = Tuning.PET_RIDE_SIZE_COST[pet.size or "Normal"] or 1
+	return Tuning.PET_RIDE_DRAIN * rarity * size
+end
+
+-- The least stamina a player needs to get on the pet: Tuning.PET_RIDE_MIN_SECONDS of riding it.
+function PetWorth.rideMinStamina(pet: PetLike): number
+	return PetWorth.rideDrain(pet) * Tuning.PET_RIDE_MIN_SECONDS
 end
 
 -- The variant a newly hatched pet comes out as, from a random number in [0, 1): the rarest is checked first.

@@ -643,8 +643,9 @@ local function previewText(use): string
 			pet = owned
 		end
 	end
+	local cost = NumberFormat.amount(PetWorth.rideDrain(pet))
 	return `{Panels.fullPetName(selected.kind, selected.variant)}  ({selected.rarity})\n`
-		.. `Earns {Panels.money(PetWorth.income(pet))}/s - runs {PetWorth.mountSpeed(pet)} studs/s`
+		.. `Earns {Panels.money(PetWorth.income(pet))}/s - runs {PetWorth.mountSpeed(pet)} studs/s - {cost} stamina/s`
 end
 
 local function panel(scope)

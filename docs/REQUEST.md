@@ -61,8 +61,9 @@ Original theme, art, and creatures.
           only slightly), with higher steps behind it (28-36 and 38-50 studs more); the Ocean's boardwalk railing is
           7 studs tall
     - [ ] Fog like the owner's reference screenshots (decided): a bright, milky white-blue fog, crisp close by,
-          the runway ahead fading into pale light from 80 studs and gone by 900 (decided: thinned from 40 and 600 on
-          21 Nov 2026); a soft blue at night
+          the runway ahead fading into pale light; a soft blue at night. Pushed back to 260 studs, gone by 1,500,
+          so the hub and its cliffs stay crisp like the owner's newer references (23 Nov 2026, built; the numbers
+          are proposed. It was 80 and 900, thinned from 40 and 600 on 21 Nov 2026)
     - [ ] Natural, fairly large gaps in the walls (decided), looking out over a valley with a low railing across
           (built). Nothing on the runway kills (decided): steering an egg into a wall or a railing bounces it back,
           costing stamina and slowing it for a moment (built)
@@ -98,9 +99,23 @@ Original theme, art, and creatures.
     - [ ] An egg takes 40 to 60 seconds to cross the Prehistoric zone, so the far end of a long zone has no eggs
           for the first part of every day. The cycle was lengthened from 3 to 5 minutes for this (decided): the
           lineup now gets right through even the longest zone twice a day
-    - [ ] Mid-cycle drops: now and then an extra egg drops and rolls once; Secret and rarer eggs are greatly reduced
-          compared with the sunrise lineup (decided; 10x rarer, proposed). About one drop per zone every 25 s
-          (20% more often than the 30 s first proposed, decided 22 Nov 2026, built)
+    - [ ] Mid-cycle drops: now and then an extra egg drops and rolls once. About one drop per zone every 25 s
+          (20% more often than the 30 s first proposed, decided 22 Nov 2026, built). Ordinary rarities only: Secret
+          and rarer eggs come from their own rolls (below; they were 10x rarer mid-cycle than at sunrise before)
+    - [x] Secret and rarer eggs have rolls of their own, never the ordinary odds (decided 22 Nov 2026; built), in
+          every zone that has an egg of that rarity:
+        - [x] At sunrise, per zone: 15% Secret, 5% Eternal, 1.5% Divine (decided). One that comes up takes the place
+              of an ordinary lineup egg and laps all day (proposed); each rarity is rolled on its own (proposed)
+        - [x] By day: every 10 s while the runway is open, every such zone rolls a very small chance of dropping one,
+              which rolls once; no cap, several can drop on one roll (decided). At normal luck, one somewhere on the
+              runway every 2-3 cycles for a Secret, 8-12 for an Eternal, 35-40 for a Divine (decided; built as 2.5,
+              10 and 37.5, shared out between the zones that have one). These targets are for the daytime rolls
+              alone, on top of the sunrise chances (decided 22 Nov 2026): together about one Secret every 4 minutes
+              and one Eternal every 20 on the runway. Rolls stop when the closing warning starts, 27 a day (proposed)
+        - [x] Server luck raises both chances (decided): in full for Secrets and Eternals (proposed); for Divines x2
+              luck counts as x1.5 and x4 as x2.5 (decided 22 Nov 2026). A test keeps every rare rarity, even at the
+              strongest luck, rarer than the one before it at normal luck
+        - [ ] Divine: the numbers are in the config, waiting for the rarity and its eggs (exceptionally rare)
     - [ ] Rolling eggs leave a thick cloud of dust in their wake (decided)
 - [ ] Egg lifecycle
     - [ ] Never jumped on: fades out a quarter of the way into the next zone (decided); a ridden egg rolls on past
@@ -117,8 +132,9 @@ Original theme, art, and creatures.
     - [ ] Rarer eggs are bigger and need more stamina (decided)
     - [ ] Readable from a distance: zone-themed shell + rarity color/glow/particles + size; icon/shape for colorblind players
     - [ ] Secret and Eternal pets show as "???" in the collection book until hatched (proposed)
-    - [ ] On-screen message for every player when a Secret or Eternal egg spawns, saying what and where: "Secret egg
-          has spawned in Volcano!"; no message for anything below Secret (decided). Shiny white text along the top of
+    - [ ] On-screen message for every player when a Secret or Eternal egg spawns, saying what and where: just
+          "Secret spawned in Volcano!" (decided 22 Nov 2026, built; was "Secret egg has spawned in Volcano!"); no
+          message for anything below Secret (decided). Shiny white text along the top of
           the screen, up for 5 s, each new one on a line beneath any still up (decided, built: the time it spawned is
           no longer shown), with a sparkle sound so the whole server notices (decided, built)
 
@@ -130,15 +146,16 @@ First-pass egg tuning by rarity (same in every zone; adjust in playtests):
     Rare       1.25x  9 s         45 st/s     54 st/s    8 @ 110 bpm
     Epic       1.4x   12 s        50 st/s     60 st/s    8 @ 125 bpm
     Legendary  1.6x   15 s        55 st/s     66 st/s    10 @ 135 bpm
-    Mythic     1.8x   18 s        60 st/s     72 st/s    10 @ 150 bpm
-    Secret     2.0x   22 s        65 st/s     78 st/s    12 @ 160 bpm
-    Eternal    2.3x   26 s        70 st/s     84 st/s    12 @ 170 bpm
+    Mythic     1.8x   18 s        60 st/s     108 st/s   10 @ 150 bpm
+    Secret     2.0x   22 s        65 st/s     137 st/s   12 @ 160 bpm
+    Eternal    2.3x   26 s        70 st/s     168 st/s   12 @ 170 bpm
 
     Roll speed (decided): depends only on rarity, never on the zone (every Mythic egg rolls at the same speed). The
     base (Common) was made 50% faster than the first pass (18 -> 27 st/s), then 30% faster again (27 -> 35 st/s,
     decided 22 Nov 2026, built), and rarer eggs roll up to 100% faster than that (Eternal 70 st/s), in even steps.
-    Pet speed (decided 22 Nov 2026, built): every pet runs 20% faster than an egg of its rarity rolls (a Mythic pet
-    72 st/s, a Mythic egg 60), plus its mutation's small bonus. With the 30% speed-up, the leap off the hub (52.5
+    Pet speed (decided 22 Nov 2026, built): every pet runs 20% faster than an egg of its rarity rolls, plus its
+    mutation's small bonus; Mythic pets then 50% faster again, Secret 75% and Eternal 100% (decided 23 Nov 2026,
+    built: a Mythic pet 108 st/s, a Mythic egg 60). With the 30% egg speed-up, the leap off the hub (52.5
     st/s, half as fast again as a Common egg), steering (Agility 42) and the server's mount tolerance (31 studs) were
     scaled up to match, as they were the first time (proposed).
 
@@ -159,7 +176,7 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
 - [ ] One plaza behind the start of the runway, walled in (built):
     - [ ] START ZONE pad where the runway leaves the hub (built)
     - [ ] Trails stall on the left and Sell stall on the right (seen from the start zone), facing each other across
-          the path near the start zone (built; the reference's "Auras" stall became the Trails stall, "Sell Dinos"
+          the plaza near the start zone (built; the reference's "Auras" stall became the Trails stall, "Sell Dinos"
           became just "Sell")
     - [ ] Fuse machine in the middle, behind the two stalls, in front of the back row of pens (a golden "?" egg in a
           glass chamber) (built)
@@ -168,6 +185,16 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [ ] Terraced cliffs surround the hub on both sides and at the back, like the owner's reference: five rounded
           tiers of pale stone, each topped with thick grass hanging over its edge, with bushes, rocks and trees on
           the ledges; the way out is the runway (decided, built; they replaced sharp low-poly mountains)
+- [x] The look of the owner's two newer references (decided 23 Nov 2026: "mimic the feel of these images" in
+      colours, ground textures and brightness; built, in the game's own style):
+    - [x] The plaza and the plots' grass: bright green studded plastic checkered in 8-stud squares of two greens,
+          lined up across the whole hub (built; replaces the grey cobblestones and rough grass). The brick path up
+          the middle is gone (proposed)
+    - [x] Pens have sandy, studded floors like the reference's (built; they were grass)
+    - [x] Cliffs: pale stone checkered block by block in two greys, under bright studded grass (built)
+    - [x] Brighter, more saturated light: sky light fills the shade, a gentle colour grade (+12% saturation, +5%
+          contrast), and the fog pushed back (built; amounts proposed)
+    - [ ] The runway's zones keep their own colours (proposed; they could get the same treatment later)
 - [ ] Each station opens its panel from a prompt (tap on mobile, E on keyboard, X on gamepad); walking away closes it
       (built)
 - [ ] Final art for the stalls and fuse machine (built from parts: market booths with decks, carved posts, striped
@@ -195,18 +222,44 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
 
     - [x] The stall's panel: the shared panel look with a card per trail in a row that scrolls sideways; the cards
           follow the owner's second reference (decided 21 Nov 2026, replacing the "Auras" cards; built): a bright
-          card in the colour of the trail's rarity (grey Common, green Uncommon, blue Rare ...; a soft rainbow for
-          Eternal, proposed) with a faint pattern of blocks, the name and rarity in chunky white letters, a big 3D
-          picture of a blocky runner in the trail's colours with the trail sweeping out behind it, "xN Stamina" on a
-          dark strip, and a big green button
+          card in the colour of the trail's rarity (green Uncommon, blue Rare ...; a soft rainbow for Eternal,
+          decided 21 Nov 2026, though the owner may change it later), the name and rarity in chunky white letters, a
+          big 3D picture of a blocky runner in the trail's colours with the trail sweeping out behind it, "xN
+          Stamina", and a big button
+    - [x] Cards in the style of the owner's "Auras" reference (decided 22 Nov 2026, after two richer versions
+          the owner found "too cheap", then "washed out and plain"; built in Ui/TrailCards, in the game's own
+          art): a flat, bright card in the trail's own colour (not its rarity's; proposed colours per trail, a
+          turning rainbow for Rainbow) with a grid of little raised squares and a dark outline; the name in white;
+          "Lvl N" (its place in the row, proposed) and the rarity word in the rarity's colour; a cream picture box
+          with a dark edge holding the runner all in the card's colour, its trail in its real colours, and
+          twinkling sparkles; "xN Stamina" on a dark see-through strip; a chunky button with slanted light stripes
+          (green to buy or Equip, grey until affordable, gold when equipped); a gold outline on the trail worn
+    - [x] The runner in the picture drawn like the reference's figures (decided 22 Nov 2026: the plain blocks
+          looked flat and washed out; built): saturated, every block outlined in dark lines, lit hard (bright top
+          and chest, deep coloured shadows), a dynamic running pose, and the trail still plainly visible, curling
+          out beside it as a bold ribbon. The Rainbow card's runner is gold (proposed)
+    - [x] As close to the reference as possible (decided 23 Nov 2026; built): a flame aura in the runner's own
+          colour round it like the reference's (a band hugging its outline and tongues of flame licking up all
+          round, outlined in a deep shade), raised squares with a light edge on the cards and picture boxes, and
+          the Trails panel itself restyled like the reference (charcoal studded body, pale lavender title bar,
+          lightning bolt, square red close button, near-black outlines, lavender scroll bar). Only this panel; the
+          other panels keep the shared look
+    - [x] The reference's background, title bar, colours and lettering too (decided 23 Nov 2026; built): the
+          lavender title bar outlined in navy, wider than the body and over its top edge, "TRAILS" in big white
+          block letters, a red "X" in a lavender frame; a dark slate studded body; no small print under the cards;
+          block letters (GothamBlack) on the cards' level line, stamina strip and button; the reference's rarity
+          colours (magenta Epic, orange-gold Legendary, red Mythic); the stamina strip in a dark shade of the card
     - [x] Trails keep boosting Max Stamina, not Speed as on the reference (decided 21 Nov 2026)
 
     - [ ] Trails stack with Max Stamina bought in the shop and its doublings (built: (base + bought) x doublings x
           packs x trail)
-    - [x] Two more trails come only in the shop's packs, as each pack's "aura" (decided 21 Nov 2026: the reference's
+    - [x] Two more trails come in the shop's packs, as each pack's "aura" (decided 21 Nov 2026: the reference's
           auras are trails here; built): the Molten Trail (Epic Pack: glowing lava cooling to obsidian, embers, x5)
           and the Crystal Trail (Super Pack: white, cyan, blue and pink glass, sparkling, x8) (looks and boosts
-          proposed). The stall shows them after the nine, with a button that opens the shop's packs
+          proposed)
+    - [x] No trail is pack-only (decided 22 Nov 2026; built): the packs' two trails are sold at the stall too,
+          priced by their boost (proposed: Molten $125K between the x4 and x6 trails, Crystal $1M between the x6 and
+          x9), and the stall lists all eleven cheapest first. They keep their Mythic and Secret rarity
 - [ ] Sell stall (decided): sell eggs you don't want, for dollars (built); pets sell from the Pets tab (built)
     - [ ] Eggs: sell 1 or all of a kind; an egg is worth half its stamina requirement (proposed: Forest Common $25,
           Desert Mythic $900, Volcano Eternal $75K)
@@ -277,7 +330,8 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           reference; built): a big white wall just past the start zone, its ends tucked into the banks, with a moon
           in the clouds and the seconds until day ("7s") on both faces; it springs up out of the ground as night
           falls, is solid so nobody sets off while the runway is closed, and is gone the moment day comes. Each
-          device raises its own from the shared clock (proposed: 136 x 44 studs)
+          device raises its own from the shared clock. Tall, covering most of the entrance (decided 21 Nov 2026;
+          built: 136 x 60 studs, just behind the Forest's gate sign, its top just under the sign board)
 - [ ] 10 s on-screen warning before each closure (proposed)
 - [ ] At closing: every egg without a rider disappears; anyone riding stays on and keeps going; players stay on the track
     - [ ] An egg that loses its rider during the closure disappears too (proposed)
@@ -319,8 +373,10 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           progress starts from 0)
 - [ ] Players never walk on the runway (decided): walking past the start zone, or jumping off an egg, launches a
       floaty leap with a few seconds (3.5 s) to land on an egg; touching the runway first, or running out of time,
-      kills them. Pet riders too (decided): pets never go on the runway, so riding one past the start zone sends
-      it away and launches the same leap
+      kills them. Except on a pet (decided 23 Nov 2026, replacing "pets never go on the runway"; built): a pet
+      carries its rider past the start zone and down the runway, its feet on the ground. Jumping on it there launches
+      the same leap, carried on at the pet's speed, and the pet goes away; a pet that bucks its rider off there
+      (out of stamina) does the same (proposed)
     - [x] Revives (decided 21 Nov 2026: a boost bought in the shop to carry on a run after falling; built): a player
           who misses their leap and has a revive is held where they fell and asked "Use a revive and carry on?" for
           6 s (proposed); REVIVE puts them back in the air just above the nearest egg they could land on, with a
@@ -383,10 +439,18 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
 - [ ] Mounts: equip one pet as your active mount; summon/unsummon from the HUD (built: Ride on a pet's card, then a
       RIDE / GET OFF button under the tabs)
     - [ ] Riding a pet sets your run speed to its Mount Speed
-    - [ ] Riding a pet costs stamina (decided; 5 a second for now): stamina decides how long you can ride, and the
-          pet bucks you off when it runs out. Too tired to get on below 10 stamina
-    - [ ] Pets stay off the runway (decided): reaching the runway or getting on an egg sends the pet away until you
-          ride it again
+    - [ ] Riding a pet costs stamina (decided): stamina decides how long you can ride, and the pet bucks you off when
+          it runs out
+        - [x] The cost scales with the pet's rarity and size (decided 23 Nov 2026; built; numbers proposed): 5 a
+              second for a Normal-sized Common, times 1 / 1.5 / 2 / 3 / 4 / 6 / 8 / 10 from Common to Eternal, times
+              0.5 / 0.75 / 1 / 1.5 / 2 / 3 / 4 / 5 from Tiny to Titanic (an Eternal Titanic: 250 a second). Pets do
+              not have sizes yet, so every pet counts as Normal for now. Too tired to get on with less than 2 seconds'
+              riding left (10 stamina for a Common). The pet's card shows what it costs
+    - [x] Pets ride onto the runway (decided 23 Nov 2026, replacing "pets stay off the runway"; built): see
+          Riding & Claiming. A pet only comes out off the runway (proposed: so it cannot catch a player who missed a
+          leap, which is what revives are for), and getting on an egg sends it away until you ride it again
+    - [x] Mythic pets run 50% faster, Secret 75% and Eternal 100% (decided 23 Nov 2026; built): on top of the 20%
+          over an egg of their rarity, so 108, 137 and 168 studs a second
     - [ ] The mounted pet keeps earning while you ride it (decided)
 - [ ] Starter pet (a Forest Common) given during the tutorial so new players learn mounting early
 - [ ] 8 pets per zone (decided), one per egg, themed to their zone, more fantastic deeper down -> 40 core pets at
@@ -405,7 +469,7 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 
     1 Forest:   Common: Squirrel, Bunny | Uncommon: Hedgehog, Fox | Rare: Owl | Epic: Bear
                 Legendary: Moss Stag | Mythic: Treant
-    2 Desert:   Common: Meerkat | Uncommon: Armadillo, Fennec Fox | Rare: Camel | Epic: Giant Scorpion
+    2 Desert:   Common: Fennec Fox | Uncommon: Armadillo, Horned Lizard | Rare: Camel | Epic: Giant Scorpion
                 Legendary: Pharaoh Jackal | Mythic: Sphinx, Golden Scarab
     3 Snow:     Uncommon: Snow Hare, Arctic Fox | Rare: Reindeer | Epic: Frost Wolf | Legendary: Sabertooth Cat
                 Mythic: Aurora Owl, Woolly Mammoth | Secret: Yeti
@@ -432,6 +496,18 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
       them out, and an Equip best button that fills the pen with the best (decided, built)
 - [ ] A bigger pen is an upgrade bought with a green button at the front of the pen (decided, built): each level
       widens the pen and holds one more hatching egg and one more pet
+    - [x] Every level is a different kind of pen that grows in detail, each grander than the one before (decided 23
+          Nov 2026, built; the looks and names are proposed): 1 Starter Pen (plain wooden fence, like the
+          reference), 2 Farm Pen (ranch boards, hay bales, troughs, cart wheels), 3 Picket Pen (white pickets, a
+          grass and flower border), 4 Garden Pen (adds a hedge, lamp posts, flower boxes, stepping stones), 5 Stone
+          Paddock (mossy stone wall, lantern pillars, cobbled edge), 6 Castle Yard (battlements, banners, torches,
+          corner towers with blue roofs and flags), 7 Royal Garden (marble balustrade, gold-capped pillars, red
+          banners, golden urns, red carpet), 8 Crystal Sanctuary (marble walls grown over with glowing crystals,
+          sparkling corner clusters), 9 Golden Palace (golden railings, gem-topped pillars, palace towers, a
+          crowned golden arch, a rainbow trim). The gate posts and name board change with each look
+    - [x] The green button names the next pen ("Next: Farm Pen") over its price (built, proposed)
+    - [x] Nothing a pen adds blocks the gate or the ground where eggs go, or reaches into the next plot (built,
+          checked by tests)
 - [ ] One pet pen per plot (decided)
     - [ ] Capacity: 10 pets at Pen Level 1, +1 per level, up to 18 for now (decided)
     - [ ] Each level bought with dollars, or buy the next level with Robux (decided)
@@ -481,9 +557,12 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
     - [x] The summary is a "Welcome Back!" popup like the owner's reference (decided 21 Nov 2026; built): a treasure
           chest heaped with cash, "OFFLINE EARNINGS:" and the amount in big gold letters, how long you were away,
           a purple "Claim x3" (Robux) and a green "Claim!"
-    - [ ] Claim x3 costs 29 Robux, one developer product (proposed; the reference showed 27)
-    - [ ] Shown only after at least 1 minute away, so hopping servers shows nothing (proposed); the close button
-          claims at x1, and anything not claimed is paid when you leave, so nothing is lost (proposed)
+    - [x] Claim x3 costs 49 Robux, one developer product (decided 21 Nov 2026; built)
+    - [x] Shown every time you log in, however short the time away, as long as your pets earned something
+          (decided 21 Nov 2026; built; a new player or an empty pen still sees nothing); under a minute away it
+          says seconds ("12s")
+    - [x] The close button claims at x1 (decided 21 Nov 2026), and anything not claimed is paid when you leave, so
+          nothing is lost (built)
     - [ ] Earnings use what the pen earns as you come back, the x2 Dollars pass included (proposed)
 - [ ] Global leaderboards (decided 21 Nov 2026, from the owner's reference: the same three boards, in the game's
       own design; built): every server's best players, on three boards in a row beside the start zone facing into
@@ -527,7 +606,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
       Growth (below), Server Luck boost (helps everyone),
       Call the Titan (an extra Titan Egg for the server, limited frequency), dollar packs
     - [ ] Server Luck: x2 and x4 for 15 minutes; every rarity above Common becomes that many times as likely; boosts
-          stack by adding time, and the strongest running one applies (proposed)
+          stack by adding time, and the strongest running one applies (proposed). Secret and rarer eggs: their own
+          chances are multiplied, in full for Secrets and Eternals, x1.5 / x2.5 for Divines (see Eggs above)
     - [ ] Max Stamina packs (+500 / +5K / +25K, permanent) (proposed, asked for by the owner; amounts and prices set
           during economy tuning)
     - [ ] Double Your Stamina (decided): a repeatable product; each purchase doubles Max Stamina, starting at x2, up to
@@ -597,6 +677,100 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
               and Lunar Dragons' wings and fire do, and the shelved Eternal Phoenix is built wholly from them)
         - [ ] Flying animations for winged pets and dragons: Fly and a hovering idle (done for the owls, the
               Pteranodon and the Lava and Lunar Dragons)
+        - [ ] New looks for the Lava Dragon, T-Rex and Lava Golem in the style of the owner's reference screenshots
+              of other games' showpieces (decided, 21 Nov 2026): chunky blocks turned to follow curves rather than
+              voxels, segmented necks and tails with pale belly plates and glowing fins, glowing bands, teeth and
+              trims, as detailed as possible. Made alongside the old models, not replacing them, so the owner can
+              compare them in Studio (decided; built: admin panel, Pets tab, New looks). Which look each pet keeps
+              is still the owner's call; the new looks' colours (crimson dragon, dark T-Rex with amber stripes, grey
+              rock golem) are proposed
+            - [x] Second round (decided 21 Nov 2026): the owner much prefers the new style overall, but found the
+                  dragon and T-Rex plain and not unique, and the golem's original design (its body shape, its
+                  patterns, and having no face) better. Built: the dragon gained lava cracks, a flame mane with fire,
+                  volcanoes on its hips, a nose horn, a curling horn crown, cheek spikes, big eyes and scalloped
+                  wings; the T-Rex tiger stripes, the old T-Rex's amber crystals, an upturned tail, a crystal crown,
+                  big eyes, a scar and a gap-toothed grin; the golem was rebuilt on the old golem's shape and face
+                  (none) from slabs of rock with a wandering web of glowing cracks. The extra features are proposed
+                  and can be swapped
+            - [x] Third round (decided 22 Nov 2026): the owner is very happy with the golem and wants the T-Rex and
+                  Lava Dragon more menacing. Built: narrow glaring eyes in place of the big glinting ones, heavier
+                  spiked brows, wider jaws with more and bigger teeth; the dragon darker with a longer, crueller
+                  snout and spikes down its jaw; the T-Rex near-black with its skull carried low, a crest of dark
+                  horns, three claw scars, and its tail held out stiff (the gap tooth and snaggle tooth are gone)
+            - [x] New looks for fourteen more pets in the same style (decided 22 Nov 2026; built, in
+                  `PetModels/NewLooks/`): the Moss Stag, Treant, Sphinx, Pharaoh Jackal, Sabertooth Cat, Frost Wolf,
+                  Woolly Mammoth, Yeti, Vine Hydra, Jade Temple Guardian, Cerberus, Chimera, Mosasaurus and Lunar
+                  Dragon, each keeping what its old design is known for. Secret and Eternal pets (Yeti, Cerberus,
+                  Vine Hydra, Jade Temple Guardian, Mosasaurus, Lunar Dragon) and the Treant are built grandest and
+                  most detailed (decided)
+            - [x] The Lunar Dragon's new look is a different kind of dragon from the four-legged, two-winged Lava
+                  Dragon (decided 22 Nov 2026): built as a serpent of the night sky that swims through the air with
+                  no wings (the `Serpent` skeleton), two clawed arms holding moon pearls, a silver mane, crescent-moon
+                  horns and a crescent moon behind its head (the sky serpent decided 22 Nov 2026, over a wyvern or
+                  a many-winged dragon)
+            - [x] Fourth round (decided 22 Nov 2026): the Jade Temple Guardian made more menacing and bulkier (hunched,
+                  spiked, snarling, red eyes, wider and heavier), the Vine Hydra loosened up (winding necks, dangling
+                  tendrils, heads tilted, the middle neck swaying with its head), and the Yeti and Sphinx made more
+                  menacing (the Yeti hunched with tusks, a scar and ice claws; the Sphinx darker, snarling, its wings
+                  raised). Built
+            - [x] New looks for every other pet in the game, in the same style (decided 22 Nov 2026; built: the 39
+                  remaining pets, from the Squirrel to the Brachiosaurus, the Ocean's in a new `NewLooks/Ocean.luau`).
+                  The commonest stay light and cute; detail grows with rarity, the Secret pets (Mantis Empress,
+                  Kraken, Leviathan) built grandest. Each pet's features are proposed and can be swapped
+            - [x] Fifth round (decided 22 Nov 2026), the owner's notes on the new looks. Built:
+                - Hedgehog redone: a plump dome of quills laid in rows like shingles, banded in browns with cream
+                  tips, a cream face narrowing to a pointed snout, a shiny nose, bright eyes, pink paws, an acorn and
+                  an oak leaf on its back (proposed: the owner also offered replacing it with another animal)
+                - Bear rebuilt after the original: the great grizzled hump and mane, the head held low and
+                  snarling with fangs and a tongue, small amber eyes under a scowling brow, moss with four glowing
+                  mushrooms, three glowing claw-mark runes on each shoulder, dark lower legs and long pale claws
+                - Meerkat replaced by a bigger animal, too small as it was: a Horned Lizard (decided 23 Nov 2026),
+                  wide and low enough to ride, with a crown of horns, a fringe of spikes down its flanks and a
+                  blotched sandy back. It crawls on the `LowSlung` skeleton
+                - The Meerkat renamed the Horned Lizard in the game, and its rarity swapped with the Fennec Fox's
+                  (decided 23 Nov 2026; built): the Fennec egg is now the Desert's Common egg and the Sandy egg an
+                  Uncommon one hatching the Horned Lizard, drawn in the new style (its only look); the Meerkat is
+                  shelved. Saves are brought up to date as they load: Meerkats become Horned Lizards, in the
+                  collection too, and saved Sandy and Fennec eggs and the pets hatched from them take their new
+                  rarities, so old Horned Lizards earn and sell as Uncommon and old Fennec Foxes as Common. Common eggs
+                  are plain, so the Fennec egg's ears are painted on its top now instead of standing out
+                - Sphinx given a calm, stern face: level eyes, a straight brow, a closed mouth, no fangs
+                - Yeti rounder and more detailed: a barrel of fur rounded at the shoulders, chest and hips, a navy
+                  chest following its curve, rounded limbs, ice cuffs with icicles, icicles on its coat's hem, and
+                  real hands (a palm, four thick fingers and a thumb, every claw hooked ice)
+                - Poison Dart Frog more detailed: rounded and glossy, black spots all over (some glowing), bulging
+                  eyes, a wide mouth, a pale throat, splayed fingers and toes with round pads
+                - Leafcutter Ant's leaf removed (it gained jagged mandibles and is drawn 1.2 times bigger, since
+                  most of the old ant's height was its leaf)
+                - Centipede's segments made clear (a dark band and joint behind every plate) and more colourful
+                  (red plates in two tones, a gold stripe, turquoise spots, yellow and orange legs)
+                - Titan Anaconda's neck thickened and its coils tapered evenly to the tail tip
+                - Jade Temple Guardian: claws removed (stone fists and carved feet), the torso rebuilt so nothing cuts
+                  through anything (split shoulders, the head resting on a gold collar, the chest plates and sun disc
+                  apart), and a neutral, strong face (level jade eyes, a straight brow, a closed mouth)
+                - Sea Turtle's flat brown slab removed and its shell closed (dark green rim, cream underside)
+                - Great Shark's head rebuilt: a long tapering snout, eyes on its sides, a gaping mouth with teeth
+                - Kraken given one great eye in place of two
+                - Obsidian Goat more detailed: a coat and mane of hanging shards, glassy facets, a crystal crest, a
+                  lava fissure and face blaze, glowing nostrils, lava knee bands and a flame-tipped tail
+                - Volcano Tortoise's flat slab removed
+                - Fire Salamander drawn twice as big, with more detail (spots down its flanks, ridged sides, lava
+                  cracks, knobs along its spine, glowing glands, ember nostrils, a red jaw)
+                - Stegosaurus plates, Leviathan fins and the Lunar Dragon's mane run unbroken all along their backs
+                  (no gap left for a rider, decided)
+                - Brachiosaurus drawn half as big again
+            - [x] Sixth round (decided 23 Nov 2026): every other pet looks great to the owner. Built: the Yeti's
+                  claws, which flared up and out the wrong way, rebuilt to hook down; its face, which was mostly
+                  mouth, remade like a great ape's (a brow under a fringe of fur, high cheekbones, a broad flat nose
+                  with nostrils, a muzzle with a smaller snarling mouth, short tusks and a white beard). Then (seen
+                  in Studio, 23 Nov 2026) its hands still looked back to front: each had its palm forward with the
+                  thumb on the inside, as no real hand can. Rebuilt to hang the way real hands do: palms turned in
+                  towards its legs, knuckles along the outside, the thumb in front, the fingers curling in under the
+                  hand and each claw hooking down
+        - [ ] Wedges placed as drawn (decided 21 Nov 2026: not yet): the new looks place their wedges the way they
+              are designed; the older pets keep the back-to-front wedges they have always had in the game. The
+              owner wants to compare the new looks first and decide about the older pets afterwards (fixing them
+              changes how every older pet's wings, claws and teeth look)
     - [ ] Pet portraits rendered in Blender for inventory, shop, and collection book icons
     - [ ] Built in batches that follow the roadmap
 - [ ] Map: hub (plaza with the start zone, Trails stall, Sell stall, fuse machine, the 8 plots across its back and

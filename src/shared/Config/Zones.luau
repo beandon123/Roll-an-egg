@@ -8,8 +8,9 @@
 --          chosen: with no eggs (and so no stamina or weights) it drops none yet.
 -- stamina: the stamina requirement of each egg rarity that can drop in the zone.
 --          A rarity missing from this table cannot drop there.
--- weights: relative drop odds for each rarity in the zone. A drop first picks a rarity with these odds, then one
---          of the zone's eggs of that rarity, each equally likely.
+-- weights: relative drop odds for each ordinary rarity in the zone. A drop first picks a rarity with these odds,
+--          then one of the zone's eggs of that rarity, each equally likely. Secret and rarer eggs have no weight here:
+--          they come from rolls of their own, with the chances in Config/Tuning (RARE_EGGS).
 
 export type ZoneEgg = { egg: string, rarity: string, pet: string }
 
@@ -54,9 +55,9 @@ local list: { ZoneInfo } = {
 		ground = { 226, 196, 128 },
 		accent = { 176, 120, 62 },
 		eggs = {
-			{ egg = "Sandy", rarity = "Common", pet = "Meerkat" },
+			{ egg = "Fennec", rarity = "Common", pet = "FennecFox" },
 			{ egg = "Sandstone", rarity = "Uncommon", pet = "Armadillo" },
-			{ egg = "Fennec", rarity = "Uncommon", pet = "FennecFox" },
+			{ egg = "Sandy", rarity = "Uncommon", pet = "HornedLizard" },
 			{ egg = "Caravan", rarity = "Rare", pet = "Camel" },
 			{ egg = "Scorpion", rarity = "Epic", pet = "GiantScorpion" },
 			{ egg = "PharaohJackal", rarity = "Legendary", pet = "PharaohJackal" },
@@ -90,7 +91,7 @@ local list: { ZoneInfo } = {
 			Mythic = 6200,
 			Secret = 7500,
 		},
-		weights = { Uncommon = 27, Rare = 14, Epic = 6.5, Legendary = 2, Mythic = 0.45, Secret = 0.05 },
+		weights = { Uncommon = 27, Rare = 14, Epic = 6.5, Legendary = 2, Mythic = 0.45 },
 	},
 	{
 		-- Dense jungle: jungle animals, giant insects and fantasy giants. The Mythic, Secret and Eternal candidates
@@ -119,7 +120,7 @@ local list: { ZoneInfo } = {
 			Secret = 24000,
 			Eternal = 28000,
 		},
-		weights = { Uncommon = 27, Rare = 14, Epic = 6.5, Legendary = 2, Mythic = 0.45, Secret = 0.05, Eternal = 0.02 },
+		weights = { Uncommon = 27, Rare = 14, Epic = 6.5, Legendary = 2, Mythic = 0.45 },
 	},
 	{
 		id = 5,
@@ -145,7 +146,7 @@ local list: { ZoneInfo } = {
 			Mythic = 62000,
 			Secret = 75000,
 		},
-		weights = { Rare = 14, Epic = 6.5, Legendary = 2, Mythic = 0.45, Secret = 0.05 },
+		weights = { Rare = 14, Epic = 6.5, Legendary = 2, Mythic = 0.45 },
 	},
 	{
 		id = 6,
@@ -176,8 +177,6 @@ local list: { ZoneInfo } = {
 			Epic = 6.5,
 			Legendary = 2,
 			Mythic = 0.43,
-			Secret = 0.05,
-			Eternal = 0.02,
 		},
 	},
 	{
@@ -207,8 +206,6 @@ local list: { ZoneInfo } = {
 			Epic = 14,
 			Legendary = 6.5,
 			Mythic = 1.2,
-			Secret = 0.08,
-			Eternal = 0.03,
 		},
 	},
 }

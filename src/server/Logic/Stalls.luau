@@ -23,7 +23,6 @@ export type TrailResult =
 	| "Owned"
 	| "NotOwned"
 	| "NotEnoughDollars"
-	| "PackOnly"
 
 local Stalls = {}
 
@@ -39,8 +38,8 @@ local function addTrail(data, trail: Trails.TrailInfo): boolean
 	return false
 end
 
--- Buys a trail. A new trail is equipped straight away unless the one already equipped boosts stamina more. The
--- packs' trails are not for sale here.
+-- Buys a trail (any trail, the packs' ones included). A new trail is equipped straight away unless the one already
+-- equipped boosts stamina more.
 function Stalls.buyTrail(data, trailId: string): (boolean, TrailResult)
 	local trail = Trails.ById[trailId]
 	if trail == nil then
@@ -48,9 +47,6 @@ function Stalls.buyTrail(data, trailId: string): (boolean, TrailResult)
 	end
 	if data.Trails.Owned[trailId] then
 		return false, "Owned"
-	end
-	if trail.pack then
-		return false, "PackOnly"
 	end
 	if data.Dollars < trail.price then
 		return false, "NotEnoughDollars"
@@ -86,7 +82,7 @@ function Stalls.equipTrail(data, trailId: string): (boolean, TrailResult)
 	return true, "Equipped"
 end
 
--- The ids of the trails a player owns, in shop order (the stall's, then the packs').
+-- The ids of the trails a player owns, in the stall's order (cheapest first).
 function Stalls.ownedTrails(data): { string }
 	local owned = {}
 	for _, trail in Trails.All do

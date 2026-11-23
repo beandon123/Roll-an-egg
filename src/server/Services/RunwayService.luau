@@ -403,10 +403,10 @@ local function onPlayerRemoving(player: Player)
 	end
 end
 
--- Players never walk on the runway: once past the start zone they must be on an egg, or leaping to one. Nor do
--- pets: a player who rides one onto the runway is taken off it (their device has already started their leap).
--- Each player's own device kills them the moment they touch the runway (see the client's RideController); this is
--- the server's backstop, in case that does not happen. Only an admin flying (the admin panel) is spared.
+-- Players never walk on the runway: once past the start zone they must be on an egg, on their pet (pets carry their
+-- riders down the runway: MountService), or leaping to an egg. Each player's own device kills them the moment they
+-- touch the runway on foot (see the client's RideController); this is the server's backstop, in case that does not
+-- happen. Only an admin flying (the admin panel) is spared.
 local function checkLeaps(time: number)
 	-- Players offered a revive who let it run out go back to the hub.
 	for _, userId in Revives.expire(reviveOffers, time) do
@@ -432,10 +432,8 @@ local function checkLeaps(time: number)
 			and root.Position.Z >= 0
 			and math.abs(Runway.lateralOf(root.Position.X, root.Position.Z)) <= Runway.halfWidthAt(root.Position.Z)
 			and not (rider and rider.eggId ~= nil)
+			and not MountService.IsMounted(player)
 			and player:GetAttribute(AdminTools.FLYING) ~= true
-		if onFoot and MountService.IsMounted(player) then
-			MountService.GetOff(player)
-		end
 		if not onFoot then
 			offEggSince[player] = nil
 		else
@@ -533,9 +531,9 @@ function RunwayService.Init()
 	DataService.OnLoaded(onDataLoaded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 
-	-- Riding a pet costs stamina, and a player too tired cannot get on.
-	MountService.OnRidingChanged(function(player, onPet)
-		return sim:setOnPet(player.UserId, onPet, now())
+	-- Riding a pet costs stamina (more for rarer and bigger pets), and a player too tired cannot get on.
+	MountService.OnRidingChanged(function(player, onPet, drain)
+		return sim:setOnPet(player.UserId, onPet, now(), drain)
 	end)
 end
 

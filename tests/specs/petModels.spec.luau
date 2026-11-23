@@ -15,7 +15,16 @@ return function(harness)
 	-- The pets made so far, zone by zone.
 	local DONE = {
 		{ "Squirrel", "Bunny", "Hedgehog", "Fox", "Owl", "Bear", "MossStag", "Treant" },
-		{ "Meerkat", "Armadillo", "FennecFox", "Camel", "GiantScorpion", "PharaohJackal", "Sphinx", "GoldenScarab" },
+		{
+			"FennecFox",
+			"Armadillo",
+			"HornedLizard",
+			"Camel",
+			"GiantScorpion",
+			"PharaohJackal",
+			"Sphinx",
+			"GoldenScarab",
+		},
 		{ "SnowHare", "ArcticFox", "Reindeer", "FrostWolf", "SabertoothCat", "AuroraOwl", "WoollyMammoth", "Yeti" },
 		{
 			"PoisonDartFrog",
@@ -225,6 +234,193 @@ return function(harness)
 				end
 			end)
 		end)
+	end)
+
+	describe("New looks (PetModels/NewLooks)", function()
+		it(
+			"gives every older pet in the game a new look, listed in the order of their eggs, each named after its pet",
+			function()
+				local list, wanted = {}, {}
+				for _, pair in PetModels.newLooks() do
+					table.insert(list, pair.old)
+					expect.equal(pair.new, pair.old .. "New")
+				end
+				-- A pet drawn in the new style from the start (the Horned Lizard) has no older look to compare.
+				for _, kind in PetModels.all() do
+					if not PetModels.get(kind).trueWedges then
+						table.insert(wanted, kind)
+					end
+				end
+				expect.equal(table.concat(list, ","), table.concat(wanted, ","))
+				expect.truthy(PetModels.get("HornedLizard").trueWedges, "the Horned Lizard is in the new style")
+			end
+		)
+
+		-- The least detail a new look may have: more the rarer the pet, so the rarest are the grandest while the
+		-- commonest (of which a player may own many) stay light.
+		local DETAIL = {
+			Common = 30,
+			Uncommon = 40,
+			Rare = 50,
+			Epic = 60,
+			Legendary = 90,
+			Mythic = 140,
+			Secret = 240,
+			Eternal = 240,
+		}
+
+		-- The owner asked for the Lunar Dragon's new look to be a different kind of dragon: a serpent of the sky that
+		-- swims through the air, so it has a skeleton (and a way of moving) of its own.
+		local RESHAPED = { LunarDragonNew = { skeleton = "Serpent", gait = "Swim" } }
+
+		-- How much bigger or smaller than its old pet a new look may be (tall and long): about the same, so riding it
+		-- feels the same, except where the owner asked otherwise (the Fire Salamander, twice as big).
+		local SIZES = { FireSalamanderNew = { 0.8, 2.4 } }
+
+		it("builds each new look whole, on its pet's skeleton, zone and rarity, hatching from no egg", function()
+			local hatched = {}
+			for _, kind in PetModels.all() do
+				hatched[kind] = true
+			end
+			for _, pair in PetModels.newLooks() do
+				local old, new = PetModels.get(pair.old), PetModels.get(pair.new)
+				expect.truthy(new, pair.new)
+				expect.falsy(hatched[pair.new], pair.new .. " hatches from no egg")
+				local shape = RESHAPED[pair.new] or { skeleton = old.skeleton, gait = old.gait }
+				expect.equal(new.skeleton, shape.skeleton, pair.new .. " skeleton")
+				expect.equal(new.gait, shape.gait, pair.new .. " gait")
+				expect.equal(new.zone, old.zone, pair.new .. " zone")
+				expect.equal(new.rarity, old.rarity, pair.new .. " rarity")
+				expect.equal(new.loose, 0, pair.new .. " loose blocks")
+				expect.equal(new.flicker, 0, pair.new .. " flickering faces")
+				expect.equal(new.trueWedges, true, pair.new .. " places its wedges as drawn")
+				expect.equal(old.trueWedges, false, pair.old .. " keeps the old wedges")
+				local wanted = PetModels.SKELETONS[new.skeleton]
+				expect.equal(#new.limbs, #wanted, pair.new .. " limb count")
+				local blocks = 0
+				for _, limb in new.limbs do
+					expect.truthy(table.find(wanted, limb.name), pair.new .. " " .. limb.name)
+					expect.truthy(#limb.boxes > 0, pair.new .. " " .. limb.name .. " has blocks")
+					blocks += #limb.boxes
+				end
+				expect.truthy(DETAIL[new.rarity] ~= nil, pair.new .. " rarity " .. tostring(new.rarity))
+				expect.truthy(blocks >= DETAIL[new.rarity], pair.new .. " blocks: " .. blocks)
+				-- About as big as the pet it is a new look for (see SIZES).
+				local range = SIZES[pair.new] or { 0.8, 1.9 }
+				for axis = 2, 3 do
+					local ratio = (new.size[axis] * new.scale) / (old.size[axis] * old.scale)
+					expect.truthy(
+						ratio > range[1] and ratio < range[2],
+						pair.new .. " size along " .. axis .. ": " .. ratio
+					)
+				end
+				expect.truthy(new.seat[2] > 0, pair.new .. " seat")
+			end
+		end)
+	end)
+
+	describe("Segmented (the new looks' toolkit)", function()
+		local Segmented = harness.load("src/shared/PetModels/Segmented")
+
+		local function near(a, b, label)
+			for i = 1, 3 do
+				expect.near(a[i], b[i], 1e-6, label .. " " .. i)
+			end
+		end
+
+		it("places points in frames that are moved, turned and grown", function()
+			local f = Segmented.frame({ 1, 2, 3 }, math.pi / 2)
+			near(Segmented.place(f, { 0, 0, 1 }), { 2, 2, 3 }, "a yaw turns forward towards +x")
+			local g = Segmented.frame({ 0, 0, 0 }, 0, math.pi / 2)
+			near(Segmented.place(g, { 0, 0, 1 }), { 0, 1, 0 }, "a pitch lifts the nose")
+			local h = Segmented.frame({ 0, 1, 0 }, nil, nil, nil, f, 2)
+			near(Segmented.place(h, { 0, 0, 1 }), { 3, 3, 3 }, "inside its parent, twice as big")
+		end)
+
+		it("runs a chain's blocks along its links, tops towards its back", function()
+			local parts = {}
+			local limb = {
+				part = function(_, centre, size, axes)
+					table.insert(parts, { centre = centre, size = size, axes = axes })
+				end,
+			}
+			local blocks = Segmented.chain(limb, Segmented.WORLD, {
+				{ 0, 10, 0, 4, 2 },
+				{ 0, 10, -6, 4, 2 },
+			}, { color = { 1, 2, 3 } })
+			expect.equal(#blocks, 1)
+			expect.equal(#parts, 1, "only the block: no cap, belly, bands or fin asked for")
+			near(parts[1].centre, { 0, 10, -3 }, "centre")
+			expect.near(parts[1].size[1], 4, 1e-6)
+			expect.near(parts[1].size[2], 2, 1e-6)
+			expect.truthy(parts[1].size[3] > 6, "a little longer than the gap, to close round bends")
+			near(parts[1].axes[2], { 0, 1, 0 }, "its top faces up")
+			near(parts[1].axes[3], { 0, 0, -1 }, "it runs towards the back")
+		end)
+
+		it(
+			"tiles boulders and pillars with slabs round a glowing core, leaving out the slabs a design picks out",
+			function()
+				local parts = {}
+				local limb = {
+					part = function(_, centre, size, _axes, color, material, _transparency, shape)
+						table.insert(
+							parts,
+							{ centre = centre, size = size, color = color, material = material, shape = shape }
+						)
+					end,
+				}
+				local CORE, ROCK = { 255, 128, 30 }, { 80, 70, 66 }
+				-- A boulder with every slab facing straight forward left out, for a hollow in its front.
+				local drawn = Segmented.boulder(limb, Segmented.WORLD, { 0, 10, 0 }, { 4, 3, 3 }, 5, 10, {
+					thick = 0.5,
+					core = CORE,
+					seed = 1,
+					pick = function(tile)
+						if tile.normal[3] > 0.9 then
+							return nil, nil
+						end
+						return ROCK, nil
+					end,
+				})
+				expect.truthy(drawn >= 28 and drawn < 34, "slabs, a few left out for the hollow: " .. drawn)
+				expect.equal(#parts, drawn + 1, "the slabs and the core, with no cracks asked for")
+				expect.equal(parts[1].shape, "Ball", "the core is an egg shape")
+				expect.equal(parts[1].material, "Neon", "and glows")
+				for i = 2, #parts do
+					local c = parts[i].centre
+					local d = math.sqrt((c[1] / 4) ^ 2 + ((c[2] - 10) / 3) ^ 2 + (c[3] / 3) ^ 2)
+					expect.truthy(d > 0.75 and d < 1.1, "slab " .. i .. " lies on the boulder's surface: " .. d)
+					expect.equal(parts[i].color, ROCK)
+				end
+
+				-- A pillar of two rings of eight slabs, every slab with a crack across it.
+				table.clear(parts)
+				local slabs = Segmented.pillar(limb, Segmented.WORLD, { 0, 10, 0 }, { 0, 2, 0 }, 2, 2, 2, 8, {
+					thick = 0.5,
+					core = CORE,
+					seed = 2,
+					crack = CORE,
+					crackShare = 1,
+					pick = function()
+						return ROCK, nil
+					end,
+				})
+				expect.equal(slabs, 16)
+				expect.equal(#parts, 1 + 16 * 3, "the core, and each slab with a crack in two pieces")
+				local rock = 0
+				for _, p in parts do
+					if p.color == ROCK then
+						rock += 1
+						local c = p.centre
+						local r = math.sqrt(c[1] ^ 2 + c[3] ^ 2)
+						expect.truthy(r > 1.2 and r < 2.2, "a slab round the pillar: " .. r)
+						expect.truthy(c[2] > 1.5 and c[2] < 10.5, "a slab along the pillar: " .. c[2])
+					end
+				end
+				expect.equal(rock, 16)
+			end
+		)
 	end)
 
 	describe("PetAnimations", function()

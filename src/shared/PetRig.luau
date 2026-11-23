@@ -63,10 +63,28 @@ function PetRig.build(kind: string, variant: string?): Model?
 	root.CFrame = CFrame.new(toStuds(design.center))
 	model.PrimaryPart = root
 
-	-- A design's turned part: its angle, the same way round as its position (x and z flipped).
+	-- A design's turned part: its angle, the same way round as its position (x and z flipped). Older designs had
+	-- their parts also spun half a turn about their own up, which only shows on wedges (they come out back to
+	-- front); designs with `trueWedges` (the new looks) are placed exactly as drawn.
 	local function turned(position: Vector3, r: { number }?): CFrame
 		if r == nil then
 			return CFrame.new(position)
+		end
+		if design.trueWedges then
+			return CFrame.new(
+				position.X,
+				position.Y,
+				position.Z,
+				-r[1],
+				-r[2],
+				-r[3],
+				r[4],
+				r[5],
+				r[6],
+				-r[7],
+				-r[8],
+				-r[9]
+			)
 		end
 		return CFrame.new(position.X, position.Y, position.Z, r[1], -r[2], r[3], -r[4], r[5], -r[6], r[7], -r[8], r[9])
 	end

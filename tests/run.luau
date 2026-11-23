@@ -16,6 +16,7 @@ local specs = {
 	"./specs/runwaySim.spec",
 	"./specs/hatchery.spec",
 	"./specs/hubLayout.spec",
+	"./specs/pens.spec",
 	"./specs/stalls.spec",
 	"./specs/fuse.spec",
 	"./specs/training.spec",

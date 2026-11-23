@@ -724,7 +724,7 @@ Designs.Treant = {
 
 Designs.Sandy = {
 	name = "Sandy Egg",
-	hatches = "Meerkat",
+	hatches = "Horned Lizard",
 	seed = 21,
 	draw = function(egg)
 		egg:base(DESERT.sand)
@@ -885,9 +885,18 @@ Designs.Fennec = {
 	draw = function(egg)
 		egg:base(DESERT.cream)
 		zigzagFill(egg, 10, 2, 6, true, DESERT.ginger)
-		-- Big ears with pink insides.
-		pairCells(egg, { { -3, 16, 0 }, { -3, 17, 0 }, { -3, 18, 0 }, { -3, 16, -1 }, { -3, 17, -1 } }, DESERT.ginger)
-		pairCells(egg, { { -3, 16, 1 }, { -3, 17, 1 } }, DESERT.pink)
+		-- Big ears painted on its ginger top, cream-rimmed with pink insides (painted, not standing out: since the
+		-- Fennec egg became the Desert's Common egg, decided 23 Nov 2026, it is a plain egg like every Common).
+		egg:paint(function(cell)
+			for _, centre in { 55, 125 } do
+				local off = math.abs((cell.angle - centre + 180) % 360 - 180)
+				local half = (14.5 - cell.y) * 6
+				if cell.y >= 10 and cell.y <= 14 and off < half then
+					return if off < half * 0.5 then DESERT.pink else DESERT.cream
+				end
+			end
+			return nil
+		end)
 	end,
 }
 

@@ -51,6 +51,9 @@ for _, zone in
 		require(script.Parent.Ocean),
 		require(script.Parent.Volcano),
 		require(script.Parent.Prehistoric),
+		-- New looks for pets above, to compare with them (no egg hatches these), and the Horned Lizard, drawn in the
+		-- new style from the start.
+		require(script.Parent.NewLooks),
 	}
 do
 	for kind, design in zone do

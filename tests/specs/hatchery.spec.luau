@@ -297,6 +297,55 @@ return function(harness)
 			expect.equal(PetWorth.variant("Silver").name, "Normal", "Silver is no longer a mutation")
 		end)
 
+		it("renames an older save's Meerkats to Horned Lizards, and swaps the Sandy and Fennec rarities", function()
+			local data = {
+				Eggs = {
+					{ uid = "e1", zone = 2, rarity = "Common", kind = "Sandy", claimedAt = 0 },
+					{ uid = "e2", zone = 2, rarity = "Uncommon", kind = "Fennec", claimedAt = 0 },
+					{ uid = "e3", zone = 2, rarity = "Uncommon", kind = "Sandstone", claimedAt = 0 },
+				},
+				Hatching = {
+					{ uid = "h1", zone = 2, rarity = "Common", kind = "Sandy", placedAt = 0, bonus = 0 },
+				},
+				Pets = {
+					{
+						uid = "m",
+						kind = "Meerkat",
+						egg = "Sandy",
+						zone = 2,
+						rarity = "Common",
+						variant = "Gold",
+						inPen = true,
+					},
+					{
+						uid = "f",
+						kind = "FennecFox",
+						egg = "Fennec",
+						zone = 2,
+						rarity = "Uncommon",
+						variant = "Normal",
+						inPen = true,
+					},
+				},
+				Discovered = { ["Meerkat/Normal"] = true, ["Meerkat/Gold"] = true, ["FennecFox/Normal"] = true },
+			}
+			for _ = 1, 2 do
+				Hatchery.migrate(data, 3)
+				expect.equal(data.Pets[1].kind, "HornedLizard")
+				expect.equal(data.Pets[1].rarity, "Uncommon")
+				expect.equal(data.Pets[2].kind, "FennecFox")
+				expect.equal(data.Pets[2].rarity, "Common")
+				expect.equal(data.Eggs[1].rarity, "Uncommon", "Sandy egg")
+				expect.equal(data.Eggs[2].rarity, "Common", "Fennec egg")
+				expect.equal(data.Eggs[3].rarity, "Uncommon", "other eggs keep theirs")
+				expect.equal(data.Hatching[1].rarity, "Uncommon", "a Sandy egg hatching")
+				expect.equal(Hatchery.petOf("Sandy"), "HornedLizard")
+				expect.equal(data.Discovered["Meerkat/Normal"], nil)
+				expect.truthy(data.Discovered["HornedLizard/Normal"] and data.Discovered["HornedLizard/Gold"])
+				expect.equal(Hatchery.discoveredCount(data), 3)
+			end
+		end)
+
 		it("moves an older save's eggs and pets from the Ocean on one zone along, past the new Jungle", function()
 			local function save()
 				return {

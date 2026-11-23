@@ -26,6 +26,14 @@ export type Design = {
 	scale: number?,
 	-- For winged pets: how far (radians) each wing turns out from how it is drawn to be spread for flight.
 	wingSpread: number?,
+	-- For a new look being tried out for a pet (PetModels/NewLooks): that pet's design name. It takes that pet's
+	-- zone and rarity, but no egg hatches it.
+	newLookOf: string?,
+	-- Places its wedges in the game exactly as drawn. PetRig has always spun every part of the older designs half a
+	-- turn about its own up, which leaves their wedges (claws, teeth, feathers, wing webs) back to front in the
+	-- game though the preview pages draw them right; those pets were left that way so they keep the look they were
+	-- approved with.
+	trueWedges: boolean?,
 	draw: (Pet) -> (),
 }
 

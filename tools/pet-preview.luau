@@ -7,8 +7,10 @@
 -- pets go beside it in pet-data.json, which the page loads (for hosts that serve the two together). Open it in a
 -- browser. The page takes a few settings after a `?` in its address, for pictures of one view: `pet=Bear` (one pet
 -- close up), `move=Idle`, `yaw=` and `pitch=` (radians), `zoom=`, `fy=` (the height looked at, in studs) and `t=`
--- (seconds into the animation; holds still). With --mutation=Gold (or Diamond, Rainbow, and the pack-only Molten and
--- Crystal), every pet is drawn in that mutation's colours, the way Shared/PetVariants paints it in the game.
+-- (seconds into the animation; holds still). With --new-looks, only the pets with a new look being tried out
+-- (PetModels/NewLooks), each followed by its new look. With --mutation=Gold (or Diamond, Rainbow, and the pack-only
+-- Molten and Crystal), every pet is drawn in that mutation's colours, the way Shared/PetVariants paints it in the
+-- game.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -30,10 +32,13 @@ local outPath = "tools/out/pet-preview.html"
 local zoneFilter = nil
 local fragment = false
 local split = false
+local newLooks = false
 local mutation = nil
 for _, arg in process.args do
 	if arg == "--fragment" then
 		fragment = true
+	elseif arg == "--new-looks" then
+		newLooks = true
 	elseif arg == "--split" then
 		split = true
 	elseif arg:match("^%-%-mutation=") then
@@ -106,7 +111,16 @@ local function exportBoxes(list, model)
 end
 
 local pets = {}
-for _, kind in PetModels.all() do
+-- Every pet, or with --new-looks only the pets that have a new look (PetModels/NewLooks), each beside it.
+local kinds = PetModels.all()
+if newLooks then
+	kinds = {}
+	for _, pair in PetModels.newLooks() do
+		table.insert(kinds, pair.old)
+		table.insert(kinds, pair.new)
+	end
+end
+for _, kind in kinds do
 	local model = PetModels.get(kind)
 	if zoneFilter == nil or model.zone == zoneFilter then
 		local limbs = {}

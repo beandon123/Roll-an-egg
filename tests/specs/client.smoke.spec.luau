@@ -1405,15 +1405,53 @@ return function(harness)
 			expect.near(across(session, parts.eggFolder.Egg1.Root.CFrame.Position), -40, 1e-3)
 		end)
 
-		it("sends a ridden pet away and leaps the rider off it at the start zone", function()
+		it("carries a pet rider onto the runway without a leap, and leaps them off it when they jump", function()
+			local session, parts = startClient()
+			local modules = shared(session)
+			local tuning = modules.Tuning
+			session:fromServer("MountChanged", "p", 30)
+			-- Past the start zone, the pet's feet on the runway, for longer than any leap lasts.
+			parts.root.Position = Vector3.new(0, modules.Runway.surfaceY(30) + 3, 30)
+			session:heartbeat(1 / 60)
+			task.wait(tuning.LEAP_TIME + 0.3)
+			session:heartbeat(1 / 60)
+			expect.equal(session:lastSent("RidePet", "server"), nil, "still on the pet")
+			expect.falsy(leapForce(parts) and leapForce(parts).Enabled, "no leap")
+			expect.equal(parts.humanoid.Health, 100, "touching the runway is fine on a pet")
+
+			-- Jump: off the pet, leaping for an egg, carried on at the pet's speed.
+			parts.root.AssemblyLinearVelocity = Vector3.new(0, 0, 80)
+			session:fire(session:service("UserInputService"), "JumpRequest")
+			expect.equal(session:lastSent("RidePet", "server").args[1], "", "off the pet")
+			expect.equal(parts.root.AssemblyLinearVelocity.Y, tuning.LEAP_UP_SPEED)
+			expect.near(parts.root.AssemblyLinearVelocity.Z, 80, 1e-3, "at the pet's speed")
+			expect.truthy(leapForce(parts) and leapForce(parts).Enabled, "leaping")
+			session:renderFrame(1 / 60)
+			expect.equal(hud(parts).Leap.Visible, true)
+		end)
+
+		it("leaps a rider whose pet goes away on the runway, but not one at the hub", function()
 			local session, parts = startClient()
 			local tuning = shared(session).Tuning
 			session:fromServer("MountChanged", "p", 30)
-			parts.root.Position = Vector3.new(0, 16, 1)
+			parts.root.Position = Vector3.new(0, 20, 30)
 			session:heartbeat(1 / 60)
-			expect.equal(session:lastSent("RidePet", "server").args[1], "", "off the pet")
+			expect.falsy(leapForce(parts) and leapForce(parts).Enabled, "riding")
+			-- Bucked off, or got off with the button: the pet is gone, so they leap for an egg.
+			session:fromServer("MountChanged", "", 0)
+			session:heartbeat(1 / 60)
 			expect.equal(parts.root.AssemblyLinearVelocity.Y, tuning.LEAP_UP_SPEED)
 			expect.truthy(leapForce(parts) and leapForce(parts).Enabled, "leaping")
+		end)
+
+		it("keeps a pet rider on their pet when they jump at the hub", function()
+			local session, parts = startClient()
+			session:fromServer("MountChanged", "p", 30)
+			parts.root.Position = Vector3.new(0, 13, -60)
+			session:heartbeat(1 / 60)
+			session:fire(session:service("UserInputService"), "JumpRequest")
+			expect.equal(session:lastSent("RidePet", "server"), nil, "still on the pet")
+			expect.falsy(leapForce(parts) and leapForce(parts).Enabled, "no leap")
 		end)
 
 		it("tosses the player off when their pet bucks them", function()
@@ -1441,6 +1479,18 @@ return function(harness)
 			expect.near(position.Y, 30, 1e-3)
 			expect.near(position.X, 4, 1e-3)
 			expect.equal(parts.humanoid.Health, 100)
+		end)
+
+		it("carries a pet rider back one loop at the end, still on their pet", function()
+			local session, parts = startClient()
+			local runway = shared(session).Runway
+			session:fromServer("MountChanged", "p", 30)
+			parts.root.Position = Vector3.new(4, 30, runway.LOOP_END + 1)
+			parts.root.CFrame = roblox.CFrame.new(parts.root.Position)
+			session:heartbeat(1 / 60)
+			expect.near(parts.root.CFrame.Position.Z, runway.LOOP_START + 1, 1e-3)
+			expect.equal(parts.humanoid.Health, 100)
+			expect.equal(session:lastSent("RidePet", "server"), nil, "still on the pet")
 		end)
 
 		it("carries a rider and everything around them back one loop together, so nothing seems to move", function()
@@ -1558,7 +1608,7 @@ return function(harness)
 			session:fromServer("EggSpawned", eggData(session, 1, 5, "Secret", 0), true)
 			session:renderFrame(1 / 60)
 			expect.equal(alert.Visible, true)
-			expectLines(parts, { `Secret egg has spawned in {Zones.List[5].name}!` })
+			expectLines(parts, { `Secret spawned in {Zones.List[5].name}!` })
 			-- At the top of the screen, with no box behind it.
 			expect.equal(alert.Position.Y.Scale, 0)
 			expect.truthy(alert.Position.Y.Offset < 20, "at the top")
@@ -1585,8 +1635,8 @@ return function(harness)
 			session:fromServer("EggSpawned", eggData(session, 2, 6, "Eternal", 0), true)
 			session:renderFrame(1 / 60)
 			expectLines(parts, {
-				`Secret egg has spawned in {Zones.List[5].name}!`,
-				`Eternal egg has spawned in {Zones.List[6].name}!`,
+				`Secret spawned in {Zones.List[5].name}!`,
+				`Eternal spawned in {Zones.List[6].name}!`,
 			})
 			expect.truthy(Rarities.Info.Secret.announce and Rarities.Info.Eternal.announce)
 
@@ -1601,7 +1651,7 @@ return function(harness)
 			local first = alertLines(parts)[1]
 			expect.truthy(first.TextTransparency > 0 and first.TextTransparency < 1, "fading")
 			waitUntil(5.3)
-			expectLines(parts, { `Eternal egg has spawned in {Zones.List[6].name}!` })
+			expectLines(parts, { `Eternal spawned in {Zones.List[6].name}!` })
 			expect.equal(alert.Visible, true)
 			waitUntil(6.7)
 			expect.equal(#alertLines(parts), 0)
@@ -1619,9 +1669,9 @@ return function(harness)
 			end
 			session:renderFrame(1 / 60)
 			expectLines(parts, {
-				`Secret egg has spawned in {Zones.List[3].name}!`,
-				`Secret egg has spawned in {Zones.List[5].name}!`,
-				`Secret egg has spawned in {Zones.List[6].name}!`,
+				`Secret spawned in {Zones.List[3].name}!`,
+				`Secret spawned in {Zones.List[5].name}!`,
+				`Secret spawned in {Zones.List[6].name}!`,
 			})
 			task.wait(1.2)
 			local sparkle = session:require(folder.Config.Sounds).SECRET_ALERT
@@ -1642,8 +1692,8 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			local texts = alertTexts(parts)
 			expect.equal(#texts, 4, "four at most")
-			expect.equal(texts[1], `Secret egg has spawned in {Zones.List[6].name}!`, "the oldest dropped off")
-			expect.equal(texts[4], `Eternal egg has spawned in {Zones.List[6].name}!`)
+			expect.equal(texts[1], `Secret spawned in {Zones.List[6].name}!`, "the oldest dropped off")
+			expect.equal(texts[4], `Eternal spawned in {Zones.List[6].name}!`)
 		end)
 
 		it("says nothing for eggs below Secret, or for a lineup egg's later laps", function()
@@ -2440,6 +2490,17 @@ return function(harness)
 			expect.equal(sent[#sent].command, "ShowZonePets")
 			expect.equal(sent[#sent].args.zone, 6)
 
+			-- New looks: Both shows a pet and its new look side by side, New spawns just the new one.
+			local look = body(parts).NewLooks.LavaDragon
+			expect.equal(look.Title.Text, "Lava Dragon")
+			click(session, look.Both)
+			expect.equal(sent[#sent].command, "ComparePets")
+			expect.equal(sent[#sent].args.pet, "LavaDragon")
+			click(session, look.New)
+			expect.equal(sent[#sent].command, "SpawnPet")
+			expect.equal(sent[#sent].args.pet, "LavaDragonNew")
+			expect.truthy(body(parts).NewLooks:FindFirstChild("TRex"), "the T-Rex has a new look too")
+
 			-- Pick a mutation: everything after gives and spawns pets in it.
 			click(session, body(parts).Mutation.Mutations.Rainbow)
 			row = body(parts).PetList.LavaDragon
@@ -2631,6 +2692,11 @@ return function(harness)
 			expect.equal(root.Sell.Visible, false)
 			expect.equal(root.Fuse.Visible, false)
 			expect.equal(root.Backdrop.Visible, true, "the world is dimmed behind it")
+			-- Its own square red close button closes it.
+			click(session, root.Trails.TitleBar.Close)
+			expect.equal(root.Trails.Visible, false)
+			useStation(session, parts, "Trails")
+			expect.equal(root.Trails.Visible, true)
 
 			parts.root.CFrame = roblox.CFrame.new(0, 13, 0)
 			session:heartbeat(1 / 60)
@@ -2655,26 +2721,50 @@ return function(harness)
 			local leaf = list.Leaf.Action
 			expect.equal(list.Leaf.TrailName.Text, "Leaf Trail")
 			expect.truthy(string.find(list.Leaf.Boost.Text, "x1.5</font> Stamina", 1, true), list.Leaf.Boost.Text)
-			expect.equal(list.Leaf.Rarity.Text, "Common")
-			expect.equal(list.Rainbow.Rarity.Text, "Eternal")
-			-- The stall's nine cards and the packs' two, each with a 3D picture of a runner and its trail; the plain
-			-- first trail has no particles in it.
+			-- "Lvl 1 Common", the rarity word in its colour.
+			local level = list.Leaf.Rarity.Text
+			expect.truthy(string.find(level, "Lvl 1 <font", 1, true) and string.find(level, ">Common<", 1, true), level)
+			expect.truthy(string.find(list.Rainbow.Rarity.Text, "Lvl 11 ", 1, true), list.Rainbow.Rarity.Text)
+			-- A grid of little squares on the card and in its cream picture box, with sparkles behind the runner.
+			expect.truthy(list.Leaf.Frame:FindFirstChild("Grid"), "the card's squares")
+			expect.truthy(list.Leaf.PictureBox:FindFirstChild("Grid") and list.Leaf.PictureBox.Sparkle1, "the box")
+			expect.truthy(list.Leaf.Frame.BackgroundColor3 ~= list.Bubble.Frame.BackgroundColor3, "own colours")
+			-- The Eternal card's rainbow turns while the panel is open.
+			local turned = list.Rainbow.Frame.UIGradient.Rotation
+			session:renderFrame(0.5)
+			expect.truthy(list.Rainbow.Frame.UIGradient.Rotation ~= turned, "the rainbow turns")
+			-- The nine trails and the packs' two, cheapest first, each with a 3D picture of a runner and its trail;
+			-- the plain first trail has no particles in it.
+			expect.equal(list.Molten.LayoutOrder, 5, "the x5 Molten Trail sits between the x4 and x6 trails")
+			expect.equal(list.Crystal.LayoutOrder, 7)
+			expect.equal(list.Rainbow.LayoutOrder, 11)
 			local cards = 0
 			for _, child in list:GetChildren() do
 				if child:IsA("Frame") and child:FindFirstChild("Picture") then
 					cards += 1
 					expect.equal(child.Picture.ClassName, "ViewportFrame")
 					expect.equal(#child.Picture.Runner:GetChildren(), 6, "torso, head, two arms, two legs")
+					-- Every block outlined along its 12 edges, and an aura round it: a band hugging the figure (an
+					-- outline copy and a bright copy of each block) and tongues of flame.
+					expect.equal(#child.Picture.Outline:GetChildren(), 6 * 12, child.Name .. " outline")
+					local band, flames = 0, 0
+					for _, part in child.Picture.Aura:GetChildren() do
+						if part.Name == "Band" then
+							band += 1
+						elseif part.Name == "Flame" then
+							flames += 1
+						end
+					end
+					expect.equal(band, 6 * 2, child.Name .. " aura band")
+					expect.truthy(flames > 0, child.Name .. " flames")
 				end
 			end
 			expect.equal(cards, 11)
-			-- A pack's trail is not for sale here: its button opens the shop at the packs.
-			expect.equal(list.Molten.Rarity.Text, "Mythic · Packs only")
-			expect.equal(buttonText(list.Crystal.Action), "🎁 In Packs")
-			session:fire(list.Crystal.Action, "Activated")
-			expect.equal(hud(parts).ShopPanel.Visible, true)
-			-- Back to the stall.
-			useStation(session, parts, "Trails")
+			-- The packs' trails are for sale here too, like any other.
+			expect.truthy(string.find(list.Molten.Rarity.Text, "Lvl 5 <font", 1, true), list.Molten.Rarity.Text)
+			expect.truthy(string.find(list.Molten.Rarity.Text, ">Mythic<", 1, true), list.Molten.Rarity.Text)
+			expect.equal(buttonText(list.Molten.Action), "$125K")
+			expect.equal(buttonText(list.Crystal.Action), "$1M")
 			expect.truthy(list.Leaf.Picture:FindFirstChild("Ribbon"), "the ribbon")
 			expect.falsy(list.Leaf.Picture:FindFirstChild("Speck1"), "no particles")
 			expect.truthy(list.Rainbow.Picture:FindFirstChild("Halo") and list.Rainbow.Picture.Speck1, "the works")
@@ -2690,12 +2780,18 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			expect.equal(buttonText(leaf), "Equipped")
 			expect.equal(buttonText(list.Sunbeam.Action), "$1K")
-			expect.equal(panel.Footer.Text, "You have $600.  Trail boost: Max Stamina x1.5")
+			-- Like the reference, the panel has no line of small print under the cards.
+			expect.falsy(panel:FindFirstChild("Footer"))
+			expect.equal(panel.TitleBar.Title.Text, "TRAILS")
 
 			session:fromServer("TrailsUpdated", { "Leaf", "Sunbeam" }, "Sunbeam")
 			session:renderFrame(1 / 60)
 			expect.equal(buttonText(leaf), "Equip")
 			expect.equal(buttonText(list.Sunbeam.Action), "Equipped")
+			-- The card being worn has a thicker, gold outline.
+			expect.equal(list.Sunbeam.Frame.UIStroke.Thickness, 5)
+			expect.equal(list.Leaf.Frame.UIStroke.Thickness, 3)
+			expect.truthy(list.Sunbeam.Frame.UIStroke.Color ~= list.Leaf.Frame.UIStroke.Color, "gold, not navy")
 		end)
 
 		it("asks the server to buy and equip trails, and says how it went", function()
@@ -2740,7 +2836,7 @@ return function(harness)
 			expect.equal(card.Heading.Text, "OFFLINE EARNINGS:")
 			expect.equal(card.Amount.Text, "$153B")
 			expect.equal(card.Away.Text, "You were away 3h 0m (your first hour counts)")
-			expect.truthy(string.find(card.Price.Label.Text, "29", 1, true), card.Price.Label.Text)
+			expect.truthy(string.find(card.Price.Label.Text, "49", 1, true), card.Price.Label.Text)
 			expect.equal(buttonText(card.ClaimTriple), "Claim x3")
 			-- Claim x3 asks the server for Roblox's purchase prompt; the popup stays until the purchase goes through.
 			click(session, card.ClaimTriple)
@@ -2754,6 +2850,9 @@ return function(harness)
 			session:fromServer("OfflineEarnings", { amount = 500, away = 600 })
 			session:renderFrame(1 / 60)
 			expect.equal(card.Away.Text, "Your pets earned this in the 10m you were away")
+			session:fromServer("OfflineEarnings", { amount = 50, away = 12 })
+			session:renderFrame(1 / 60)
+			expect.equal(card.Away.Text, "Your pets earned this in the 12s you were away", "a quick rejoin")
 			click(session, card.TitleBar.Close)
 			expect.equal(#session:sent("ClaimOffline", "server"), 2)
 			expect.equal(root.WelcomeBack.Visible, false)

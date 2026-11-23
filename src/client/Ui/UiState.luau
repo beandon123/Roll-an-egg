@@ -130,13 +130,16 @@ local UiState = {
 	toastColor = scope:Value(Color3.new(1, 1, 1)),
 	toastVisible = scope:Value(false),
 
-	-- The shiny white lines across the top of the screen when a Secret or rarer egg spawns ("Secret egg has spawned
+	-- The shiny white lines across the top of the screen when a Secret or rarer egg spawns ("Secret spawned
 	-- in Volcano!"), oldest first: each new one goes beneath the others, and each leaves on its own when its time is
 	-- up. `shownAt` and `endsAt` are os.clock() times.
 	announcements = scope:Value({} :: { Announcement }),
 	-- os.clock(), updated every frame while there are lines up (HudController): their pop-in, shine and fade-out
 	-- are worked out from it.
 	announceClock = scope:Value(0),
+	-- os.clock(), updated every frame while the Trails stall's panel is open (StationController): its cards'
+	-- twinkling sparkles and the Eternal card's turning rainbow are worked out from it.
+	stationClock = scope:Value(0),
 
 	-- Plain data (not shown directly): the numbers the stamina bar is worked out from each frame.
 	-- See Shared/StaminaMath.
