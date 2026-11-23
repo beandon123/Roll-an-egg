@@ -20,7 +20,7 @@ truth:
 - After a change, tell them what to look for in a Studio play test. The automated tests cannot check physics,
   animation, input or how things look.
 - Retired content is **shelved, not deleted** (for example the shelved eggs) so it can come back later, unless the
-  owner asks for it to be removed outright (as they did with the pets' old looks and the shelved pets).
+  owner asks for it to be removed outright (as they did with the pets' old looks and the shelved pets and their eggs).
 
 ## How changes reach Studio
 

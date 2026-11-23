@@ -81,7 +81,8 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
   pets, and bucks you off when your stamina runs out.
 - Each player gets one of 8 plots when they join, with their name over the gate, and respawns there. Everything is
   saved (ProfileStore); older saves are brought up to date as they load (eggs and pets saved before the Jungle
-  went in as zone 4 move one zone along). See [Eggs, pens and pets](#eggs-pens-and-pets).
+  went in as zone 4 move one zone along, and deleted eggs and pets become what their zone gives at that rarity
+  now). See [Eggs, pens and pets](#eggs-pens-and-pets).
 - A **training stick** in front of every pen: a roller over a trough of water. Step up and roll on it (birling) for
   as long as you like: every quarter of a second adds Max Stamina for good, with a "+1" floating over your head, and
   "2x" bubbles pop up to tap for a burst of double stamina. Eight tiers, from a twig to a rainbow crystal, bought with
@@ -705,8 +706,7 @@ picks a rarity with the zone's odds, then one of the zone's eggs of that rarity.
 
 Designs are drawn standing up on a voxel grid (layers 1-16 from the round bottom to the point; x and z from -6 to 5).
 On the runway the egg lies on its side and rolls. A design marked `shelved` is out of the game for now (the Frost
-Dragon and Magma Dragon eggs, and the Jungle candidates that were not picked, among others); put it back in a zone's
-list to bring it back.
+Dragon and Magma Dragon eggs among them); put it back in a zone's list to bring it back.
 
 In the game, the admin panel's Eggs tab drops any egg, or all 8 of a zone's eggs one after another, and the Model
 Showroom stands every egg on end. To see every egg in 3D without opening Studio:
@@ -784,7 +784,9 @@ sphere `SpecialMesh`, and small welded parts holding each `Fire`, every one, wed
 Only the pets the eggs hatch have models. The pets that were shelved in the first, sculpted style (the Jungle's four
 candidates the owner did not pick, the Chameleon, Morpho Queen, Silverback King and Titan Beetle, and the Eternal
 Phoenix) were deleted at the owner's request (23 Nov 2026), with the voxel blocks, paint and sculpting tools only they
-used. Their eggs are still shelved, so bringing one back would mean drawing its pet anew.
+used, and their eggs went too. Each was in a zone once, so saves holding one are brought up to date when they load
+(`Hatchery.migrate`): each of those eggs and pets becomes what its zone gives at that rarity now (an Eternal Phoenix
+becomes a Lava Dragon, keeping its mutation), and they leave the collection.
 
 What each pet looks like:
 

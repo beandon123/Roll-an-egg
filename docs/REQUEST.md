@@ -482,8 +482,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 
     Shelved for now (designed, out of the game): Frost Dragon and Magma Dragon (decided), plus the Hermit Crab,
     Fire Salamander (old Common egg), and Magma Toad eggs, whose rarities those zones no longer drop, and the
-    King Crab egg (replaced by the Great Shark), and the Eternal Phoenix egg (replaced by the Lava Dragon; its pet
-    was deleted, 23 Nov 2026).
+    King Crab egg (replaced by the Great Shark). The Eternal Phoenix egg (replaced by the Lava Dragon) was shelved
+    too, until it was deleted with its pet (23 Nov 2026).
 
 ### Plot & Pen
 - [ ] 8 plots around the hub; assigned on join, released on leave; plots can't be raided (built: four fenced pens
@@ -664,8 +664,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - [ ] Art style: original, bright, stylized low-poly cartoon
 - [ ] All 3D art made by Claude in Blender (decided): pets, obstacles, zone kits, hub, plots, pens,
       teleport pads
-    - [ ] Eggs (decided): blocky voxel-style eggs built from parts (no meshes), every egg its own design (40, 8 per
-          zone, plus 5 shelved): Commons plain, Uncommon/Rare a zone pattern hinting at the pet inside, Epic and up
+    - [ ] Eggs (decided): blocky voxel-style eggs built from parts (no meshes), every egg its own design (56, 8 per
+          zone, plus 6 shelved): Commons plain, Uncommon/Rare a zone pattern hinting at the pet inside, Epic and up
           looking like the pet that hatches; Legendary+ glow, Mythic+ give off particles. Still to do: 5
           zone-themed Titan Eggs and the Robux egg; crack + cartoon yolk splat (no gore)
     - [ ] Pets: 48 core + 5 Robux-egg pets, all rideable; shared skeletons with identical bone names;
@@ -777,8 +777,11 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
             - [x] The shelved pets, which no egg hatches and which were still in the first style (the Chameleon,
                   Morpho Queen, Silverback King and Titan Beetle, and the Eternal Phoenix), deleted too (decided
                   23 Nov 2026; built), with the voxel blocks, paint and sculpting tools only they used
-            - [ ] Their five eggs stay shelved, like the Frost and Magma Dragon eggs, though no pet is drawn for them
-                  now (proposed: the owner may want them removed too)
+            - [x] Their five eggs deleted too (decided 23 Nov 2026; built)
+            - [ ] A save holding one of those eggs or pets has it swapped as it loads for what its zone gives at that
+                  rarity now, keeping its mutation: the Eternal Phoenix for the Lava Dragon, the Chameleon for the
+                  Giant Leafcutter Ant, the Morpho Queen for the Titan Anaconda, and the Silverback King and Titan
+                  Beetle for the Mantis Empress; they leave the collection (proposed)
             - [ ] The Frost Wolf (Epic) keeps the light, drifting snow and icy aura of its new look, though glow and
                   auras are otherwise for Legendary and rarer pets (proposed: the owner approved the look)
         - [x] Wedges placed as drawn (decided 21 Nov 2026: not yet; settled 23 Nov 2026): every pet in the game now

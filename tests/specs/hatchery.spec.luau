@@ -346,6 +346,56 @@ return function(harness)
 			end
 		end)
 
+		it("swaps a save's deleted eggs and pets for what their zone gives at that rarity now", function()
+			local data = {
+				Eggs = {
+					{ uid = "e1", zone = 4, rarity = "Rare", kind = "Chameleon", claimedAt = 0 },
+					{ uid = "e2", zone = 4, rarity = "Secret", kind = "TitanBeetle", claimedAt = 0 },
+					{ uid = "e3", zone = 4, rarity = "Rare", kind = "Leafcutter", claimedAt = 0 },
+				},
+				Hatching = {
+					{ uid = "h1", zone = 4, rarity = "Mythic", kind = "Morpho", placedAt = 0, bonus = 0 },
+				},
+				Pets = {
+					{
+						uid = "p",
+						kind = "EternalPhoenix",
+						egg = "EternalPhoenix",
+						zone = 6,
+						rarity = "Eternal",
+						variant = "Gold",
+						inPen = true,
+					},
+					{
+						uid = "s",
+						kind = "SilverbackKing",
+						egg = "Silverback",
+						zone = 4,
+						rarity = "Secret",
+						variant = "Normal",
+						inPen = false,
+					},
+				},
+				Discovered = { ["EternalPhoenix/Gold"] = true, ["SilverbackKing/Normal"] = true },
+			}
+			for _ = 1, 2 do
+				Hatchery.migrate(data, 3)
+				expect.equal(data.Eggs[1].kind, "Leafcutter", "a Chameleon egg")
+				expect.equal(data.Eggs[2].kind, "Mantis", "a Titan Beetle egg")
+				expect.equal(data.Eggs[3].kind, "Leafcutter", "other eggs stay")
+				expect.equal(data.Hatching[1].kind, "Anaconda", "a Morpho egg hatching")
+				local phoenix, silverback = data.Pets[1], data.Pets[2]
+				expect.equal(phoenix.kind, "LavaDragon")
+				expect.equal(phoenix.egg, "LavaDragon")
+				expect.equal(phoenix.variant, "Gold", "keeps its mutation")
+				expect.equal(silverback.kind, "MantisEmpress")
+				expect.equal(silverback.rarity, "Secret")
+				expect.equal(data.Discovered["EternalPhoenix/Gold"], nil)
+				expect.truthy(data.Discovered["LavaDragon/Gold"] and data.Discovered["MantisEmpress/Normal"])
+				expect.equal(Hatchery.discoveredCount(data), 2)
+			end
+		end)
+
 		it("moves an older save's eggs and pets from the Ocean on one zone along, past the new Jungle", function()
 			local function save()
 				return {

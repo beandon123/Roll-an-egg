@@ -16,6 +16,7 @@ local EggSpec = require(Shared.EggSpec)
 local HatchMath = require(Shared.HatchMath)
 local PetWorth = require(Shared.PetWorth)
 local Plots = require(Shared.Plots)
+local Rarities = require(Shared.Config.Rarities)
 local Zones = require(Shared.Config.Zones)
 
 -- An egg in the inventory. `kind` is its design name (e.g. "MossStag"); eggs claimed before kinds existed have
@@ -78,6 +79,31 @@ local RENAMED_PETS = { Meerkat = "HornedLizard" }
 -- Eggs whose rarity has changed since: the Sandy egg (the Horned Lizard's) and the Fennec egg swapped rarities
 -- (decided 23 Nov 2026). Saved eggs and pets keep the rarity they had, so theirs are brought up to date.
 local RERATED_EGGS = { Sandy = true, Fennec = true }
+
+-- Eggs deleted since, and the pets they hatched (decided 23 Nov 2026): the Jungle's four candidates the owner did not
+-- pick, and the Eternal Phoenix. Each was in a zone once, so a save may hold one; it becomes what its zone gives at
+-- its rarity now (the Eternal Phoenix becomes the Lava Dragon, which took its place).
+local DELETED_EGGS = { Chameleon = true, Morpho = true, Silverback = true, TitanBeetle = true, EternalPhoenix = true }
+local DELETED_PETS =
+	{ Chameleon = true, MorphoQueen = true, SilverbackKing = true, TitanBeetle = true, EternalPhoenix = true }
+
+-- The egg a zone drops at a rarity, or failing that the one nearest that rarity. Nil if there is no such zone.
+local function eggInPlace(zone: number?, rarity: string?): { egg: string, rarity: string, pet: string }?
+	local place = if type(zone) == "number" then Zones.List[zone] else nil
+	if place == nil then
+		return nil
+	end
+	local info = if rarity then Rarities.Info[rarity] else nil
+	local wanted = if info then info.order else 1
+	local best, bestGap = nil, math.huge
+	for _, entry in place.eggs do
+		local gap = math.abs(Rarities.Info[entry.rarity].order - wanted)
+		if gap < bestGap then
+			best, bestGap = entry, gap
+		end
+	end
+	return best
+end
 
 -- Brings data saved by an older version up to date. `savedVersion` is the SchemaVersion the data was saved with
 -- (DataService reads it before filling in defaults); without one, only the version-free fixes run. Safe to run on
@@ -168,6 +194,33 @@ function Hatchery.migrate(data: Data, savedVersion: number?)
 		for _, pair in renamed do
 			data.Discovered[pair[1]] = nil
 			data.Discovered[pair[2]] = true
+		end
+	end
+	-- Deleted eggs and pets become what their zone gives at their rarity now; they leave the collection.
+	for _, list in { data.Eggs or {}, data.Hatching } do
+		for _, item in list :: { any } do
+			local entry = if DELETED_EGGS[item.kind] then eggInPlace(item.zone, item.rarity) else nil
+			if entry then
+				item.kind, item.rarity = entry.egg, entry.rarity
+			end
+		end
+	end
+	for _, pet in data.Pets do
+		local entry = if DELETED_PETS[pet.kind] then eggInPlace(pet.zone, pet.rarity) else nil
+		if entry then
+			pet.kind, pet.egg, pet.rarity = entry.pet, entry.egg, entry.rarity
+		end
+	end
+	if data.Discovered then
+		local deleted = {}
+		for key in data.Discovered do
+			local kind = string.match(key, "^(.+)/")
+			if kind and DELETED_PETS[kind] then
+				table.insert(deleted, key)
+			end
+		end
+		for _, key in deleted do
+			data.Discovered[key] = nil
 		end
 	end
 	-- Eggs whose rarity has changed, and the pets hatched from them, take their egg's rarity now.

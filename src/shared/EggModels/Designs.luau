@@ -356,17 +356,10 @@ local SNOW = {
 local JUNGLE = {
 	leaf = rgb(92, 178, 70),
 	leafDark = rgb(48, 120, 48),
-	moss = rgb(86, 150, 64),
 	vine = rgb(52, 128, 56),
 	frog = rgb(40, 116, 232),
 	frogDark = rgb(22, 70, 160),
 	frogBlack = rgb(22, 22, 30),
-	chamGreen = rgb(76, 196, 104),
-	chamLime = rgb(196, 226, 70),
-	chamOrange = rgb(250, 140, 50),
-	chamTeal = rgb(46, 172, 190),
-	chamDark = rgb(40, 130, 90),
-	chamEye = rgb(240, 214, 80),
 	ant = rgb(168, 66, 34),
 	antDark = rgb(92, 34, 22),
 	antLight = rgb(212, 106, 60),
@@ -376,10 +369,6 @@ local JUNGLE = {
 	beetle = rgb(34, 30, 28),
 	hercShell = rgb(186, 170, 76),
 	horn = rgb(40, 36, 32),
-	morpho = rgb(30, 110, 240),
-	morphoLight = rgb(70, 170, 255),
-	morphoDark = rgb(18, 26, 60),
-	morphoGlow = rgb(120, 230, 255),
 	white = rgb(246, 246, 240),
 	anaconda = rgb(104, 118, 54),
 	anaSpot = rgb(32, 34, 26),
@@ -387,19 +376,10 @@ local JUNGLE = {
 	anaBellyDark = rgb(190, 170, 100),
 	anaEye = rgb(250, 200, 50),
 	tongue = rgb(214, 40, 56),
-	gorilla = rgb(46, 42, 48),
-	gorillaDark = rgb(26, 24, 28),
-	silver = rgb(186, 188, 196),
-	face = rgb(76, 68, 70),
 	gold = rgb(246, 196, 62),
 	jade = rgb(62, 172, 112),
 	jadeDark = rgb(32, 112, 76),
 	jadeGlow = rgb(100, 255, 170),
-	titan = rgb(40, 30, 24),
-	titanShell = rgb(120, 76, 40),
-	titanRidge = rgb(160, 110, 58),
-	stone = rgb(150, 150, 130),
-	stoneDark = rgb(116, 118, 102),
 	orchid = rgb(246, 180, 214),
 	orchidLight = rgb(255, 236, 246),
 	orchidDeep = rgb(206, 100, 170),
@@ -473,10 +453,8 @@ local VOLCANO = {
 	dragonScale = rgb(58, 44, 50),
 	dragonHorn = rgb(78, 66, 70),
 	crimson = rgb(198, 30, 34),
-	flame = rgb(242, 82, 28),
 	orange = rgb(255, 142, 32),
 	gold = rgb(255, 202, 52),
-	paleGold = rgb(255, 236, 140),
 	eternal = rgb(150, 255, 245),
 	tortoise = rgb(84, 66, 58),
 	skin = rgb(130, 112, 74),
@@ -1271,29 +1249,6 @@ Designs.DartFrog = {
 	end,
 }
 
-Designs.Chameleon = {
-	name = "Chameleon Egg",
-	hatches = "Chameleon",
-	seed = 62,
-	shelved = "Rare",
-	draw = function(egg)
-		-- Colours shifting from orange at the bottom through lime and green to teal at the top.
-		egg:base(JUNGLE.chamGreen)
-		zigzagFill(egg, 4, 1, 7, false, JUNGLE.chamOrange)
-		zigzag(egg, 5, 1, 7, 2, JUNGLE.chamLime)
-		zigzagFill(egg, 12, 1, 7, true, JUNGLE.chamTeal)
-		-- Its curled tail wound round the shell.
-		stripes(egg, 1, 22, JUNGLE.chamDark, 3, 13, 26)
-		-- Turret eyes either side of the front.
-		for _, angle in { 58, 122 } do
-			local x, z = egg:outward(12, angle, 0)
-			egg:set(x, 12, z, JUNGLE.chamEye)
-			local px, pz = egg:outward(12, angle, 1)
-			egg:set(px, 12, pz, JUNGLE.frogBlack)
-		end
-	end,
-}
-
 Designs.Leafcutter = {
 	name = "Leafcutter Egg",
 	hatches = "Giant Leafcutter Ant",
@@ -1374,33 +1329,6 @@ Designs.Hercules = {
 	end,
 }
 
-Designs.Morpho = {
-	name = "Morpho Egg",
-	hatches = "Morpho Queen",
-	seed = 66,
-	shelved = "Mythic",
-	draw = function(egg)
-		egg:base(JUNGLE.morpho)
-		egg:band(13, 16, JUNGLE.morphoLight)
-		zigzag(egg, 2, 2, 8, 1, JUNGLE.morphoDark)
-		spots(egg, JUNGLE.white, { { 4, 40, 1.4 }, { 4, 140, 1.4 }, { 4, 220, 1.4 }, { 4, 320, 1.4 } })
-		-- Wings out to both sides, iridescent blue edged in black, glowing at the rim.
-		local B, D, G = { JUNGLE.morphoLight }, { JUNGLE.morphoDark }, { JUNGLE.morphoGlow, NEON }
-		sprite(egg, {
-			"GG...",
-			"GBBD.",
-			"GBBBD",
-			".GBBD",
-			".GBBD",
-			"..GBD",
-			"...GD",
-		}, -10, 14, { 0, -1 }, { B = B, D = D, G = G }, true)
-		-- Feathery antennae.
-		pairCells(egg, { { -1, 17, 0 }, { -1, 18, 0 }, { -2, 18, 0 }, { -2, 19, 0 } }, JUNGLE.morphoDark)
-		pairCells(egg, { { -2, 20, 0 } }, JUNGLE.morphoGlow, NEON)
-	end,
-}
-
 Designs.Anaconda = {
 	name = "Anaconda Egg",
 	hatches = "Titan Anaconda",
@@ -1431,81 +1359,6 @@ Designs.Anaconda = {
 		pairCells(egg, { { -2, y + 1, z + 1 } }, JUNGLE.anaEye)
 		egg:set(-1, y, z + 2, JUNGLE.tongue)
 		egg:set(-1, y, z + 3, JUNGLE.tongue)
-	end,
-}
-
-Designs.Silverback = {
-	name = "Silverback Egg",
-	hatches = "Silverback King",
-	seed = 68,
-	shelved = "Secret",
-	profile = "Round",
-	draw = function(egg)
-		egg:base(JUNGLE.gorilla)
-		streaks(egg, JUNGLE.gorillaDark, 12, 3, 4, 15, 3)
-		-- The silver saddle across its back.
-		egg:paint(function(cell)
-			if cell.angle > 200 and cell.angle < 340 and cell.y >= 5 and cell.y <= 11 then
-				return JUNGLE.silver
-			end
-			return nil
-		end)
-		-- A broad face at the front under a heavy brow, with glowing jade war paint.
-		egg:paint(function(cell)
-			if cell.angle > 62 and cell.angle < 118 and cell.y >= 8 and cell.y <= 12 then
-				return JUNGLE.face
-			end
-			return nil
-		end)
-		for angle = 66, 114, 12 do
-			local x, z = egg:outward(13, angle, 0)
-			egg:set(x, 13, z, JUNGLE.gorillaDark)
-		end
-		for _, angle in { 70, 110 } do
-			local x, z = egg:outward(10, angle, 0)
-			egg:set(x, 10, z, JUNGLE.jadeGlow, NEON)
-		end
-		-- A crown of gold set with jade, leaves rising between its points.
-		egg:fill(-2, 17, -2, 1, 17, 1, JUNGLE.gold)
-		egg:fill(-1, 17, -1, 0, 17, 0, JUNGLE.gorilla)
-		for _, corner in { { -2, -2 }, { 1, -2 }, { -2, 1 }, { 1, 1 } } do
-			egg:set(corner[1], 18, corner[2], JUNGLE.gold)
-		end
-		pairCells(egg, { { -1, 18, -2 }, { -1, 18, 1 } }, JUNGLE.jadeGlow, NEON)
-		pairCells(egg, { { -1, 18, 0 }, { -1, 19, 0 } }, JUNGLE.leaf)
-	end,
-}
-
-Designs.TitanBeetle = {
-	name = "Titan Beetle Egg",
-	hatches = "Titan Beetle",
-	seed = 69,
-	shelved = "Secret",
-	profile = "Round",
-	draw = function(egg)
-		egg:base(JUNGLE.titan)
-		-- Bronze wing cases split down the back, with ridges.
-		egg:paint(function(cell)
-			if cell.y >= 4 and (cell.angle > 140 or cell.angle < 40) then
-				return if cell.y % 3 == 0 then JUNGLE.titanRidge else JUNGLE.titanShell
-			end
-			return nil
-		end)
-		stripes(egg, 1, 8, JUNGLE.titan, 4, 16, 0, 266)
-		-- A ruined temple riding on its back: stepped mossy stone, a glowing doorway.
-		egg:fill(-3, 17, -3, 2, 17, 2, JUNGLE.stone)
-		egg:fill(-2, 18, -2, 1, 18, 1, JUNGLE.stoneDark)
-		egg:fill(-1, 19, -1, 0, 20, 0, JUNGLE.stone)
-		egg:set(-1, 18, 2, JUNGLE.jadeGlow, NEON)
-		egg:set(0, 18, 2, JUNGLE.jadeGlow, NEON)
-		pairCells(egg, { { -3, 18, -3 }, { -2, 19, -2 } }, JUNGLE.moss)
-		-- Saw-toothed mandibles at the front.
-		for _, side in { -1, 1 } do
-			local x, z = egg:outward(5, 90 + side * 22, 0)
-			egg:set(x, 5, z, JUNGLE.titanRidge)
-			egg:set(x, 5, z + 1, JUNGLE.titanRidge)
-			egg:set(x - side, 5, z + 1, JUNGLE.titanRidge)
-		end
 	end,
 }
 
@@ -2117,53 +1970,6 @@ Designs.MagmaDragon = {
 		}, -6, 21, { -1, 0 }, { H = H, L = L, Y = Y }, true)
 		egg:light(VOLCANO.lava, 2.5, 16)
 		egg:particles("Embers", VOLCANO.lava, 10)
-	end,
-}
-
-Designs.EternalPhoenix = {
-	name = "Eternal Phoenix Egg",
-	hatches = "Eternal Phoenix",
-	seed = 58,
-	shelved = "Eternal",
-	draw = function(egg)
-		-- Flame colours rising from deep red to gold, tipped with eternal blue.
-		egg:base(VOLCANO.crimson)
-		zigzagFill(egg, 4, 2, 6, true, VOLCANO.flame)
-		zigzagFill(egg, 7, 2, 6, true, VOLCANO.orange)
-		zigzagFill(egg, 10, 2, 6, true, VOLCANO.gold)
-		zigzagFill(egg, 13, 1, 6, true, VOLCANO.paleGold)
-		egg:band(16, 16, VOLCANO.eternal, NEON)
-		zigzag(egg, 14, 1, 6, 1, VOLCANO.eternal, NEON)
-		-- A fan of flame plumes, orange at the root, gold, then eternal blue at the tips.
-		local O = { VOLCANO.orange, NEON }
-		local G = { VOLCANO.gold, NEON }
-		local E = { VOLCANO.eternal, NEON }
-		sprite(egg, {
-			"......E",
-			"..E...E",
-			"..G...G",
-			"...G..G",
-			"E..O..O",
-			"G..O..O",
-			".GO.O.O",
-			"..OOOOO",
-		}, -7, 24, { -1, 0 }, { O = O, G = G, E = E }, true)
-		-- Flame wings folded at its sides.
-		local W = { VOLCANO.gold }
-		local F = { VOLCANO.orange }
-		local R = { VOLCANO.flame }
-		local wing = {
-			"...WWWW.",
-			"..WFFFW.",
-			".WFFR...",
-			"EFFR....",
-			"EFR.....",
-			"ER......",
-		}
-		spriteZ(egg, wing, -5, 9, { 6 }, { W = W, F = F, R = R, E = E })
-		spriteZ(egg, wing, -5, 9, { -7 }, { W = W, F = F, R = R, E = E })
-		egg:light(VOLCANO.eternal, 3, 18)
-		egg:particles("Embers", VOLCANO.gold, 14)
 	end,
 }
 
