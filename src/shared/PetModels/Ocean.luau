@@ -54,7 +54,6 @@ end
 
 Ocean.SeaTurtle = {
 	name = "Sea Turtle",
-	trueWedges = true,
 	skeleton = "LowSlung",
 	scale = 1,
 	draw = function(pet)
@@ -143,7 +142,6 @@ Ocean.SeaTurtle = {
 
 Ocean.Dolphin = {
 	name = "Dolphin",
-	trueWedges = true,
 	skeleton = "Swimmer",
 	gait = "Swim",
 	hover = 5,
@@ -212,7 +210,6 @@ Ocean.Dolphin = {
 
 Ocean.MantaRay = {
 	name = "Manta Ray",
-	trueWedges = true,
 	skeleton = "Swimmer",
 	gait = "Swim",
 	hover = 6,
@@ -296,7 +293,6 @@ Ocean.MantaRay = {
 
 Ocean.GreatShark = {
 	name = "Great Shark",
-	trueWedges = true,
 	skeleton = "Swimmer",
 	gait = "Swim",
 	hover = 3,
@@ -386,7 +382,6 @@ Ocean.GreatShark = {
 
 Ocean.Narwhal = {
 	name = "Narwhal",
-	trueWedges = true,
 	skeleton = "Swimmer",
 	gait = "Swim",
 	hover = 4,
@@ -487,7 +482,6 @@ Ocean.Narwhal = {
 
 Ocean.Hippocampus = {
 	name = "Hippocampus",
-	trueWedges = true,
 	skeleton = "Swimmer",
 	gait = "Swim",
 	hover = 3,
@@ -644,7 +638,6 @@ Ocean.Hippocampus = {
 
 Ocean.Kraken = {
 	name = "Kraken",
-	trueWedges = true,
 	skeleton = "Tentacled",
 	gait = "Crawl",
 	scale = 1,
@@ -852,7 +845,6 @@ Ocean.Kraken = {
 
 Ocean.Leviathan = {
 	name = "Leviathan",
-	trueWedges = true,
 	skeleton = "Serpent",
 	gait = "Swim",
 	scale = 1,

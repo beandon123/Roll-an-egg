@@ -1,11 +1,11 @@
 --!strict
--- Blocky pet models, in the same voxel style as the eggs. Each pet is built from limbs (Body, Head, legs, wings,
--- tail...) and each limb from blocks. A limb turns around its pivot, so the same few skeletons can share walk,
+-- Pet models. Each pet is built from limbs (Body, Head, legs, wings, tail...) and each limb from parts (blocks,
+-- wedges and balls) turned to any angle. A limb turns around its pivot, so the same few skeletons can share walk,
 -- hop and flap animations (see SKELETONS). The output is plain data with no Roblox objects, so the tests and the
 -- gallery (tools/egg-gallery.luau) can load it outside Studio; Shared/PetRig turns it into a rigged Model.
 --
--- Designs are drawn in voxels, facing +z, standing on y = 0:
---     x  left (+x) and right (-x) of the pet; a cell numbered x covers x to x + 1
+-- Designs are drawn in voxels (a unit of length, studs per voxel set by `scale`), facing +z, standing on y = 0:
+--     x  left (+x) and right (-x) of the pet
 --     y  up from the ground
 --     z  forward
 -- PetRig turns the pet round to face -Z, the way Roblox models face.
@@ -68,8 +68,6 @@ export type Model = {
 	scale: number,
 	-- For winged pets: how far each wing turns out to be spread for flight (see PetAnimations).
 	wingSpread: number,
-	-- Whether its wedges are placed in the game exactly as drawn (see Kit.Design.trueWedges).
-	trueWedges: boolean,
 	limbs: { Limb },
 	-- Where a rider sits, in voxels.
 	seat: { number },
@@ -82,10 +80,6 @@ export type Model = {
 	fires: { Fire },
 	-- Blocks not joined to the rest of the pet, which would float in the air. Should always be 0.
 	loose: number,
-	-- Pairs of differently coloured blocks with faces in the same place, which flicker in Roblox. Should be 0.
-	flicker: number,
-	-- Where the first few of those are, to help fix them.
-	flickerAt: { string },
 }
 
 local PetModels = {}
@@ -244,24 +238,15 @@ PetModels.SKELETONS = {
 
 local DEFAULT_MATERIAL = "SmoothPlastic"
 
--- Paint sits a hair outside the blocks it covers so it always draws on top. Paint over earlier paint on the same
--- limb (an eye on a cheek patch) sits a step further out, and paint right beside earlier paint sits at a different
--- depth from it, so no two paints ever share a surface and flicker.
-local PAINT_BASE = 0.03
-local PAINT_STEP = 0.02
-local PAINT_MAX = 0.15
-
-type Range = { number } -- { x0, y0, z0, x1, y1, z1 }, inclusive cell numbers
+type Range = { number } -- { x0, y0, z0, x1, y1, z1 }: the box round a part, in voxels
 
 type LimbBuild = {
 	name: string,
 	parent: string?,
 	pivot: { number },
 	boxes: { Box },
-	-- The cells each box covers (for a part at an angle, the cells round it).
+	-- The box round each part.
 	ranges: { Range },
-	-- Each paint so far and how many steps out it sits.
-	paints: { { range: Range, layer: number } },
 	fires: { Fire },
 }
 
@@ -272,135 +257,6 @@ local LimbBuilder = {}
 LimbBuilder.__index = LimbBuilder
 
 export type LimbBuilder = typeof(setmetatable({} :: { build: LimbBuild }, LimbBuilder))
-
-local function sorted(a: number, b: number): (number, number)
-	if a <= b then
-		return a, b
-	end
-	return b, a
-end
-
-local function addBox(
-	build: LimbBuild,
-	x0: number,
-	y0: number,
-	z0: number,
-	x1: number,
-	y1: number,
-	z1: number,
-	color: Color,
-	material: string?,
-	transparency: number?,
-	pad: number
-)
-	x0, x1 = sorted(x0, x1)
-	y0, y1 = sorted(y0, y1)
-	z0, z1 = sorted(z0, z1)
-	table.insert(build.boxes, {
-		x = (x0 + x1 + 1) / 2,
-		y = (y0 + y1 + 1) / 2,
-		z = (z0 + z1 + 1) / 2,
-		sx = x1 - x0 + 1 + pad * 2,
-		sy = y1 - y0 + 1 + pad * 2,
-		sz = z1 - z0 + 1 + pad * 2,
-		color = color,
-		material = material or DEFAULT_MATERIAL,
-		transparency = transparency or 0,
-	})
-	table.insert(build.ranges, { x0, y0, z0, x1, y1, z1 })
-end
-
--- A solid block covering cells x0..x1, y0..y1, z0..z1 (corners inclusive, in any order).
-function LimbBuilder.box(
-	self: LimbBuilder,
-	x0: number,
-	y0: number,
-	z0: number,
-	x1: number,
-	y1: number,
-	z1: number,
-	color: Color,
-	material: string?,
-	transparency: number?
-)
-	addBox(self.build, x0, y0, z0, x1, y1, z1, color, material, transparency, 0)
-end
-
--- Colour on the surface of blocks drawn before (eyes, noses, bellies): drawn a hair larger so it shows on top.
-function LimbBuilder.paint(
-	self: LimbBuilder,
-	x0: number,
-	y0: number,
-	z0: number,
-	x1: number,
-	y1: number,
-	z1: number,
-	color: Color,
-	material: string?
-)
-	x0, x1 = sorted(x0, x1)
-	y0, y1 = sorted(y0, y1)
-	z0, z1 = sorted(z0, z1)
-	-- Out past every paint it covers, and not at the depth of any paint it touches.
-	local above, beside = 0, {}
-	for _, earlier in self.build.paints do
-		local r = earlier.range
-		local overlaps, touches = true, true
-		for axis, low in { x0, y0, z0 } do
-			local high = ({ x1, y1, z1 })[axis]
-			if r[axis] > high or r[axis + 3] < low then
-				overlaps = false
-			end
-			if r[axis] > high + 1 or r[axis + 3] < low - 1 then
-				touches = false
-			end
-		end
-		if overlaps then
-			above = math.max(above, earlier.layer + 1)
-		elseif touches then
-			beside[earlier.layer] = true
-		end
-	end
-	local layer = above
-	while beside[layer] do
-		layer += 1
-	end
-	table.insert(self.build.paints, { range = { x0, y0, z0, x1, y1, z1 }, layer = layer })
-	local pad = math.min(PAINT_MAX, PAINT_BASE + PAINT_STEP * layer)
-	addBox(self.build, x0, y0, z0, x1, y1, z1, color, material, 0, pad)
-end
-
--- box and paint, plus a mirror copy on the other side of the pet (across x).
-function LimbBuilder.boxPair(
-	self: LimbBuilder,
-	x0: number,
-	y0: number,
-	z0: number,
-	x1: number,
-	y1: number,
-	z1: number,
-	color: Color,
-	material: string?,
-	transparency: number?
-)
-	self:box(x0, y0, z0, x1, y1, z1, color, material, transparency)
-	self:box(-1 - x0, y0, z0, -1 - x1, y1, z1, color, material, transparency)
-end
-
-function LimbBuilder.paintPair(
-	self: LimbBuilder,
-	x0: number,
-	y0: number,
-	z0: number,
-	x1: number,
-	y1: number,
-	z1: number,
-	color: Color,
-	material: string?
-)
-	self:paint(x0, y0, z0, x1, y1, z1, color, material)
-	self:paint(-1 - x0, y0, z0, -1 - x1, y1, z1, color, material)
-end
 
 -- The box round a part at an angle: from its centre, how far it reaches along each axis.
 local function reach(size: { number }, rotation: { number }, round: boolean): { number }
@@ -500,7 +356,6 @@ function PetBuilder.limb(self: PetBuilder, name: string, pivot: { number }, pare
 		pivot = pivot,
 		boxes = {},
 		ranges = {},
-		paints = {},
 		fires = {},
 	}
 	table.insert(self.limbs, build)
@@ -522,39 +377,14 @@ function PetBuilder.limbPair(
 	draw(left)
 	local rightParent = if parent then (string.gsub(parent, "Left", "Right")) else nil
 	local right = self:limb(rightName, { -pivot[1], pivot[2], pivot[3] }, rightParent)
-	-- Replay the left limb's blocks mirrored, keeping paint on top of blocks. A part at an angle is mirrored by
-	-- turning it the mirror-image way round; every shape is symmetrical across its own x, so it looks the same.
-	for index, range in left.build.ranges do
-		local box = left.build.boxes[index]
-		if box.rotation then
-			local r = box.rotation
-			local copy = table.clone(box)
-			copy.x = -box.x
-			copy.rotation = { r[1], -r[2], -r[3], -r[4], r[5], r[6], -r[7], r[8], r[9] }
-			addPart(right.build, copy)
-			continue
-		end
-		local pad = (box.sx - (range[4] - range[1] + 1)) / 2
-		addBox(
-			right.build,
-			-1 - range[1],
-			range[2],
-			range[3],
-			-1 - range[4],
-			range[5],
-			range[6],
-			box.color,
-			box.material,
-			box.transparency,
-			pad
-		)
-	end
-	for _, paint in left.build.paints do
-		local r = paint.range
-		table.insert(
-			right.build.paints,
-			{ range = { -1 - r[4], r[2], r[3], -1 - r[1], r[5], r[6] }, layer = paint.layer }
-		)
+	-- Replay the left limb's parts mirrored: each is turned the mirror-image way round; every shape is symmetrical
+	-- across its own x, so it looks the same.
+	for _, box in left.build.boxes do
+		local r = box.rotation or { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
+		local copy = table.clone(box)
+		copy.x = -box.x
+		copy.rotation = { r[1], -r[2], -r[3], -r[4], r[5], r[6], -r[7], r[8], r[9] }
+		addPart(right.build, copy)
 	end
 	for _, fire in left.build.fires do
 		local p = fire.position
@@ -602,54 +432,6 @@ local function joined(a: Range, b: Range): boolean
 		end
 	end
 	return touching <= 2
-end
-
--- Pairs of solid blocks of different looks whose faces lie on the same plane, facing the same way, and overlap.
--- Roblox cannot tell which to draw in front, so they flicker. Paint never counts: it always sits on top.
-local function countFlicker(pet: PetBuilder): (number, { string })
-	local solids: { { range: Range, look: string, limb: string } } = {}
-	for _, limb in pet.limbs do
-		for index, range in limb.ranges do
-			local box = limb.boxes[index]
-			-- Parts at an angle are left to the design to keep apart.
-			if box.rotation == nil and box.sx == range[4] - range[1] + 1 then
-				local look = `{box.color[1]},{box.color[2]},{box.color[3]},{box.material},{box.transparency}`
-				table.insert(solids, { range = range, look = look, limb = limb.name })
-			end
-		end
-	end
-	local count = 0
-	local where = {}
-	for i = 1, #solids do
-		for j = i + 1, #solids do
-			local a, b = solids[i], solids[j]
-			if a.look == b.look then
-				continue
-			end
-			local clash = false
-			for axis = 1, 3 do
-				local other1, other2 = axis % 3 + 1, (axis + 1) % 3 + 1
-				local function overlaps(o: number): boolean
-					return math.max(a.range[o], b.range[o]) < math.min(a.range[o + 3], b.range[o + 3]) + 1
-				end
-				if overlaps(other1) and overlaps(other2) then
-					if a.range[axis] == b.range[axis] or a.range[axis + 3] == b.range[axis + 3] then
-						clash = true
-					end
-				end
-			end
-			if clash then
-				count += 1
-				if #where < 5 then
-					table.insert(
-						where,
-						`{a.limb} {table.concat(a.range, ",")} and {b.limb} {table.concat(b.range, ",")}`
-					)
-				end
-			end
-		end
-	end
-	return count, where
 end
 
 -- Blocks not joined, through other blocks, to the first block of the Body.
@@ -787,7 +569,6 @@ function PetModels.get(kind: string): Model?
 		hover = (design.hover or 0) + gap,
 		scale = design.scale or PetModels.VOXEL,
 		wingSpread = design.wingSpread or 0,
-		trueWedges = design.trueWedges == true,
 		limbs = limbs,
 		seat = pet.seatPoint or { 0, high[2], 0 },
 		size = { high[1] - low[1], high[2] - low[2], high[3] - low[3] },
@@ -797,10 +578,7 @@ function PetModels.get(kind: string): Model?
 		aura = pet.auraInfo,
 		fires = fires,
 		loose = countLoose(pet),
-		flicker = 0,
-		flickerAt = {},
 	}
-	model.flicker, model.flickerAt = countFlicker(pet)
 	cache[kind] = model
 	return model
 end

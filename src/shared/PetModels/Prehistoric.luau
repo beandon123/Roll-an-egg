@@ -46,7 +46,6 @@ local Prehistoric: { [string]: Design } = {}
 
 Prehistoric.TRex = {
 	name = "T-Rex",
-	trueWedges = true,
 	skeleton = "Tyrant",
 	gait = "Stomp",
 	scale = 0.95,
@@ -298,7 +297,6 @@ Prehistoric.TRex = {
 
 Prehistoric.Mosasaurus = {
 	name = "Mosasaurus",
-	trueWedges = true,
 	skeleton = "Swimmer",
 	gait = "Swim",
 	hover = 8,
@@ -550,7 +548,6 @@ end
 
 Prehistoric.LunarDragon = {
 	name = "Lunar Dragon",
-	trueWedges = true,
 	skeleton = "Serpent",
 	gait = "Swim",
 	hover = 6,
@@ -845,7 +842,6 @@ Prehistoric.LunarDragon = {
 
 Prehistoric.Velociraptor = {
 	name = "Velociraptor",
-	trueWedges = true,
 	skeleton = "Theropod",
 	scale = 1,
 	draw = function(pet)
@@ -977,7 +973,6 @@ Prehistoric.Velociraptor = {
 
 Prehistoric.Pteranodon = {
 	name = "Pteranodon",
-	trueWedges = true,
 	skeleton = "Winged",
 	scale = 1,
 	draw = function(pet)
@@ -1088,7 +1083,6 @@ Prehistoric.Pteranodon = {
 
 Prehistoric.Triceratops = {
 	name = "Triceratops",
-	trueWedges = true,
 	skeleton = "Strider",
 	gait = "Stomp",
 	scale = 1,
@@ -1205,7 +1199,6 @@ Prehistoric.Triceratops = {
 
 Prehistoric.Stegosaurus = {
 	name = "Stegosaurus",
-	trueWedges = true,
 	skeleton = "Strider",
 	gait = "Stomp",
 	scale = 1,
@@ -1322,7 +1315,6 @@ Prehistoric.Stegosaurus = {
 
 Prehistoric.Brachiosaurus = {
 	name = "Brachiosaurus",
-	trueWedges = true,
 	skeleton = "Strider",
 	gait = "Stomp",
 	scale = 1.45,

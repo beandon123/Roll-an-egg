@@ -1,7 +1,6 @@
 --!strict
 -- The Jungle's pets: the Poison Dart Frog, Giant Leafcutter Ant, Giant Centipede, Hercules Beetle, Titan Anaconda,
--- Mantis Empress, Vine Hydra and Jade Temple Guardian. See PetModels/Designs for the style they are drawn in. Four
--- candidates the owner did not pick are in PetModels/Shelved.
+-- Mantis Empress, Vine Hydra and Jade Temple Guardian. See PetModels/Designs for the style they are drawn in.
 
 local Kit = require(script.Parent.Kit)
 local Segmented = require(script.Parent.Segmented)
@@ -44,7 +43,6 @@ local Jungle: { [string]: Design } = {}
 
 Jungle.PoisonDartFrog = {
 	name = "Poison Dart Frog",
-	trueWedges = true,
 	skeleton = "LowSlung",
 	gait = "Hop",
 	scale = 1,
@@ -161,7 +159,6 @@ Jungle.PoisonDartFrog = {
 
 Jungle.GiantLeafcutterAnt = {
 	name = "Giant Leafcutter Ant",
-	trueWedges = true,
 	skeleton = "ManyLegged",
 	scale = 1.2,
 	draw = function(pet)
@@ -243,7 +240,6 @@ Jungle.GiantLeafcutterAnt = {
 
 Jungle.GiantCentipede = {
 	name = "Giant Centipede",
-	trueWedges = true,
 	skeleton = "Serpent",
 	gait = "Crawl",
 	scale = 1,
@@ -337,7 +333,6 @@ Jungle.GiantCentipede = {
 
 Jungle.HerculesBeetle = {
 	name = "Hercules Beetle",
-	trueWedges = true,
 	skeleton = "ManyLegged",
 	gait = "Stomp",
 	scale = 1,
@@ -428,7 +423,6 @@ Jungle.HerculesBeetle = {
 
 Jungle.TitanAnaconda = {
 	name = "Titan Anaconda",
-	trueWedges = true,
 	skeleton = "Snake",
 	gait = "Slither",
 	scale = 1,
@@ -569,7 +563,6 @@ Jungle.TitanAnaconda = {
 
 Jungle.MantisEmpress = {
 	name = "Mantis Empress",
-	trueWedges = true,
 	skeleton = "ManyLegged",
 	scale = 1,
 	draw = function(pet)
@@ -767,7 +760,6 @@ end
 
 Jungle.VineHydra = {
 	name = "Vine Hydra",
-	trueWedges = true,
 	skeleton = "ThreeHeaded",
 	gait = "Stomp",
 	scale = 1,
@@ -1012,7 +1004,6 @@ Jungle.VineHydra = {
 
 Jungle.JadeTempleGuardian = {
 	name = "Jade Temple Guardian",
-	trueWedges = true,
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,

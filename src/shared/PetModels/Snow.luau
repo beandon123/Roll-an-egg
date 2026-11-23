@@ -44,7 +44,6 @@ local Snow: { [string]: Design } = {}
 
 Snow.SabertoothCat = {
 	name = "Sabertooth Cat",
-	trueWedges = true,
 	skeleton = "Beast",
 	gait = "Stomp",
 	scale = 1,
@@ -160,7 +159,6 @@ Snow.SabertoothCat = {
 
 Snow.FrostWolf = {
 	name = "Frost Wolf",
-	trueWedges = true,
 	skeleton = "Beast",
 	scale = 1,
 	draw = function(pet)
@@ -293,7 +291,6 @@ Snow.FrostWolf = {
 
 Snow.WoollyMammoth = {
 	name = "Woolly Mammoth",
-	trueWedges = true,
 	skeleton = "Strider",
 	gait = "Stomp",
 	scale = 1,
@@ -458,7 +455,6 @@ Snow.WoollyMammoth = {
 
 Snow.Yeti = {
 	name = "Yeti",
-	trueWedges = true,
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,
@@ -820,7 +816,6 @@ Snow.Yeti = {
 
 Snow.SnowHare = {
 	name = "Snow Hare",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	gait = "Hop",
 	scale = 1,
@@ -914,7 +909,6 @@ Snow.SnowHare = {
 
 Snow.ArcticFox = {
 	name = "Arctic Fox",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	scale = 1,
 	draw = function(pet)
@@ -1020,7 +1014,6 @@ Snow.ArcticFox = {
 
 Snow.Reindeer = {
 	name = "Reindeer",
-	trueWedges = true,
 	skeleton = "Strider",
 	scale = 1,
 	draw = function(pet)
@@ -1128,7 +1121,6 @@ Snow.Reindeer = {
 
 Snow.AuroraOwl = {
 	name = "Aurora Owl",
-	trueWedges = true,
 	skeleton = "Winged",
 	gait = "Waddle",
 	wingSpread = 1.35,

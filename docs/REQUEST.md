@@ -482,7 +482,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 
     Shelved for now (designed, out of the game): Frost Dragon and Magma Dragon (decided), plus the Hermit Crab,
     Fire Salamander (old Common egg), and Magma Toad eggs, whose rarities those zones no longer drop, and the
-    King Crab egg (replaced by the Great Shark), and the Eternal Phoenix egg and pet (replaced by the Lava Dragon).
+    King Crab egg (replaced by the Great Shark), and the Eternal Phoenix egg (replaced by the Lava Dragon; its pet
+    was deleted, 23 Nov 2026).
 
 ### Plot & Pen
 - [ ] 8 plots around the hub; assigned on join, released on leave; plots can't be raided (built: four fenced pens
@@ -674,8 +675,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
               the eggs; now all in the chunky showpiece style below (decided 23 Nov 2026)
         - [ ] Secret and Eternal pets are exceptionally detailed, well beyond every other pet (decided)
         - [ ] Where blocks on the grid are not enough, showpieces may use parts at any angle, wedges, egg shapes
-              (sphere meshes) and Roblox Fire, so they hold their detail at every pet size (decided; the Lava
-              and Lunar Dragons' wings and fire do, and the shelved Eternal Phoenix is built wholly from them)
+              (sphere meshes) and Roblox Fire, so they hold their detail at every pet size (decided; every pet is
+              now built wholly from them)
         - [ ] Flying animations for winged pets and dragons: Fly and a hovering idle (done for the owls, the
               Pteranodon and the Lava and Lunar Dragons)
         - [x] New looks for the Lava Dragon, T-Rex and Lava Golem in the style of the owner's reference screenshots
@@ -773,14 +774,16 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
                   `LavaGolemNew`), one file a zone in `PetModels/` (the `NewLooks` folder is gone); the old models
                   and the Meerkat's are deleted, and so is the admin panel's New looks list with its Both and New
                   buttons. Nothing changes for saves: pets are saved by name, and the names are the same
-            - [ ] The shelved pets, which no egg hatches and which were never part of the comparison (the Chameleon,
-                  Morpho Queen, Silverback King and Titan Beetle, and the Eternal Phoenix), are kept in the first
-                  style in `PetModels/Shelved.luau` (proposed: the owner may want them removed too)
+            - [x] The shelved pets, which no egg hatches and which were still in the first style (the Chameleon,
+                  Morpho Queen, Silverback King and Titan Beetle, and the Eternal Phoenix), deleted too (decided
+                  23 Nov 2026; built), with the voxel blocks, paint and sculpting tools only they used
+            - [ ] Their five eggs stay shelved, like the Frost and Magma Dragon eggs, though no pet is drawn for them
+                  now (proposed: the owner may want them removed too)
             - [ ] The Frost Wolf (Epic) keeps the light, drifting snow and icy aura of its new look, though glow and
                   auras are otherwise for Legendary and rarer pets (proposed: the owner approved the look)
         - [x] Wedges placed as drawn (decided 21 Nov 2026: not yet; settled 23 Nov 2026): every pet in the game now
-              places its wedges the way it is designed, as the old pets with back-to-front wedges are gone. Only the
-              shelved pets keep them
+              places its wedges the way it is designed, as the old pets with back-to-front wedges are gone (and
+              with the shelved pets, the switch between the two ways)
     - [ ] Pet portraits rendered in Blender for inventory, shop, and collection book icons
     - [ ] Built in batches that follow the roadmap
 - [ ] Map: hub (plaza with the start zone, Trails stall, Sell stall, fuse machine, the 8 plots across its back and

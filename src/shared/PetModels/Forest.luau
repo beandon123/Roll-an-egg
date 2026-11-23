@@ -40,7 +40,6 @@ local Forest: { [string]: Design } = {}
 
 Forest.MossStag = {
 	name = "Moss Stag",
-	trueWedges = true,
 	skeleton = "Strider",
 	scale = 1,
 	draw = function(pet)
@@ -240,7 +239,6 @@ Forest.MossStag = {
 
 Forest.Treant = {
 	name = "Treant",
-	trueWedges = true,
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,
@@ -474,7 +472,6 @@ Forest.Treant = {
 
 Forest.Squirrel = {
 	name = "Squirrel",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	gait = "Hop",
 	scale = 1,
@@ -567,7 +564,6 @@ Forest.Squirrel = {
 
 Forest.Bunny = {
 	name = "Bunny",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	gait = "Hop",
 	scale = 1,
@@ -650,7 +646,6 @@ Forest.Bunny = {
 
 Forest.Hedgehog = {
 	name = "Hedgehog",
-	trueWedges = true,
 	skeleton = "LowSlung",
 	scale = 1,
 	draw = function(pet)
@@ -749,7 +744,6 @@ Forest.Hedgehog = {
 
 Forest.Fox = {
 	name = "Fox",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	scale = 1,
 	draw = function(pet)
@@ -827,7 +821,6 @@ Forest.Fox = {
 
 Forest.Owl = {
 	name = "Owl",
-	trueWedges = true,
 	skeleton = "Winged",
 	gait = "Waddle",
 	wingSpread = 1.35,
@@ -941,7 +934,6 @@ Forest.Owl = {
 
 Forest.Bear = {
 	name = "Bear",
-	trueWedges = true,
 	skeleton = "Strider",
 	gait = "Stomp",
 	scale = 1,

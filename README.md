@@ -779,13 +779,12 @@ glint, and `glare`, narrow and glowing, for anything menacing), an `ankh`, `bran
 `spines` and `scutes`). Both build on the parts in `PetModels/Kit.luau` (`taper`, `blade`, `egg`, colours). Some pets
 carry Roblox `Fire` too: the Lava Dragon (ten flames), Cerberus, the Lava Golem, the Chimera, the Fire Salamander, the
 Volcano Tortoise and the Cinder Boar. `PetRig` builds the angled parts as turned parts, `WedgePart`s, parts with a
-sphere `SpecialMesh`, and small welded parts holding each `Fire`. Every pet sets `trueWedges`, so its wedges are placed
-exactly as drawn.
+sphere `SpecialMesh`, and small welded parts holding each `Fire`, every one, wedges included, placed exactly as drawn.
 
-The shelved pets, which no egg hatches, are kept in `PetModels/Shelved.luau`: the Jungle's four candidates the owner did
-not pick (the Chameleon, Morpho Queen, Silverback King and Titan Beetle) and the Eternal Phoenix. They are still in the
-first, sculpted style (`Kit.luau`'s `newSculpt`, `ellipsoid`, `rod`, `coat` and the rest, which only they use), and
-without `trueWedges` `PetRig` spins their parts half a turn as it always did, so one brought back would want redrawing.
+Only the pets the eggs hatch have models. The pets that were shelved in the first, sculpted style (the Jungle's four
+candidates the owner did not pick, the Chameleon, Morpho Queen, Silverback King and Titan Beetle, and the Eternal
+Phoenix) were deleted at the owner's request (23 Nov 2026), with the voxel blocks, paint and sculpting tools only they
+used. Their eggs are still shelved, so bringing one back would mean drawing its pet anew.
 
 What each pet looks like:
 
@@ -992,8 +991,7 @@ There are two kinds:
   and where they stand), and that every
   egg and pet model exists, is unique and has nothing floating loose, and that every egg stays within its part
   budget. Pets have none. Every level of pen is built and checked against its part budget, the gate and the egg
-  ground (`pens.spec`). Pets are also checked for the limbs their skeleton needs, and for differently coloured
-  blocks sharing a face (which flicker in Roblox).
+  ground (`pens.spec`). Pets are also checked for the limbs their skeleton needs and their least detail by rarity.
 - **Smoke tests** build the place with Rojo and run the real server and client scripts against a stand-in for
   Roblox Studio (`tests/studio.luau`). They catch misspelled properties and wiring mistakes. Purchases are tested
   by calling the game's own ProcessReceipt with made-up receipts. Each test's worlds are closed when it ends (their

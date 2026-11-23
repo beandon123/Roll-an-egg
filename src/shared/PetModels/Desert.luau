@@ -43,7 +43,6 @@ local Desert: { [string]: Design } = {}
 
 Desert.Sphinx = {
 	name = "Sphinx",
-	trueWedges = true,
 	skeleton = "Strider",
 	gait = "Stomp",
 	scale = 1,
@@ -230,7 +229,6 @@ Desert.Sphinx = {
 
 Desert.PharaohJackal = {
 	name = "Pharaoh Jackal",
-	trueWedges = true,
 	skeleton = "Strider",
 	scale = 1,
 	draw = function(pet)
@@ -398,7 +396,6 @@ Desert.PharaohJackal = {
 
 Desert.HornedLizard = {
 	name = "Horned Lizard",
-	trueWedges = true,
 	skeleton = "LowSlung",
 	gait = "Crawl",
 	scale = 1,
@@ -491,7 +488,6 @@ Desert.HornedLizard = {
 
 Desert.Armadillo = {
 	name = "Armadillo",
-	trueWedges = true,
 	skeleton = "LowSlung",
 	scale = 1,
 	draw = function(pet)
@@ -566,7 +562,6 @@ Desert.Armadillo = {
 
 Desert.FennecFox = {
 	name = "Fennec Fox",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	scale = 1,
 	draw = function(pet)
@@ -642,7 +637,6 @@ Desert.FennecFox = {
 
 Desert.Camel = {
 	name = "Camel",
-	trueWedges = true,
 	skeleton = "Strider",
 	gait = "Stomp",
 	scale = 1,
@@ -751,7 +745,6 @@ Desert.Camel = {
 
 Desert.GiantScorpion = {
 	name = "Giant Scorpion",
-	trueWedges = true,
 	skeleton = "ManyLegged",
 	scale = 1,
 	draw = function(pet)
@@ -835,7 +828,6 @@ Desert.GiantScorpion = {
 
 Desert.GoldenScarab = {
 	name = "Golden Scarab",
-	trueWedges = true,
 	skeleton = "ManyLegged",
 	scale = 1,
 	draw = function(pet)

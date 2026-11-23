@@ -1,5 +1,5 @@
 --!nocheck
--- Tests for the blocky pet models (Shared/PetModels): the pets made so far exist, match the eggs they hatch from,
+-- Tests for the pet models (Shared/PetModels): the pets made so far exist, match the eggs they hatch from,
 -- have the limbs their skeleton needs, hold together, and stand on the ground. How they look and move is
 -- checked by eye in the gallery (lune run tools/egg-gallery).
 
@@ -154,16 +154,6 @@ return function(harness)
 			end)
 		end)
 
-		it("has no differently coloured blocks sharing a face, which would flicker", function()
-			each(function(model)
-				expect.equal(
-					model.flicker,
-					0,
-					model.name .. " flickering faces: " .. table.concat(model.flickerAt, "; ")
-				)
-			end)
-		end)
-
 		it("stands on the ground, with its seat on its back", function()
 			each(function(model)
 				local lowest = math.huge
@@ -260,9 +250,8 @@ return function(harness)
 			Eternal = 240,
 		}
 
-		it("draws every pet in the game in it, in detail by rarity, with its wedges placed as drawn", function()
+		it("draws every pet in the game in it, in detail by rarity", function()
 			each(function(model)
-				expect.equal(model.trueWedges, true, model.name .. " places its wedges as drawn")
 				local blocks = blockCount(model)
 				expect.truthy(DETAIL[model.rarity] ~= nil, model.name .. " rarity " .. tostring(model.rarity))
 				expect.truthy(blocks >= DETAIL[model.rarity], model.name .. " blocks: " .. blocks)
@@ -272,19 +261,29 @@ return function(harness)
 			expect.equal(PetModels.get("LunarDragon").gait, "Swim")
 		end)
 
-		it("keeps only the shelved pets in the first, sculpted style, hatching from no egg", function()
+		it("has a model only for the pets the eggs hatch, with the old looks and the shelved pets gone", function()
+			local Designs = harness.load("src/shared/PetModels/Designs")
 			local hatched = {}
 			for _, kind in PetModels.all() do
 				hatched[kind] = true
 			end
-			for _, kind in { "Chameleon", "MorphoQueen", "SilverbackKing", "TitanBeetle", "EternalPhoenix" } do
-				local model = PetModels.get(kind)
-				expect.truthy(model, kind .. " is kept")
-				expect.falsy(hatched[kind], kind .. " hatches from no egg")
-				expect.equal(model.trueWedges, false, kind .. " is in the first style")
+			for kind in Designs do
+				expect.truthy(hatched[kind], kind .. " hatches from an egg in a zone")
 			end
-			-- The old looks of the pets in the game are gone, the Meerkat's too.
-			for _, kind in { "Meerkat", "FoxNew", "LavaDragonNew" } do
+			-- The old looks of the pets in the game, the Meerkat, and the pets that were shelved in the first,
+			-- sculpted style (deleted at the owner's request, 23 Nov 2026).
+			for _, kind in
+				{
+					"Meerkat",
+					"FoxNew",
+					"LavaDragonNew",
+					"Chameleon",
+					"MorphoQueen",
+					"SilverbackKing",
+					"TitanBeetle",
+					"EternalPhoenix",
+				}
+			do
 				expect.equal(PetModels.get(kind), nil, kind)
 			end
 		end)

@@ -52,7 +52,6 @@ local Volcano: { [string]: Design } = {}
 
 Volcano.LavaGolem = {
 	name = "Lava Golem",
-	trueWedges = true,
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,
@@ -249,7 +248,6 @@ Volcano.LavaGolem = {
 
 Volcano.LavaDragon = {
 	name = "Lava Dragon",
-	trueWedges = true,
 	skeleton = "Dragon",
 	gait = "Stomp",
 	scale = 1,
@@ -730,7 +728,6 @@ end
 
 Volcano.Cerberus = {
 	name = "Cerberus",
-	trueWedges = true,
 	skeleton = "ThreeHeaded",
 	gait = "Stomp",
 	scale = 1,
@@ -878,7 +875,6 @@ Volcano.Cerberus = {
 
 Volcano.Chimera = {
 	name = "Chimera",
-	trueWedges = true,
 	skeleton = "Beast",
 	gait = "Stomp",
 	scale = 1,
@@ -1101,7 +1097,6 @@ Volcano.Chimera = {
 
 Volcano.ObsidianGoat = {
 	name = "Obsidian Goat",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	gait = "Hop",
 	scale = 1,
@@ -1254,7 +1249,6 @@ Volcano.ObsidianGoat = {
 
 Volcano.CinderBoar = {
 	name = "Cinder Boar",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	gait = "Stomp",
 	scale = 1,
@@ -1357,7 +1351,6 @@ Volcano.CinderBoar = {
 
 Volcano.VolcanoTortoise = {
 	name = "Volcano Tortoise",
-	trueWedges = true,
 	skeleton = "Quadruped",
 	gait = "Stomp",
 	scale = 1,
@@ -1484,7 +1477,6 @@ Volcano.VolcanoTortoise = {
 
 Volcano.FireSalamander = {
 	name = "Fire Salamander",
-	trueWedges = true,
 	skeleton = "LowSlung",
 	gait = "Crawl",
 	scale = 2,

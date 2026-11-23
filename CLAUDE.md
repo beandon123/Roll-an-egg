@@ -19,8 +19,8 @@ truth:
   question naming the alternative. Record the answer as (decided) in `docs/REQUEST.md`.
 - After a change, tell them what to look for in a Studio play test. The automated tests cannot check physics,
   animation, input or how things look.
-- Retired content is **shelved, not deleted** (for example the shelved eggs and pets, and the Eternal Phoenix) so it
-  can come back later, unless the owner asks for it to be removed outright (as they did with the pets' old looks).
+- Retired content is **shelved, not deleted** (for example the shelved eggs) so it can come back later, unless the
+  owner asks for it to be removed outright (as they did with the pets' old looks and the shelved pets).
 
 ## How changes reach Studio
 
@@ -69,9 +69,9 @@ selene src tests
 - **Models are built from parts in code**: eggs in `src/shared/EggModels` in a blocky voxel style, pets in
   `src/shared/PetModels` in a chunky showpiece style (blocks turned to follow curves, drawn with
   `PetModels/Segmented` and `PetModels/Common`, one file a zone). No meshes beyond sphere meshes. The rarer the pet,
-  the more detail and glow; Secret and Eternal pets are the grandest. The pets' first, sculpted-voxel looks were
-  deleted at the owner's request (23 Nov 2026); only the shelved pets (`PetModels/Shelved.luau`) are still drawn
-  that way. Egg part budgets and each pet's least detail by rarity are enforced by the tests.
+  the more detail and glow; Secret and Eternal pets are the grandest. The pets' first, sculpted-voxel looks, and
+  the shelved pets still drawn that way, were deleted at the owner's request (23 Nov 2026). Egg part budgets and
+  each pet's least detail by rarity are enforced by the tests.
 - Preview pages for checking looks without Studio: `lune run tools/egg-gallery`, `tools/map-preview`,
   `tools/ui-preview`, `tools/rider-preview`.
 - `vendor/` (Fusion, ProfileStore) is copied in unchanged. Don't edit it.
