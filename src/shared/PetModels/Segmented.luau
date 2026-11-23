@@ -1,6 +1,6 @@
 --!strict
--- The toolkit for the new-look showpieces (PetModels/NewLooks): pets built the way the big glowing showpieces of
--- other Roblox games are, from chunky blocks turned to any angle rather than sculpted from voxels. Necks, bodies and
+-- The toolkit every pet in the game is drawn with (the zone files beside it): pets built the way the big glowing
+-- showpieces of other Roblox games are, from chunky blocks turned to any angle rather than sculpted from voxels. Necks, bodies and
 -- tails are chains of blocks following a curve, each block with a lighter cap along its top, a pale belly plate
 -- under it, glowing bands across it and a glowing fin on top; heads, legs and wings are blocks, wedges and plates at
 -- any angle. Rock is boulders and pillars tiled with slabs round a glowing core that shines through every gap.

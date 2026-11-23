@@ -1765,35 +1765,26 @@ return function(harness)
 			expect.truthy(fires >= 3, "flames: " .. fires)
 		end)
 
-		it("shows a pet and its new look side by side, the new one's wedges placed as drawn", function()
+		it("places a pet's wedges the way its design draws them, and has no old looks left to spawn", function()
 			local session = startServer()
 			local player, _, root = session:addPlayer(1, "Tester")
-			-- Facing down the runway (+Z): their right is -X.
+			-- Facing down the runway (+Z), so the pet faces back down -Z.
 			root.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(0, 13, -100), roblox.Vector3.new(0, 13, 0))
 			session:heartbeat(1 / 60)
-			local ok, message = admin(session, player, "ComparePets", { pet = "LavaDragon", mutation = "Gold" })
+			local ok, message = admin(session, player, "SpawnPet", { pet = "LavaDragon", mutation = "Gold" })
 			expect.truthy(ok, message)
-			expect.equal(message, "Old Gold Lava Dragon on the left, new look on the right.")
-			local folder = session:service("Workspace").AdminPets.ComparePets
-			local old, new = folder.LavaDragon, folder.LavaDragonNew
-			expect.truthy(
-				old.Root.CFrame.Position.X > new.Root.CFrame.Position.X,
-				"old on their left, new on their right"
-			)
-			for _, pet in { old, new } do
-				expect.truthy(pet.Root.CFrame.LookVector.Z < -0.99, pet.Name .. " faces them")
-				expect.equal(pet:GetAttribute("Variant"), "Gold")
-			end
+			local dragon = session:service("Workspace").AdminPets.LavaDragon
+			expect.equal(dragon:GetAttribute("Variant"), "Gold")
 
-			-- The new look's wedges point the way the design draws them.
+			-- Its wedges point the way the design draws them (turned to face the player, so x and z flip).
 			local PetModels = harness.load("src/shared/PetModels")
-			local design = PetModels.get("LavaDragonNew")
+			local design = PetModels.get("LavaDragon")
 			local checked = 0
 			for _, limb in design.limbs do
 				for index, box in limb.boxes do
 					if box.shape == "Wedge" and checked < 5 then
 						local r = box.rotation
-						local look = new[limb.name .. "Block" .. index].CFrame.LookVector
+						local look = dragon[limb.name .. "Block" .. index].CFrame.LookVector
 						expect.near(look.X, r[3], 1e-3, "wedge look x")
 						expect.near(look.Y, -r[6], 1e-3, "wedge look y")
 						expect.near(look.Z, r[9], 1e-3, "wedge look z")
@@ -1803,16 +1794,14 @@ return function(harness)
 			end
 			expect.equal(checked, 5)
 
-			-- Again replaces the pair; something with no new look (a new look itself) is refused.
-			admin(session, player, "ComparePets", { pet = "TRex" })
-			expect.equal(#session:service("Workspace").AdminPets:GetChildren(), 1)
-			expect.truthy(session:service("Workspace").AdminPets.ComparePets:FindFirstChild("TRexNew"))
-			ok, message = admin(session, player, "ComparePets", { pet = "FoxNew" })
+			-- The old looks, and the command that showed them beside the new, are gone.
+			ok, message = admin(session, player, "SpawnPet", { pet = "LavaDragonNew" })
 			expect.falsy(ok)
-			expect.equal(message, "That pet has no new look to compare.")
+			expect.equal(message, "That pet has no model.")
+			expect.falsy((admin(session, player, "ComparePets", { pet = "LavaDragon" })))
 		end)
 
-		it("shows the Prehistoric pets, the Lunar Dragon with starry wings and moonfire", function()
+		it("shows the Prehistoric pets, the Lunar Dragon a starry serpent of the sky holding moon pearls", function()
 			local session = startServer()
 			local player = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
@@ -1827,19 +1816,25 @@ return function(harness)
 				table.concat(names, ","),
 				"Brachiosaurus,LunarDragon,Mosasaurus,Pteranodon,Stegosaurus,TRex,Triceratops,Velociraptor"
 			)
-			local wedges, stars, fires = 0, 0, 0
-			for _, part in folder.LunarDragon:GetDescendants() do
+			local dragon = folder.LunarDragon
+			local wedges, pearls, glowing = 0, 0, 0
+			for _, part in dragon:GetDescendants() do
 				if part:IsA("WedgePart") then
 					wedges += 1
 				elseif part:IsA("SpecialMesh") and part.MeshType == roblox.Enum.MeshType.Sphere then
-					stars += 1
-				elseif part:IsA("Fire") then
-					fires += 1
+					pearls += 1
+				end
+				if part:IsA("BasePart") and part.Material == roblox.Enum.Material.Neon then
+					glowing += 1
 				end
 			end
-			expect.truthy(wedges > 20, "wedges in its wings: " .. wedges)
-			expect.truthy(stars >= 20, "stars on its wings: " .. stars)
-			expect.equal(fires, 3, "moonfire on its horns and tail")
+			expect.truthy(wedges > 20, "wedges in its mane, fins and horns: " .. wedges)
+			expect.truthy(pearls >= 2, "a moon pearl in each hand: " .. pearls)
+			expect.truthy(glowing >= 100, "glowing stars and moonlight: " .. glowing)
+			-- A serpent: its body in lengths, each a limb of its own so a ripple can run down it.
+			for _, limb in { "Segment1", "Segment2", "Tail" } do
+				expect.truthy(dragon:FindFirstChild(limb), "its " .. limb)
+			end
 			-- The T-Rex and the Mosasaurus have animated limbs too.
 			for _, name in { "TRex", "Mosasaurus" } do
 				local joints = 0

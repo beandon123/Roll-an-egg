@@ -1,11 +1,11 @@
 --!strict
--- What the new looks (PetModels/NewLooks) draw with besides the Segmented toolkit: bands, toes, flames, eyes, fur,
--- leaves and flowers, and patterns laid along the blocks of a chain (stripes, cracks, crystals, knobs, manes and
--- hanging fur). Everything is in the pet's own space, in studs (the new looks are drawn at scale 1).
+-- What the pets (the zone files beside this one) draw with besides the Segmented toolkit: bands, toes, flames, eyes,
+-- fur, leaves and flowers, and patterns laid along the blocks of a chain (stripes, cracks, crystals, knobs, manes and
+-- hanging fur). Everything is in the pet's own space, in studs (most pets are drawn at scale 1).
 -- Pure data (no Roblox APIs), like the rest of PetModels.
 
-local Kit = require(script.Parent.Parent.Kit)
-local Segmented = require(script.Parent.Parent.Segmented)
+local Kit = require(script.Parent.Kit)
+local Segmented = require(script.Parent.Segmented)
 
 type Vec = Kit.Vec
 type Color = Kit.Color

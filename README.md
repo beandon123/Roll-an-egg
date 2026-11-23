@@ -43,8 +43,9 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
   shipwrecks, obsidian crags). Eggs nobody is riding steer round them; riders have to steer clear themselves, or
   lose stamina and slow down. No obstacle or wall kills anyone.
 - Every zone has 8 eggs, each with its own blocky model built from parts (see below).
-- Blocky pet models for all 56 zone pets, rigged with joints so they can be animated and ridden (see below), every
-  zone's drawn in the showpiece style (sculpted voxels, glowing Neon, auras, with bloom in the lighting).
+- Blocky pet models for all 56 zone pets, rigged with joints so they can be animated and ridden (see below),
+  all drawn in the chunky showpiece style (blocks turned to follow curves, glowing Neon, auras, with bloom in the
+  lighting).
 - Players never walk on the runway. Walking past the start zone, or jumping off an egg, launches a floaty leap with
   3.5 seconds to land on an egg. Touching the runway first, or running out of time, kills you (back to your plot).
   Except on a pet: a pet carries you onto the runway and down it, and jumping off it there launches the same leap.
@@ -191,7 +192,7 @@ is listed in `src/server/Config/Admins.luau`. The server checks every command, s
 | Tab | What it does |
 | --- | --- |
 | Eggs | Pick a zone, then **Drop** any of its eggs on the runway or **Give** it to your inventory. Eggs drop in front of you (on the runway) or at the start of their zone. Drop a random egg, every egg of the zone, or clear the runway. |
-| Pets | Pick a zone and a mutation (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal), then **Spawn** any of the zone's pets next to you or **Give** it to your inventory, in that mutation. Stand all of the zone's pets in front of you (in that mutation too), or remove the ones you spawned. **New looks**: for each pet with a new look being tried out (the Lava Golem, Lava Dragon and T-Rex), **Both** stands the old pet on your left and its new look on your right, and **New** spawns just the new look. |
+| Pets | Pick a zone and a mutation (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal), then **Spawn** any of the zone's pets next to you or **Give** it to your inventory, in that mutation. Stand all of the zone's pets in front of you (in that mutation too), or remove the ones you spawned. |
 | Me | **Fly** (move to fly where the camera looks; Space or E to rise, Q or Ctrl to sink) at 40 to 320 studs a second. Walk speed. Stamina: Max x5, 10M, refill, and reset (back to 100 plus what you bought in the shop and trained). Dollars: add $1K, $1M or $1B, or reset to 0, and **Welcome back** (the offline earnings popup, as if you had been away an hour; nothing is saved in Studio, so a play test never shows it otherwise). Training stick: a tier down or up, the last tier, or clear the Max Stamina trained on it. What is in your inventory, clearing it, and **Hatch eggs now** (finishes every egg hatching in your pen). |
 | Events | Start or stop an **Egg Avalanche**. Close the runway now (night falls and the wall rises), or open it now (skipping the rest of a closure). |
 | Teleport | The hub, the **Model Showroom**, the end of the last zone, the start of any zone, or any other player. |
@@ -725,8 +726,7 @@ from it. Every pet has its model:
 - Desert: Fennec Fox, Armadillo, Horned Lizard, Camel, Giant Scorpion, Pharaoh Jackal, Sphinx, Golden Scarab (the
   Horned Lizard took the Meerkat's place and swapped rarities with the Fennec Fox: the Fennec egg is the Desert's
   Common egg, its ears painted on as Commons are plain, and the Sandy egg an Uncommon one that hatches the Horned
-  Lizard. It is drawn in the new style, below, and
-  has no older look; the Meerkat is shelved. Saves from before are brought up to date when they load
+  Lizard. The Meerkat's model went with the old looks. Saves from before are brought up to date when they load
   (`Hatchery.migrate`): Meerkats become Horned Lizards, in the collection too, and saved Sandy and Fennec eggs and the
   pets from them take their new rarities)
 - Snow: Snow Hare, Arctic Fox, Reindeer, Frost Wolf, Sabertooth Cat, Aurora Owl, Woolly Mammoth, Yeti
@@ -736,94 +736,104 @@ from it. Every pet has its model:
 - Volcano: Obsidian Goat, Cinder Boar, Volcano Tortoise, Fire Salamander, Chimera, Lava Golem, Cerberus, Lava Dragon
 - Prehistoric: Velociraptor, Pteranodon, Triceratops, Stegosaurus, Brachiosaurus, T-Rex, Mosasaurus, Lunar Dragon
 
-**The showpiece style.** Pets are drawn to look like the big showpiece pets of Roblox simulator games: part-built
-voxel models with real proportions, light baked into their colours (lighter tops, darker undersides), crisp angled
-claws, fangs, horns, quills and tufts of fur, and, the rarer they are, more that glows. Each zone has its own file
-beside `Designs.luau`: `PetModels/Forest.luau`, `PetModels/Desert.luau`, `PetModels/Snow.luau`,
-`PetModels/Jungle.luau`, `PetModels/Ocean.luau`, `PetModels/Volcano.luau` and `PetModels/Prehistoric.luau`:
+**The chunky style.** Every pet is drawn in the style of the big glowing showpieces of other Roblox games: chunky
+blocks turned to follow curves rather than voxels, necks, bodies and tails in segments with lighter caps and pale belly
+plates, glowing bands, fins, cracks and trims, and, the rarer the pet, more detail and more that glows. The commonest
+stay light (a player may own many); the Secret and Eternal pets and the Treant are the grandest. This replaced the
+pets' first models, sculpted from voxels, which were compared with it side by side in Studio and then removed (decided
+23 Nov 2026). Each zone has its own file beside `Designs.luau`: `PetModels/Forest.luau`, `PetModels/Desert.luau`,
+`PetModels/Snow.luau`, `PetModels/Jungle.luau`, `PetModels/Ocean.luau`, `PetModels/Volcano.luau` and
+`PetModels/Prehistoric.luau`. A few are drawn bigger than others of their rarity on purpose: the Fire Salamander
+(twice the scale), the Leafcutter Ant and the Brachiosaurus.
 
 | Rarity | Size (a player is 5 studs) | What glows |
 | --- | --- | --- |
-| Common, Uncommon | About a player's height | Nothing: natural animals with glossy eyes |
-| Rare | Taller than a player (the Owl, 9 studs; the Camel, 10) | A first touch: the Owl's eyes, the Camel's harness jewels |
-| Epic | Twice a player's height, long (the Bear, 14 studs long; the Giant Scorpion, 16; the Pteranodon's wings, 27 across) | Eyes and markings: the Bear's claw-mark runes and mushrooms, the Scorpion's eyes and venom, the Velociraptor's crest and sickle claws |
-| Legendary | Three times (the Moss Stag, 17 studs to its antler tips; the Pharaoh Jackal, 13; the Stegosaurus, 19 to the tips of its plates) | Eyes, markings and tips, a light, fireflies or sparkles, and an aura swirling at its feet: the Triceratops's eye-spotted frill, the Stegosaurus's plates rimmed in light |
-| Mythic | Three to five times (the Treant, 26 studs; the Sphinx, 18; the Woolly Mammoth, 17; the Brachiosaurus, 30) | All of that, more of it: the Treant's cracks and heart, the Sphinx's cracks, inscription and ankh, the Scarab's blazing sun disc, the Aurora Owl's aurora feathers, the Brachiosaurus's rows of lights and the glowing mushrooms in the moss on its back |
-| Secret | Five to eight times, colossal (the Yeti, 24 studs; the Kraken, 33 tall and 39 across; the Leviathan, 41 tall and 87 long; Cerberus, 32 tall; the T-Rex, 33 tall and 64 long; the Mantis Empress, 32 tall) | The most of all: the Yeti's crystal clusters; the Kraken's glowing veins, suckers and eyes under a gold crown with glowing gems, its writhing tentacles; the Leviathan's huge fanged maw, glowing portholes, glass fins and lure; Cerberus's three fire-maned heads; the T-Rex's glowing amber stripes and amber crystals, its jaws open on a glowing throat |
-| Eternal | Colossal (the Lava Dragon, 34 tall with wings spanning 65; the Lunar Dragon, 37 tall with wings spanning 67; the Mosasaurus, 83 long; the Vine Hydra, 36 tall; the Jade Temple Guardian, 45 to the tips of its plumes) | The Lava Dragon's lava glowing between obsidian scales, burning wings with glowing veins, fire in its jaws; the Lunar Dragon's starry scales and wings, glowing mane, crescent moon round its head and blue moonfire; the Mosasaurus's violet lights of the deep |
+| Common, Uncommon | About a player's height (the Bunny, 6 studs; the Hedgehog, 11 long; the Horned Lizard, 14 long and 9 wide) | A touch at most: the Squirrel's leaf-tipped tail, the Snow Hare's frosty ear tips, the Armadillo's gem, the Poison Dart Frog's spots |
+| Rare | Taller than a player (the Owl, 9 studs; the Camel, 11; the Reindeer, 17 to its antler tips) | A first touch: the Owl's huge eyes, the Reindeer's frost-tipped antlers, the Dolphin's stripe |
+| Epic | Twice a player's height, long (the Bear, 12 tall and 19 long; the Giant Centipede, 29 long; the Pteranodon's wings, 28 across) | Eyes and markings: the Bear's claw-mark runes and mushrooms, the Scorpion's turquoise sting, the Velociraptor's amber stripes and sickle claws. The Frost Wolf alone also has a light, drifting snow and an icy aura, a look the owner approved |
+| Legendary | Three times (the Moss Stag, 21 studs to its antler tips; the Pharaoh Jackal, 15; the Stegosaurus, 19 to the tips of its plates; the Fire Salamander, 47 long) | Eyes, markings and tips, a light, fireflies or sparkles, and an aura swirling at its feet: the Triceratops's eye-spotted frill, the Stegosaurus's plates glowing at their edges |
+| Mythic | Three to nine times (the Treant, 35 studs; the Sphinx, 22; the Woolly Mammoth, 20; the Brachiosaurus, 47 tall) | All of that, more of it: the Treant's cracks and heart, the Sphinx's cracks, inscriptions and ankh, the Scarab's blazing sun disc, the Aurora Owl's aurora feathers, the Lava Golem's lava through every crack |
+| Secret | Colossal (the Yeti, 27 studs; the Kraken, 31 tall and 39 across; the Leviathan, 41 tall and 88 long; Cerberus, 35 tall; the T-Rex, 32 tall and 72 long; the Mantis Empress, 30 tall) | The most of all: the Kraken's one great eye; the Leviathan's ribbon fins; Cerberus's three fire-wreathed heads; the T-Rex's orange tiger stripes and amber crystals |
+| Eternal | Colossal (the Lava Dragon, 42 tall with wings spanning 70; the Lunar Dragon, 94 long; the Mosasaurus, 102 long; the Vine Hydra, 35 tall; the Jade Temple Guardian, 49 tall) | The Lava Dragon's lava cracks, fire mane and white-hot fangs; the Lunar Dragon's starry scales, silver mane, moon pearls and crescent moon; the Mosasaurus's violet lights of the deep |
 
 The game's Lighting has a `BloomEffect` (named `Bloom`, set up by `MapService`), so Neon throws a soft halo the way
 it does round the showpiece pets of other games. Only light brighter than sunlit ground blooms. To try the game
 without it, delete `Lighting.Bloom` in Studio, or remove it from `MapService`.
 
 Every pet is rideable: a design sets where the rider sits (`pet:seat`), and the mount lifts the rider to it at any
-size. Pets bigger than about 10 studs are built from coarser cells (a design's `U`), so they keep their detail with
-fewer, larger blocks and build quickly: no Forest pet takes more than a second to build or has more than about 1,000
-blocks, and none in the game more than about 1,400. The size a pet hatches at (Tiny to Titanic) is not decided yet;
-the models are built to be scaled.
+size. Most pets have 50 to 300 parts; the grandest more (the Treant about 960, the Vine Hydra about 1,080, the most of
+any). The size a pet hatches at (Tiny to Titanic) is not decided yet; the models are built to be scaled.
 
-The drawing tools are in `src/shared/PetModels/Kit.luau`, shared by every design. `newSculpt` models each limb cell
-by cell out of rounded shapes (`ellipsoid`, and `rod` for tapering tubes such as necks, tails and tentacles, with
-`curl` for a spiral at the end), colours it by rules (`coat` for patterns like stripes, belly plates and lava seams,
-told which way the clay faces at each cell, so a pale belly ends cleanly, `patches` for soft patches of moss or
-grizzled fur, `cracks` for the seams between plates (lava glowing between plates of rock), `nearPath` for the pale
-fringe of a tail, `trace` for lines, and `bake` for the light from above), and packs it into as few blocks as it can.
-`surface` lists the cells on its outside with the way each faces, for setting quills, tufts of fur and moss over it.
-`crystal` and `crystalCluster` grow faceted shards of ice (or any gem), glowing at their points if a design asks.
-Thin details leave the grid altogether and are built from parts at any angle (`blade`, `taper` for points, `egg` for
-balls and eyes, `triangle` for a flat sheet such as a wing membrane or leaf, and `feather` for a banded feather),
-placed in the design's own units with `inUnits`, so horns, claws, fangs, wings, fins and eyes stay crisp however big
-a pet is shown. Some carry Roblox `Fire` too: the Lava Dragon's flames, the Lunar Dragon's blue moonfire, the
-Chimera's breath, the Volcano Tortoise's crater and the Fire Salamander's tail. (The Eternal Phoenix, built wholly
-from angled parts, is shelved for now, its design kept.) `PetRig` builds the angled parts as turned parts,
-`WedgePart`s, parts with a sphere `SpecialMesh`, and small welded parts holding each `Fire`.
-
-**New looks, to compare.** Every pet in the game has a second design in a newer style, kept beside the old one so the
-two can be compared before either is chosen (`PetModels/NewLooks/`, one file a zone, each design named after its pet
-with `New` on the end, such as `LavaGolemNew`, and the helpers they share in `NewLooks/Common.luau`). No egg hatches
-them; each names the pet it is a new look for (`newLookOf`), which gives it that pet's zone and rarity, and it keeps
-that pet's skeleton so it moves the same way, except the Lunar Dragon's, which is a different kind of dragon altogether.
-How much detail each has grows with its rarity: the commonest stay light (a player may own many), and the Secret and
-Eternal pets and the Treant are the grandest. Instead of sculpted voxels they are built the way the
-big glowing showpieces of other Roblox games are, from chunky blocks turned to follow curves, with the toolkit in
-`PetModels/Segmented.luau`: `chain` runs a neck, body or tail as a chain of blocks through a list of points, each block
-with a lighter cap on top, a pale belly plate underneath, glowing bands leaning forward like ribs, a glowing fin and
-side spikes; `seg`, `block`, `wedge`, `spike`, `plate`, `ball` and `horn` draw in a `frame` that can be moved, turned
-and grown, so a head is modelled straight, then tilted and sized into place; `plated` builds a limb of hewn rock over a
-glowing core that shows through the cracks; and `boulder` and `pillar` tile an egg shape or a tapering rod with slabs of
-rock round a glowing core, each slab tipped, sized and nudged a little so the glowing gaps between them wander like a
-web of cracks, some slabs cracked across, and a `pick` function colouring each slab (or leaving it out, for a hollow).
-`NewLooks/Common.luau` adds what the creatures share: fur as tapering strands (`tuft`, and along a chain `mane` and
-hanging `fringe`), `leaf`, `flower` and masses of `foliage`, layered `flame`s, eyes (`eye`, big with a glint, and
-`glare`, narrow and glowing, for anything menacing), an `ankh`, `branch`es, horns and tusks wound round a `spiral`,
-dangling vines (`tendril`), pairs of legs (`legPair`, with or without a shin limb) and jointed insect legs
+The drawing toolkit is `PetModels/Segmented.luau`: `chain` runs a neck, body or tail as a chain of blocks through a list
+of points, each block with a lighter cap on top, a pale belly plate underneath, glowing bands leaning forward like ribs,
+a glowing fin and side spikes; `seg`, `block`, `wedge`, `spike`, `plate`, `ball` and `horn` draw in a `frame` that can
+be moved, turned and grown, so a head is modelled straight, then tilted and sized into place; `plated` builds a limb of
+hewn rock over a glowing core that shows through the cracks; and `boulder` and `pillar` tile an egg shape or a tapering
+rod with slabs of rock round a glowing core, each slab tipped, sized and nudged a little so the glowing gaps between
+them wander like a web of cracks, some slabs cracked across, and a `pick` function colouring each slab (or leaving it
+out, for a hollow). `PetModels/Common.luau` adds what the creatures share: fur as tapering strands (`tuft`, and along a
+chain `mane` and hanging `fringe`), `leaf`, `flower` and masses of `foliage`, layered `flame`s, eyes (`eye`, big with a
+glint, and `glare`, narrow and glowing, for anything menacing), an `ankh`, `branch`es, horns and tusks wound round a
+`spiral`, dangling vines (`tendril`), pairs of legs (`legPair`, with or without a shin limb) and jointed insect legs
 (`insectLeg`), and patterns laid along a chain's blocks (`stripes` like a tiger's, `cracks` of light, `crystals`,
-`spines` and `scutes`). Each new look has features of its own, so it is not just a plainer copy of the style. A few
-differ from their old pet on purpose: the Fire Salamander's is twice as big, and the Leafcutter Ant's (its leaf gone)
-and the Brachiosaurus's are drawn bigger; `petModels.spec` lists these. The Horned Lizard, which replaced the Meerkat
-(too small for the game), is drawn in this style from the start, so it has no new look of its own. The new looks of the
-latest rounds:
+`spines` and `scutes`). Both build on the parts in `PetModels/Kit.luau` (`taper`, `blade`, `egg`, colours). Some pets
+carry Roblox `Fire` too: the Lava Dragon (ten flames), Cerberus, the Lava Golem, the Chimera, the Fire Salamander, the
+Volcano Tortoise and the Cinder Boar. `PetRig` builds the angled parts as turned parts, `WedgePart`s, parts with a
+sphere `SpecialMesh`, and small welded parts holding each `Fire`. Every pet sets `trueWedges`, so its wedges are placed
+exactly as drawn.
+
+The shelved pets, which no egg hatches, are kept in `PetModels/Shelved.luau`: the Jungle's four candidates the owner did
+not pick (the Chameleon, Morpho Queen, Silverback King and Titan Beetle) and the Eternal Phoenix. They are still in the
+first, sculpted style (`Kit.luau`'s `newSculpt`, `ellipsoid`, `rod`, `coat` and the rest, which only they use), and
+without `trueWedges` `PetRig` spins their parts half a turn as it always did, so one brought back would want redrawing.
+
+What each pet looks like:
 
 - **Forest**: a Squirrel with an acorn and a huge curling tail tipped with a glowing leaf; a Bunny with a crown of
   little flowers; a plump Hedgehog under rows of banded, cream-tipped quills laid like shingles, with a pointed cream
   face, an acorn and an oak leaf; a Fox with black socks, a white-tipped brush and a glowing leaf on its brow; a plump
-  barred Owl with huge glowing eyes; and a Bear built after the old one, its grizzled hump and mane, its head held low
-  and snarling, small amber eyes under a scowling brow, moss and glowing mushrooms on its back, glowing claw-mark runes
-  on its shoulders and long pale claws.
-- **Desert**: the Horned Lizard (the Meerkat's replacement, hatched in the game as it is), wide and low enough to
-  ride, with a crown of horns, spiny brows and a fringe of spikes down its flanks; an Armadillo banded in dark rings
-  with a glowing gem on its brow; a big-eared Fennec Fox in a gold collar; a Camel with a lapis saddle blanket, tassels
-  and a gold bridle; a menacing Giant Scorpion in amber and bronze with a sting glowing turquoise; and a grand Golden
-  Scarab inlaid with lapis, wings of gold, lapis and turquoise feathers spread wide, holding up a blazing sun disc.
+  barred Owl with huge glowing eyes; a Bear with a grizzled hump and mane, its head held low and snarling, small amber
+  eyes under a scowling brow, moss and glowing mushrooms on its back, glowing claw-mark runes on its shoulders and long
+  pale claws; a Moss Stag in warm brown segments, a moss mane and beard, a glowing vine with leaves down each flank, and
+  great antlers hung with moss and tipped with glowing leaves; and a grand Treant, a walking oak of bark plates split by
+  green light, a glowing heart in its chest, a scowling face, a crown of leaves in blossom on branches with glowing sap
+  knots, mossy shoulders trailing vines and flowers, twig fingers, and legs flaring into roots over the ground.
+- **Desert**: the Horned Lizard, wide and low enough to ride, with a crown of horns, spiny brows and a fringe of spikes
+  down its flanks; an Armadillo banded in dark rings with a glowing gem on its brow; a big-eared Fennec Fox in a gold
+  collar; a Camel with a lapis saddle blanket, tassels and a gold bridle; a menacing Giant Scorpion in amber and bronze
+  with a sting glowing turquoise; a Pharaoh Jackal, sleek black with a blue sheen, a stepped collar of gold, lapis and
+  turquoise, tall ears cuffed in gold, a golden cobra at its brow, gold-lined glowing eyes, and glowing ankhs on its
+  flanks; a Sphinx of dark weathered sandstone with turquoise light through the cracks, the striped headdress and beard
+  of a pharaoh, a cobra with its hood flared and eyes alight, a calm, stern face (level eyes, a straight brow, a closed
+  mouth), great wings of gold, lapis and turquoise raised up and back, a glowing ankh and inscriptions; and a grand
+  Golden Scarab inlaid with lapis, wings of gold, lapis and turquoise feathers spread wide, holding up a blazing sun
+  disc.
 - **Snow**: a Snow Hare with frost glowing at its ear tips and whiskers; an Arctic Fox with a gem of ice on its brow; a
-  Reindeer with frost-tipped antlers and a red-and-gold harness of bells; and an Aurora Owl whose feathers fade into the
-  glowing colours of the aurora, a crest of stars on its brow.
+  Reindeer with frost-tipped antlers and a red-and-gold harness of bells; a Frost Wolf, a pale coat under a slate
+  saddle, a thick mane, a dark mask round glowing eyes with frost markings, a snarl, ice crystals and ice claws, and a
+  great bushy tail; a front-heavy Sabertooth Cat, navy-striped silver-blue, long flat sabres frosted at the tips, a rune
+  on its brow, ice-crystal armour, and claws of ice; an Aurora Owl whose feathers fade into the glowing colours of the
+  aurora, a crest of stars on its brow; a Woolly Mammoth, long hanging wool capped with snow, a domed head, a curling
+  trunk, huge tusks banded with glowing frost runes, and ice crystals on its back; and a grand, menacing Yeti, hunched,
+  its head thrust low and forward, a rounded barrel of a body under a shaggy coat of white fur hanging in rows, icicles
+  at its hem, a navy chest following its curve, a scarred navy face like a great ape's (a heavy brow under a fringe of
+  fur, narrow icy eyes, high cheekbones, a broad flat nose, a snarling muzzle with two fangs above and two below and ice
+  glowing in its throat, short tusks and a white beard), ram's horns tipped with ice, ice cuffs on its forearms, and
+  great hands hanging near the ground the way real ones hang, palms turned in towards its legs, knuckles along the
+  outside, a thumb in front and four thick fingers curling in under them, each claw of ice hooking down.
 - **Jungle**: a glossy blue Poison Dart Frog spotted in black (some spots glowing), with bulging eyes, a wide mouth
   and round toe pads; a Leafcutter Ant with jagged mandibles and no leaf; a Giant Centipede whose every plate is clearly
   its own (red in two tones, a dark band and joint behind each, a gold stripe, turquoise spots, yellow and orange legs);
   a Hercules Beetle with its great horns and a spotted olive-gold shell; a coiled Titan Anaconda ringed in black with
-  glowing gold spots, moss and ferns, its thick neck tapering evenly through its coils to its tail; and a grand orchid
-  Mantis Empress in pink and white trimmed in gold, a gown of great petals, raptorial arms spiked in gold.
+  glowing gold spots, moss and ferns, its thick neck tapering evenly through its coils to its tail; a grand orchid
+  Mantis Empress in pink and white trimmed in gold, a gown of great petals, raptorial arms spiked in gold; a grand Vine
+  Hydra, a bulb of bark wrapped in spiralling vines with leaves, seed pods and orchids, vines trailing from it, giant
+  leaves round its foot, a crown of huge red petals that a rider sits in, three flytrap heads glowing red inside on long
+  necks that wind like vines, leaves and dangling tendrils on them, each head tilted its own way, root legs, and a tail
+  ending in a bud; and a grand, bulky Jade Temple Guardian, a hulking jade idol hunched forward, its head resting on a
+  gold collar between huge spiked shoulders, a calm, strong face (level jade eyes under a straight heavy brow, a closed
+  mouth), a gold sun disc between broad chest plates, obsidian spikes on its back, shoulders and knees, fists and feet
+  of carved stone with no claws, a stepped headdress fanned with feathers, gold ear spools, vines and orchids.
 - **Ocean**: a Sea Turtle with a closed shell carrying coral, a starfish and a pearl; a Dolphin with a glowing stripe; a
   Manta Ray patterned in glowing chevrons; a scarred Great Shark with a long tapering snout and a gaping mouth of teeth
   under it; a Narwhal with a tusk wound in light; a Hippocampus with a mane of glowing fins and a curling fish's tail; a
@@ -831,72 +841,28 @@ latest rounds:
   grand Leviathan rearing its dragon's head high, ribbon fins all along its back.
 - **Volcano**: an Obsidian Goat split by lava, with a coat and mane of obsidian shards, a crystal crest, a lava blaze
   and lava-ringed horns; a Cinder Boar with a crest of fire and lava-tipped tusks; a Volcano Tortoise whose shell is a
-  volcano, lava running down from its burning crater; and a Fire Salamander, twice as big, spotted in glowing orange
-  down its back and flanks, with flames down its back and glowing glands behind its eyes.
+  volcano, lava running down from its burning crater; a Fire Salamander, twice as big, spotted in glowing orange down its
+  back and flanks, with flames down its back and glowing glands behind its eyes; a Chimera, a tawny lion with a mane of
+  living fire and jaws open on flames, a black goat's head with spiral horns and violet eyes rising from its haunches,
+  and a rearing serpent for a tail; a Lava Golem, the shape of the game's first golem and its face (none), in slabs of
+  basalt with lava through every crack; a grand Cerberus, three hounds' heads each wreathed in fire, glaring and fanged,
+  with spiked iron collars trailing broken chain, on a charcoal body split by lava, with obsidian spines, molten claws
+  and a tail of fire; and a menacing Lava Dragon, dark crimson split by lava, a fire mane, volcanoes on its hips, a long
+  cruel head with narrow glaring eyes under spiked brows, a nose horn, a curling horn crown, jaws gaping on white-hot
+  fangs, spikes down its jaw, and deeply scalloped wings.
 - **Prehistoric**: a feathered Velociraptor striped in glowing amber with glowing sickle claws; a Pteranodon with
   amber-veined wings and a crest edged in light; a Triceratops with a spiked frill bearing glowing eye-spots; a
-  Stegosaurus with plates all along its back and tail, glowing at their edges; and a Brachiosaurus half as big again,
-  with amber crystals up its neck, the whole neck swaying with its head.
-
-The earlier rounds' new looks:
-
-- **Moss Stag**: warm brown segments, a moss mane and beard, a glowing vine with leaves down each flank, and great
-  antlers hung with moss and tipped with glowing leaves.
-- **Treant** (built grand): a walking oak of bark plates split by green light, a glowing heart in its chest, a scowling
-  face, a crown of leaves in blossom on branches with glowing sap knots, mossy shoulders trailing vines and flowers,
-  twig fingers, and legs flaring into roots over the ground.
-- **Pharaoh Jackal**: sleek black with a blue sheen, a stepped collar of gold, lapis and turquoise, tall ears cuffed in
-  gold, a golden cobra at its brow, gold-lined glowing eyes, and glowing ankhs on its flanks.
-- **Sphinx**: dark weathered sandstone with turquoise light through the cracks, the striped headdress and beard of a
-  pharaoh, a cobra with its hood flared and eyes alight, a calm, stern face (level eyes, a straight brow, a closed
-  mouth), great wings of gold, lapis and turquoise raised up and back, a glowing ankh and inscriptions.
-- **Frost Wolf**: a pale coat under a slate saddle, a thick mane, a dark mask round glowing eyes with frost markings, a
-  snarl, ice crystals and ice claws, and a great bushy tail.
-- **Sabertooth Cat**: front-heavy, navy-striped silver-blue, long flat sabres frosted at the tips, a rune on its brow,
-  ice-crystal armour, and claws of ice.
-- **Woolly Mammoth**: long hanging wool capped with snow, a domed head, a curling trunk, huge tusks banded with
-  glowing frost runes, and ice crystals on its back.
-- **Yeti** (grand, made menacing): hunched, its head thrust low and forward, a rounded barrel of a body under a
-  shaggy coat of white fur hanging in rows, icicles at its hem, a navy chest following its curve, a scarred navy face
-  scowling over narrow icy eyes, a face like a great ape's (a heavy brow under a fringe of fur, high cheekbones, a broad
-  flat nose, a snarling muzzle with two fangs above and two below and ice glowing in its throat, short tusks and a
-  white beard), ram's horns tipped with ice, ice cuffs on its forearms, and great hands hanging near the ground the way
-  real ones hang, palms turned in towards its legs, knuckles along the outside, a thumb in front and four thick
-  fingers curling in under them, each claw of ice hooking down.
-- **Vine Hydra** (grand, loosened up): a bulb of bark wrapped in spiralling vines with leaves, seed pods and orchids,
-  vines trailing from it, giant leaves round its foot, a crown of huge red petals that a rider sits in, three flytrap
-  heads glowing red inside on long necks that wind like vines, leaves and dangling tendrils on them, each head tilted
-  its own way, the middle neck belonging to its head so the whole neck sways, root legs, and a tail ending in a bud.
-- **Jade Temple Guardian** (grand, bulky): a hulking jade idol hunched forward, its head resting on a gold collar
-  between huge spiked shoulders, a calm, strong face (level jade eyes under a straight heavy brow, a closed mouth), a
-  gold sun disc between broad chest plates, obsidian spikes on its back, shoulders and knees, fists and feet of carved
-  stone with no claws, a stepped headdress fanned with feathers, gold ear spools, vines and orchids.
-- **Chimera**: a tawny lion with a mane of living fire and jaws open on flames, a black goat's head with spiral horns
-  and violet eyes rising from its haunches, and a rearing serpent for a tail.
-- **Lava Golem**: the old golem's shape and face (none) in slabs of basalt with lava through every crack.
-- **Cerberus** (grand): three hounds' heads, each wreathed in fire, glaring and fanged, with spiked iron collars
-  trailing broken chain, on a charcoal body split by lava, with obsidian spines, molten claws and a tail of fire.
-- **Lava Dragon** (made menacing): dark crimson split by lava, a fire mane, volcanoes on its hips, a long cruel head
-  with narrow glaring eyes under spiked brows, a nose horn, a curling horn crown, jaws gaping on white-hot fangs, spikes
-  down its jaw, and deeply scalloped wings.
-- **T-Rex** (made menacing): near-black with glowing orange tiger stripes, fiery amber crystals, a skull carried low and
-  crested with dark horns, narrow red eyes under horned brows, three claw scars, jaws gaping on great teeth, and a stiff
-  tail ending in a crystal.
-- **Mosasaurus** (grand): a deep sea-blue sea monster swimming through the air, violet chevrons and lines of light down
-  it with glowing spots, a ridge of spines glowing at their points, a long crocodile skull agape on rows of teeth, great
-  paddles edged in light, and a tail bending down into a tall glowing fin.
-- **Lunar Dragon** (grand, a new kind of dragon): no wings and no hind legs, a serpent of the night sky (the `Serpent`
-  skeleton, swimming through the air) coiling in waves, starry midnight scales, a silver mane all along it, violet
-  ribbon fins, moonstone crystals, crescent-moon horns, long glowing whiskers, a crescent moon rising behind its head,
-  two clawed arms each holding a glowing moon pearl, and a crescent blade of moonlight on its tail.
-
-Spawn them in Studio from the admin panel (Pets tab, **New looks**), or see them on the preview page with
-`lune run tools/pet-preview --new-looks` (then open `tools/out/pet-preview.html`).
-
-`PetRig` has always placed the older designs' angled parts spun half a turn about their own up. Blocks and balls look
-the same either way, but wedges come out back to front in the game (wing webs show as jagged shards, claws and teeth
-slope the wrong way), though the preview pages draw them as designed. The new looks set `trueWedges`, so their wedges
-are placed exactly as drawn; the older pets were left as they are so they keep the look they have in the game.
+  Stegosaurus with plates all along its back and tail, glowing at their edges; a Brachiosaurus half as big again, with
+  amber crystals up its neck, the whole neck swaying with its head; a menacing T-Rex, near-black with glowing orange
+  tiger stripes, fiery amber crystals, a skull carried low and crested with dark horns, narrow red eyes under horned
+  brows, three claw scars, jaws gaping on great teeth, and a stiff tail ending in a crystal; a grand Mosasaurus, a deep
+  sea-blue sea monster swimming through the air, violet chevrons and lines of light down it with glowing spots, a ridge
+  of spines glowing at their points, a long crocodile skull agape on rows of teeth, great paddles edged in light, and a
+  tail bending down into a tall glowing fin; and a grand Lunar Dragon, a different kind of dragon: no wings and no hind
+  legs, a serpent of the night sky (the `Serpent` skeleton, swimming through the air) coiling in waves, starry midnight
+  scales, a silver mane all along it, violet ribbon fins, moonstone crystals, crescent-moon horns, long glowing
+  whiskers, a crescent moon rising behind its head, two clawed arms each holding a glowing moon pearl, and a crescent
+  blade of moonlight on its tail.
 
 Rare pets give off light and particles (`pet:light`, `pet:particles`: sparkles, embers, bubbles, snow, or fireflies
 that blink as they drift), and the rarest an aura (`pet:aura`): wisps of light winding up from a ring round their

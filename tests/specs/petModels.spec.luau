@@ -175,7 +175,13 @@ return function(harness)
 						lowest = math.min(lowest, low[2])
 					end
 				end
-				expect.near(lowest, 0, 0.2, model.name .. " feet on the ground")
+				if model.hover > 0 then
+					-- A swimmer floats off the ground, nothing of it dipping into it.
+					expect.truthy(lowest + model.hover > 0 and lowest < 1, `{model.name} floats: {lowest}`)
+				else
+					-- Feet on the ground: claws and the tips of insects' legs may dig into it a little.
+					expect.truthy(lowest > -1.5 and lowest < 0.2, `{model.name} feet on the ground: {lowest}`)
+				end
 				-- The seat is on top of the pet, roughly over its middle.
 				expect.truthy(model.seat[2] > model.size[2] * 0.3, model.name .. " seat height")
 				expect.truthy(math.abs(model.seat[1]) < 1, model.name .. " seat is centred")
@@ -214,49 +220,34 @@ return function(harness)
 			end)
 		end)
 
+		-- Pets below Legendary that glow anyway, in a look the owner approved: the Frost Wolf (Epic), in frost light
+		-- and drifting snow with an icy aura.
+		local GLOWS_EARLY = { FrostWolf = true }
+
 		it("makes Legendary and rarer pets glow, and Mythic and rarer sparkle", function()
-			each(function(model)
+			each(function(model, kind)
 				local order = Rarities.Info[model.rarity].order
-				expect.equal(model.light ~= nil, order >= 5, model.name .. " light")
+				expect.equal(model.light ~= nil, order >= 5 or GLOWS_EARLY[kind] == true, model.name .. " light")
 				-- Legendary pets may give off particles too (the Moss Stag's fireflies); Mythic and rarer always do.
 				if order >= 6 then
 					expect.truthy(model.particles ~= nil, model.name .. " particles")
-				elseif order < 5 then
+				elseif order < 5 and not GLOWS_EARLY[kind] then
 					expect.equal(model.particles, nil, model.name .. " particles")
 				end
 			end)
 		end)
 
 		it("gives only Legendary and rarer pets an aura round their feet", function()
-			each(function(model)
+			each(function(model, kind)
 				if model.aura then
-					expect.truthy(Rarities.Info[model.rarity].order >= 5, model.name .. " aura")
+					expect.truthy(Rarities.Info[model.rarity].order >= 5 or GLOWS_EARLY[kind], model.name .. " aura")
 				end
 			end)
 		end)
 	end)
 
-	describe("New looks (PetModels/NewLooks)", function()
-		it(
-			"gives every older pet in the game a new look, listed in the order of their eggs, each named after its pet",
-			function()
-				local list, wanted = {}, {}
-				for _, pair in PetModels.newLooks() do
-					table.insert(list, pair.old)
-					expect.equal(pair.new, pair.old .. "New")
-				end
-				-- A pet drawn in the new style from the start (the Horned Lizard) has no older look to compare.
-				for _, kind in PetModels.all() do
-					if not PetModels.get(kind).trueWedges then
-						table.insert(wanted, kind)
-					end
-				end
-				expect.equal(table.concat(list, ","), table.concat(wanted, ","))
-				expect.truthy(PetModels.get("HornedLizard").trueWedges, "the Horned Lizard is in the new style")
-			end
-		)
-
-		-- The least detail a new look may have: more the rarer the pet, so the rarest are the grandest while the
+	describe("The chunky style every pet is drawn in", function()
+		-- The least detail a pet may have: more the rarer the pet, so the rarest are the grandest while the
 		-- commonest (of which a player may own many) stay light.
 		local DETAIL = {
 			Common = 30,
@@ -269,57 +260,37 @@ return function(harness)
 			Eternal = 240,
 		}
 
-		-- The owner asked for the Lunar Dragon's new look to be a different kind of dragon: a serpent of the sky that
-		-- swims through the air, so it has a skeleton (and a way of moving) of its own.
-		local RESHAPED = { LunarDragonNew = { skeleton = "Serpent", gait = "Swim" } }
+		it("draws every pet in the game in it, in detail by rarity, with its wedges placed as drawn", function()
+			each(function(model)
+				expect.equal(model.trueWedges, true, model.name .. " places its wedges as drawn")
+				local blocks = blockCount(model)
+				expect.truthy(DETAIL[model.rarity] ~= nil, model.name .. " rarity " .. tostring(model.rarity))
+				expect.truthy(blocks >= DETAIL[model.rarity], model.name .. " blocks: " .. blocks)
+			end)
+			-- The Lunar Dragon is a serpent of the sky that swims through the air (the owner's choice).
+			expect.equal(PetModels.get("LunarDragon").skeleton, "Serpent")
+			expect.equal(PetModels.get("LunarDragon").gait, "Swim")
+		end)
 
-		-- How much bigger or smaller than its old pet a new look may be (tall and long): about the same, so riding it
-		-- feels the same, except where the owner asked otherwise (the Fire Salamander, twice as big).
-		local SIZES = { FireSalamanderNew = { 0.8, 2.4 } }
-
-		it("builds each new look whole, on its pet's skeleton, zone and rarity, hatching from no egg", function()
+		it("keeps only the shelved pets in the first, sculpted style, hatching from no egg", function()
 			local hatched = {}
 			for _, kind in PetModels.all() do
 				hatched[kind] = true
 			end
-			for _, pair in PetModels.newLooks() do
-				local old, new = PetModels.get(pair.old), PetModels.get(pair.new)
-				expect.truthy(new, pair.new)
-				expect.falsy(hatched[pair.new], pair.new .. " hatches from no egg")
-				local shape = RESHAPED[pair.new] or { skeleton = old.skeleton, gait = old.gait }
-				expect.equal(new.skeleton, shape.skeleton, pair.new .. " skeleton")
-				expect.equal(new.gait, shape.gait, pair.new .. " gait")
-				expect.equal(new.zone, old.zone, pair.new .. " zone")
-				expect.equal(new.rarity, old.rarity, pair.new .. " rarity")
-				expect.equal(new.loose, 0, pair.new .. " loose blocks")
-				expect.equal(new.flicker, 0, pair.new .. " flickering faces")
-				expect.equal(new.trueWedges, true, pair.new .. " places its wedges as drawn")
-				expect.equal(old.trueWedges, false, pair.old .. " keeps the old wedges")
-				local wanted = PetModels.SKELETONS[new.skeleton]
-				expect.equal(#new.limbs, #wanted, pair.new .. " limb count")
-				local blocks = 0
-				for _, limb in new.limbs do
-					expect.truthy(table.find(wanted, limb.name), pair.new .. " " .. limb.name)
-					expect.truthy(#limb.boxes > 0, pair.new .. " " .. limb.name .. " has blocks")
-					blocks += #limb.boxes
-				end
-				expect.truthy(DETAIL[new.rarity] ~= nil, pair.new .. " rarity " .. tostring(new.rarity))
-				expect.truthy(blocks >= DETAIL[new.rarity], pair.new .. " blocks: " .. blocks)
-				-- About as big as the pet it is a new look for (see SIZES).
-				local range = SIZES[pair.new] or { 0.8, 1.9 }
-				for axis = 2, 3 do
-					local ratio = (new.size[axis] * new.scale) / (old.size[axis] * old.scale)
-					expect.truthy(
-						ratio > range[1] and ratio < range[2],
-						pair.new .. " size along " .. axis .. ": " .. ratio
-					)
-				end
-				expect.truthy(new.seat[2] > 0, pair.new .. " seat")
+			for _, kind in { "Chameleon", "MorphoQueen", "SilverbackKing", "TitanBeetle", "EternalPhoenix" } do
+				local model = PetModels.get(kind)
+				expect.truthy(model, kind .. " is kept")
+				expect.falsy(hatched[kind], kind .. " hatches from no egg")
+				expect.equal(model.trueWedges, false, kind .. " is in the first style")
+			end
+			-- The old looks of the pets in the game are gone, the Meerkat's too.
+			for _, kind in { "Meerkat", "FoxNew", "LavaDragonNew" } do
+				expect.equal(PetModels.get(kind), nil, kind)
 			end
 		end)
 	end)
 
-	describe("Segmented (the new looks' toolkit)", function()
+	describe("Segmented (the pets' toolkit)", function()
 		local Segmented = harness.load("src/shared/PetModels/Segmented")
 
 		local function near(a, b, label)

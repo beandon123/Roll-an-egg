@@ -716,8 +716,7 @@ function PetModels.get(kind: string): Model?
 	if design == nil then
 		return nil
 	end
-	local places = hatchPlaces()
-	local place = places[kind] or (if design.newLookOf then places[design.newLookOf] else nil)
+	local place = hatchPlaces()[kind]
 	local rarity = if place then place.rarity else "Common"
 
 	local pet = newPet()
@@ -841,28 +840,6 @@ function PetModels.describe(kind: string): { name: string }?
 		return nil
 	end
 	return { name = design.name }
-end
-
--- The new looks being tried out (PetModels/NewLooks), each with the pet it is a new look for, in the order their
--- pets' eggs appear in the zones: { { old = "LavaGolem", new = "LavaGolemNew" }, ... }.
-function PetModels.newLooks(): { { old: string, new: string } }
-	local order = {}
-	for index, kind in PetModels.all() do
-		order[kind] = index
-	end
-	local list = {}
-	for kind, design in Designs do
-		if design.newLookOf and order[design.newLookOf] then
-			table.insert(list, { old = design.newLookOf, new = kind })
-		end
-	end
-	table.sort(list, function(a, b)
-		if a.old ~= b.old then
-			return order[a.old] < order[b.old]
-		end
-		return a.new < b.new
-	end)
-	return list
 end
 
 -- The pet that hatches from an egg (its design name), or nil.

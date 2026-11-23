@@ -343,40 +343,6 @@ local function eggsTab(scope, run: Run)
 	}
 end
 
--- A row for each pet with a new look being tried out (PetModels/NewLooks): Both spawns the old and the new side by
--- side, New spawns only the new; each in the mutation picked.
-local function newLookRows(scope, run: Run)
-	local rows = {}
-	for index, pair in PetModels.newLooks() do
-		local about = PetModels.describe(pair.old)
-		local model = PetModels.get(pair.new)
-		table.insert(
-			rows,
-			itemRow(scope, {
-				name = pair.old,
-				order = index,
-				title = if about then about.name else pair.old,
-				rarity = if model then model.rarity else "Common",
-				buttons = {
-					{
-						text = "Both",
-						onClick = function()
-							run("ComparePets", { pet = pair.old, mutation = peek(AdminState.petMutation) })
-						end,
-					},
-					{
-						text = "New",
-						onClick = function()
-							run("SpawnPet", { pet = pair.new, mutation = peek(AdminState.petMutation) })
-						end,
-					},
-				},
-			})
-		)
-	end
-	return rows
-end
-
 local function petsTab(scope, run: Run)
 	local mutations = {}
 	for _, mutation in AdminTools.MUTATIONS do
@@ -389,10 +355,7 @@ local function petsTab(scope, run: Run)
 				AdminState.petMutation:set(value)
 			end),
 		}),
-		section(scope, "NewLooks", "New looks: Both shows the old and new side by side, New just the new", 3, {
-			newLookRows(scope, run),
-		}),
-		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 4, {
+		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 3, {
 			scope:Computed(function(use, inner)
 				local zone = Zones.List[use(AdminState.petZone)]
 				local rows = {}
@@ -428,7 +391,7 @@ local function petsTab(scope, run: Run)
 				return rows
 			end),
 		}),
-		section(scope, "PetActions", "Pets in the world", 5, {
+		section(scope, "PetActions", "Pets in the world", 4, {
 			grid(scope, "Buttons", 1, 2, {
 				button(scope, {
 					Name = "ShowZone",

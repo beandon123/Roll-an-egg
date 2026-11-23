@@ -2490,16 +2490,8 @@ return function(harness)
 			expect.equal(sent[#sent].command, "ShowZonePets")
 			expect.equal(sent[#sent].args.zone, 6)
 
-			-- New looks: Both shows a pet and its new look side by side, New spawns just the new one.
-			local look = body(parts).NewLooks.LavaDragon
-			expect.equal(look.Title.Text, "Lava Dragon")
-			click(session, look.Both)
-			expect.equal(sent[#sent].command, "ComparePets")
-			expect.equal(sent[#sent].args.pet, "LavaDragon")
-			click(session, look.New)
-			expect.equal(sent[#sent].command, "SpawnPet")
-			expect.equal(sent[#sent].args.pet, "LavaDragonNew")
-			expect.truthy(body(parts).NewLooks:FindFirstChild("TRex"), "the T-Rex has a new look too")
+			-- The old looks are gone, and with them the New looks list that compared them.
+			expect.equal(body(parts):FindFirstChild("NewLooks"), nil)
 
 			-- Pick a mutation: everything after gives and spawns pets in it.
 			click(session, body(parts).Mutation.Mutations.Rainbow)

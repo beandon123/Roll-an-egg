@@ -1,5 +1,7 @@
 --!strict
--- The toolkit pet designs are drawn with (see PetModels/Designs and the zone files beside it):
+-- The toolkit pet designs are drawn with (see PetModels/Designs and the zone files beside it). Every pet in the game
+-- now draws with PetModels/Segmented, which builds on the parts here (`taper`, `blade`, `egg`, colours); the voxel
+-- blocks and sculpting below are what the first designs were drawn with, and only the shelved pets still use them:
 --     limb:box() draws a solid block, limb:paint() colours the surface of blocks already drawn (eyes, bellies),
 --     and the ...Pair versions mirror across the middle of the pet.
 -- Sculpting (`newSculpt`): a limb modelled cell by cell from rounded shapes turned to any angle (`ellipsoid`, `rod`,
@@ -26,13 +28,10 @@ export type Design = {
 	scale: number?,
 	-- For winged pets: how far (radians) each wing turns out from how it is drawn to be spread for flight.
 	wingSpread: number?,
-	-- For a new look being tried out for a pet (PetModels/NewLooks): that pet's design name. It takes that pet's
-	-- zone and rarity, but no egg hatches it.
-	newLookOf: string?,
-	-- Places its wedges in the game exactly as drawn. PetRig has always spun every part of the older designs half a
-	-- turn about its own up, which leaves their wedges (claws, teeth, feathers, wing webs) back to front in the
-	-- game though the preview pages draw them right; those pets were left that way so they keep the look they were
-	-- approved with.
+	-- Places its wedges in the game exactly as drawn. Every pet in the game sets it. Without it PetRig spins every
+	-- part half a turn about its own up, as it always did for the first, sculpted designs (only the shelved pets are
+	-- still drawn that way), which leaves their wedges back to front in the game though the preview pages draw them
+	-- right.
 	trueWedges: boolean?,
 	draw: (Pet) -> (),
 }

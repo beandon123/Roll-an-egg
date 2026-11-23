@@ -466,52 +466,6 @@ commands.ShowZonePets = function(player, args)
 	return true, `Showing the {mutated(mutation, zone.name)} pets. Remove them from the Pets tab.`
 end
 
--- A pet and its new look (PetModels/NewLooks) side by side in front of the player, old on their left, new on their
--- right, both facing them, replacing any pair shown before.
-commands.ComparePets = function(player, args)
-	local pair = nil
-	for _, entry in PetModels.newLooks() do
-		if entry.old == args.pet then
-			pair = entry
-		end
-	end
-	if pair == nil then
-		return false, "That pet has no new look to compare."
-	end
-	local mutation = mutationOf(args)
-	if mutation == nil then
-		return false, "That is not a mutation."
-	end
-	local root = getRoot(player)
-	if root == nil then
-		return false, "You need a character to stand them in front of."
-	end
-	local old = petFolder:FindFirstChild("ComparePets")
-	if old then
-		old:Destroy()
-	end
-	local group = Instance.new("Folder")
-	group.Name = "ComparePets"
-	local before, after = PetRig.build(pair.old, mutation), PetRig.build(pair.new, mutation)
-	if before == nil or after == nil then
-		return false, "That pet has no model."
-	end
-	local facing, feet = standing(root)
-	local right = facing:Cross(Vector3.new(0, 1, 0))
-	local sizeBefore = (before.PrimaryPart :: BasePart).Size
-	local sizeAfter = (after.PrimaryPart :: BasePart).Size
-	local apart = math.max(sizeBefore.X, sizeAfter.X) / 2 + 4
-	local ahead = 6 + math.max(sizeBefore.Z, sizeAfter.Z) / 2
-	-- Both face straight back the way the player looks, side by side, so they are seen from the same angle.
-	local left, rightSpot = feet + facing * ahead - right * apart, feet + facing * ahead + right * apart
-	standPet(before, left, left - facing)
-	standPet(after, rightSpot, rightSpot - facing)
-	before.Parent = group
-	after.Parent = group
-	group.Parent = petFolder
-	return true, `Old {mutated(mutation, petName(pair.old))} on the left, new look on the right.`
-end
-
 commands.ClearPets = function()
 	local count = 0
 	for _, child in petFolder:GetDescendants() do

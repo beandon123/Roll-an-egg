@@ -669,15 +669,16 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
           zone-themed Titan Eggs and the Robux egg; crack + cartoon yolk splat (no gore)
     - [ ] Pets: 48 core + 5 Robux-egg pets, all rideable; shared skeletons with identical bone names;
           animations per skeleton: idle, walk (or swim), run, jump, ride pose
-        - [ ] Pets are built in the same blocky style as the eggs, from parts in code (decided), rigged with a
-              Motor6D per limb; all 48 zone pets done (Forest, Desert, Snow, Ocean, Volcano, Prehistoric)
+        - [ ] Pets are built from parts in code (decided), rigged with a Motor6D per limb; all 56 zone pets done
+              (Forest, Desert, Snow, Jungle, Ocean, Volcano, Prehistoric). First in the same blocky voxel style as
+              the eggs; now all in the chunky showpiece style below (decided 23 Nov 2026)
         - [ ] Secret and Eternal pets are exceptionally detailed, well beyond every other pet (decided)
         - [ ] Where blocks on the grid are not enough, showpieces may use parts at any angle, wedges, egg shapes
               (sphere meshes) and Roblox Fire, so they hold their detail at every pet size (decided; the Lava
               and Lunar Dragons' wings and fire do, and the shelved Eternal Phoenix is built wholly from them)
         - [ ] Flying animations for winged pets and dragons: Fly and a hovering idle (done for the owls, the
               Pteranodon and the Lava and Lunar Dragons)
-        - [ ] New looks for the Lava Dragon, T-Rex and Lava Golem in the style of the owner's reference screenshots
+        - [x] New looks for the Lava Dragon, T-Rex and Lava Golem in the style of the owner's reference screenshots
               of other games' showpieces (decided, 21 Nov 2026): chunky blocks turned to follow curves rather than
               voxels, segmented necks and tails with pale belly plates and glowing fins, glowing bands, teeth and
               trims, as detailed as possible. Made alongside the old models, not replacing them, so the owner can
@@ -729,8 +730,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
                   blotched sandy back. It crawls on the `LowSlung` skeleton
                 - The Meerkat renamed the Horned Lizard in the game, and its rarity swapped with the Fennec Fox's
                   (decided 23 Nov 2026; built): the Fennec egg is now the Desert's Common egg and the Sandy egg an
-                  Uncommon one hatching the Horned Lizard, drawn in the new style (its only look); the Meerkat is
-                  shelved. Saves are brought up to date as they load: Meerkats become Horned Lizards, in the
+                  Uncommon one hatching the Horned Lizard, drawn in the new style (its only look); the Meerkat was
+                  shelved, then removed with the old looks (below). Saves are brought up to date as they load: Meerkats become Horned Lizards, in the
                   collection too, and saved Sandy and Fennec eggs and the pets hatched from them take their new
                   rarities, so old Horned Lizards earn and sell as Uncommon and old Fennec Foxes as Common. Common eggs
                   are plain, so the Fennec egg's ears are painted on its top now instead of standing out
@@ -767,10 +768,19 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
                   thumb on the inside, as no real hand can. Rebuilt to hang the way real hands do: palms turned in
                   towards its legs, knuckles along the outside, the thumb in front, the fingers curling in under the
                   hand and each claw hooking down
-        - [ ] Wedges placed as drawn (decided 21 Nov 2026: not yet): the new looks place their wedges the way they
-              are designed; the older pets keep the back-to-front wedges they have always had in the game. The
-              owner wants to compare the new looks first and decide about the older pets afterwards (fixing them
-              changes how every older pet's wings, claws and teeth look)
+            - [x] The new looks chosen for every pet, and the old models removed completely, not shelved (decided
+                  23 Nov 2026; built). Each new look is now its pet, under the pet's own name (`LavaGolem`, not
+                  `LavaGolemNew`), one file a zone in `PetModels/` (the `NewLooks` folder is gone); the old models
+                  and the Meerkat's are deleted, and so is the admin panel's New looks list with its Both and New
+                  buttons. Nothing changes for saves: pets are saved by name, and the names are the same
+            - [ ] The shelved pets, which no egg hatches and which were never part of the comparison (the Chameleon,
+                  Morpho Queen, Silverback King and Titan Beetle, and the Eternal Phoenix), are kept in the first
+                  style in `PetModels/Shelved.luau` (proposed: the owner may want them removed too)
+            - [ ] The Frost Wolf (Epic) keeps the light, drifting snow and icy aura of its new look, though glow and
+                  auras are otherwise for Legendary and rarer pets (proposed: the owner approved the look)
+        - [x] Wedges placed as drawn (decided 21 Nov 2026: not yet; settled 23 Nov 2026): every pet in the game now
+              places its wedges the way it is designed, as the old pets with back-to-front wedges are gone. Only the
+              shelved pets keep them
     - [ ] Pet portraits rendered in Blender for inventory, shop, and collection book icons
     - [ ] Built in batches that follow the roadmap
 - [ ] Map: hub (plaza with the start zone, Trails stall, Sell stall, fuse machine, the 8 plots across its back and
