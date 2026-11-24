@@ -8,6 +8,9 @@ truth:
   are defaults that can still change. Anything built is recorded there too.
 - `README.md`: what works so far, controls, how each system works, project layout, tests.
 
+Then read `docs/HANDOFF.md`: where the work stands right now (which branch, what is committed, pushed and merged,
+what still needs the owner's check) and what to do next. Keep it up to date when you finish a piece of work.
+
 ## Working with the owner
 
 - The owner is building their first Roblox game with Claude and is not a programmer. Explain in plain words, give
@@ -77,23 +80,20 @@ selene src tests
 - `vendor/` (Fusion, ProfileStore) is copied in unchanged. Don't edit it.
 - Audience is ages 8-14: keep everything under-13 compliant (filtered text, cartoon splats, no off-platform links).
 
-## Branches (as of 21 Nov 2026)
+## Branches (as of 24 Nov 2026)
 
 - The default branch is **`claude/epic-hamilton-ggi63x`**. There is no `main`. Finished work is merged into it,
   usually through a pull request.
-- Two branches have work that is **not yet merged** into it:
-  - `claude/blissful-pascal-w94kha`: the **Jungle zone** (added after Snow) with its 8 chosen pets and their eggs (4
-    more candidates shelved), the reworked Mantis Empress, the Titan Anaconda's coil-and-slither, the Prehistoric
-    pets redrawn in the showpiece style, livelier Leviathan and Kraken, and smoother pet movement. This is the
-    newest and largest piece of work.
-  - `claude/stoic-cerf-af3jxa`: Secret-and-above egg alerts shown as shiny white lines along the top of the screen,
-    with a sparkle sound.
-- Every other `claude/...` branch is already contained in the default branch.
-- If the owner wants these in the game, merge them into the default branch and run the tests. Both changed
-  overlapping files, so expect to resolve conflicts.
+- The newest work is on **`claude/faster-eggs-flicker-stamina-prices`**, on the owner's PC: 22-24 Nov 2026 (the
+  pets' chunky glowing looks, faster eggs, every zone restyled, the Ocean under the sea, jumping off pets and more).
+  It is **not merged** into the default branch and **not pushed** to GitHub, so a cloud session cannot see it yet.
+  `docs/HANDOFF.md` lists its commits and what to do next.
+- Every other `claude/...` branch is already contained in the default branch (the Jungle zone and the Secret egg
+  alerts included). The local branch `claude/mutation-picker-silver-removal` is fully merged and can be deleted.
 
 ## Not built yet
 
 From `README.md` and `docs/REQUEST.md`: egg duels (PvP), other upgrades, teleport pads, the Titan
-Egg event, the tutorial, the Growing Eggs menu with Grow All and Skip, and sound beyond the Secret egg alert. Fusing
-has tested rules (`src/server/Logic/Fuse.luau`) but no working machine in the game yet.
+Egg event, the tutorial, manual hatching (eggs still hatch on their own), the Growing Eggs menu with Grow All and Skip,
+the packs' gift button, pets running into obstacles, and sound beyond the Secret egg alert. Fusing has tested rules
+(`src/server/Logic/Fuse.luau`) but no working machine in the game yet.
