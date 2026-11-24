@@ -14,6 +14,21 @@ source of truth for the game; this file says where the work stands and what to d
   the owner's OK after all tests passed. Nothing else is left uncommitted.
 - **Next, with the owner's OK:** push the branch to GitHub as a backup, then merge it into the default branch (see
   [First things to do](#first-things-to-do)). Until it is pushed, only a session on the owner's PC can see this work.
+  The owner said "not now" to pushing on 24 Nov.
+
+## Where to work
+
+Work directly in `C:\Users\jimen\Roll-an-egg` on `claude/faster-eggs-flicker-stamina-prices`, **not in a separate
+worktree and not in the cloud**:
+
+- Rojo serves this folder, so only edits made here reach Studio. A worktree (the app puts them in
+  `.claude/worktrees` inside the project) is a separate copy that Studio never sees until it is merged back.
+- A worktree or cloud session that starts from the default branch gets the old code and the old notes (the 21 Nov
+  handoff and `CLAUDE.md`), so it would be misled. That stops being a risk once this branch is merged and pushed.
+
+The earlier sessions in the app that did this work ("Pet pen visual design and upgrades" did the map and obstacles;
+"Egg respawn flicker and speed tuning" did the speeds) ended saying "nothing is committed". That is out of date: it
+was all committed as `3a7e877`.
 
 ## Git and branches
 
@@ -130,8 +145,9 @@ begins from a commit (in the cloud, a pushed one) and does not see uncommitted w
 
 ## Not confirmed by the owner yet
 
-The owner looked at the 23 Nov round in Studio and asked for the 24 Nov fixes above. There is no record of them
-checking the 24 Nov changes, so ask them to play-test these after any related change:
+The owner looked at the 23 Nov round in Studio and asked for the 24 Nov fixes above. The agent that made the 24 Nov
+map fixes checked them in a Studio play test itself; the owner was still play-testing them (they said "not yet" to
+committing then) and has not said whether they are happy. Ask them about these, and after any related change:
 
 - The Snow's and the Volcano's lower light, and the underwater fog and tint in the Ocean.
 - The Ocean's water: the moving light lines, the wave crests, seeing through it from outside.
@@ -140,6 +156,10 @@ checking the 24 Nov changes, so ask them to play-test these after any related ch
 - The bigger, varied obstacles and the colossal stretches.
 - The new speeds (eggs 25% faster; pets per zone) and the longer first three zones.
 - Jumping off a pet on the runway (it runs on and fades) and at the hub (it walks home).
+
+**Watch the map's size.** The map is about 105,000 parts now, up from about 84,000, because of the extra wall layers
+and the longer zones. If the game feels slow, especially on phones, the wall layers and the props on the banks are the
+easiest places to cut back.
 
 ## Decided but not built
 
