@@ -120,8 +120,8 @@ return function(harness)
 				-- Out within a lap, a few seconds apart.
 				expect.truthy(EggSpec.lineupGap(zoneId, 1) <= Tuning.LINEUP_LAUNCH_GAP, "gap")
 			end
-			-- 20% more than at one egg every 75 studs (11 and 39).
-			expect.equal(EggSpec.lineupSize(1), 13)
+			-- One egg every 62.5 studs: 19 in the Forest (1,200 studs long since 24 Nov 2026), 47 in the Prehistoric zone.
+			expect.equal(EggSpec.lineupSize(1), 19)
 			expect.equal(EggSpec.lineupSize(Runway.ZONE_COUNT), 47)
 			expect.equal(#rolled.eggs, total)
 			-- The first egg of every zone (with eggs) leaves straight away.
@@ -1248,6 +1248,58 @@ return function(harness)
 			for zoneId = 1, Runway.ZONE_COUNT do
 				expect.truthy((big[zoneId] or 0) >= 1, `zone {zoneId} has a big obstacle`)
 			end
+		end)
+
+		it("makes obstacles of every size, from a little smaller than usual to about twice the size", function()
+			local config = Obstacles.Config
+			local smallest, largest = math.huge, 0
+			-- Colossal stretches (decided 24 Nov 2026): every zone has its own, and in them its big obstacles are
+			-- bigger still.
+			local colossalCount = {}
+			for _, obstacle in Obstacles.all() do
+				local kind = config.Kinds[obstacle.kind]
+				local scale = obstacle.hx / kind.hx
+				expect.near(obstacle.hz / kind.hz, scale, 1e-9, "the same both ways")
+				local inStretch = false
+				-- The last zone's copies share its layout, one loop further on.
+				local rowZ = obstacle.row.zMin + (obstacle.row.zMax - obstacle.row.zMin) / 2
+				while rowZ >= Runway.LENGTH do
+					rowZ -= Runway.LOOP_LENGTH
+				end
+				for _, stretch in Obstacles.colossalStretches(obstacle.zone) do
+					local z = rowZ
+					if
+						math.abs(z - (stretch[1] + stretch[2]) / 2)
+						<= (stretch[2] - stretch[1]) / 2 + config.COLOSSAL_ROOM + 10
+					then
+						inStretch = true
+					end
+				end
+				local largestHere = (kind.grow + config.GROW_BONUS) * (if inStretch then config.COLOSSAL_MAX else 1)
+				expect.truthy(
+					scale >= config.SIZE_MIN - 1e-9 and scale <= largestHere + 1e-9,
+					`{obstacle.kind} at {scale}`
+				)
+				if scale > kind.grow + config.GROW_BONUS + 1e-9 then
+					colossalCount[obstacle.zone] = (colossalCount[obstacle.zone] or 0) + 1
+					expect.truthy(kind.hx >= config.BIG_HX, `{obstacle.kind} is a big kind`)
+					local width = Runway.zoneWidth(obstacle.zone)
+					expect.truthy(obstacle.hx * 2 <= width * config.COLOSSAL_SHARE + 1e-6, "leaves room to pass")
+				end
+				smallest, largest = math.min(smallest, scale), math.max(largest, scale)
+			end
+			for zoneId = 1, Runway.ZONE_COUNT do
+				expect.equal(#Obstacles.colossalStretches(zoneId), config.COLOSSAL_STRETCHES)
+				expect.truthy((colossalCount[zoneId] or 0) >= 2, `zone {zoneId} has colossal obstacles`)
+			end
+			expect.truthy(smallest < 0.9, "some a little smaller")
+			expect.truthy(largest > 1.8, "some huge")
+			local boulder = config.Kinds.Boulder
+			expect.near(config.sizeScale(boulder, 0), config.SIZE_MIN)
+			expect.near(config.sizeScale(boulder, 1), boulder.grow + config.GROW_BONUS)
+			expect.truthy(config.sizeScale(boulder, 0.5) < (config.SIZE_MIN + boulder.grow + config.GROW_BONUS) / 2)
+			-- Rows a little further apart than they were (54 to 74 studs).
+			expect.truthy(config.ROW_GAP_MIN >= 60 and config.ROW_GAP_MAX >= 85, "less crowded")
 		end)
 
 		it("counts a hit on its own when the egg is well inside an obstacle", function()

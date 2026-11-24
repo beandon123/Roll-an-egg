@@ -46,20 +46,33 @@ Original theme, art, and creatures.
     - [ ] No end (decided): whatever the last zone is, it repeats seamlessly. Riders are quietly carried back one
           repeat at a time, and the haze in the distance means the end is never visible
     - [ ] Anyone can ride into any zone (decided); the scenery, music, and obstacles change zone by zone
-    - [ ] Runway 120 studs wide with walls down both sides, and a painted "START ZONE" where it leaves the hub
-          (proposed, from the owner's reference screenshots)
-    - [ ] The runway gets wider the further it goes (decided): the first three zones are each 20 studs wider than
-          the one before, then from zone 4 on each is 25% wider than the one before, up to zone 7 (decided), to whole
-          20-stud ground tiles: 120, 140, 160, 200, 260, 320; the walls step out at each gate, and the last zone stays
-          at its width through its endless repeats (decided)
-    - [ ] The runway gets longer the further it goes (decided): zones of 800, 1,160, 1,520, 1,880, 2,240 and 2,600
-          studs; each zone's bends come round again every 650 studs or so, so the long zones wind as much as the
+    - [ ] Runway 140 studs wide at the start with walls down both sides, and a painted "START ZONE" where it leaves
+          the hub (proposed, from the owner's reference screenshots; it was 120)
+    - [x] The runway gets wider the further it goes (decided): "wider everywhere" (decided 23 Nov 2026, built), so
+          the Ocean, the fifth zone, is about as wide as the snow in the owner's reference: 140, 180, 200, 260, 320,
+          400 and 500 studs (it was 120 growing to 400); the walls step out at each gate, and the last zone stays at
+          its width through its endless repeats (decided)
+    - [ ] The runway gets longer the further it goes (decided): zones of 1,200, 1,740, 2,280, 1,880, 2,240, 2,600
+          and 2,960 studs (the first three made half as long again, decided 24 Nov 2026; they were 800, 1,160 and
+          1,520); each zone's bends come round again every 650 studs or so, so the long zones wind as much as the
           short ones (built)
-    - [ ] The Ocean stays a boardwalk over the sea (decided): no swimming or drowning; its rope railing closes off
-          the gaps like any other (decided)
-    - [ ] Tall walls (decided): the cliff wall beside the runway stands about 46-54 studs high (about 50, varying
-          only slightly), with higher steps behind it (28-36 and 38-50 studs more); the Ocean's boardwalk railing is
-          7 studs tall
+    - [x] The Ocean is under the sea, like the owner's reference (decided 23 Nov 2026, replacing "the Ocean stays a
+          boardwalk"; built): a wall of water across the way in and the way out, which riders pass straight through
+          (the water is purely visual, decided; no swimming or drowning), the surface overhead and water down both
+          sides, blue rock walls like every other zone's, and on each device the fog closes in deep blue with a blue
+          tint while its camera is under the water. The old boardwalk is shelved (built)
+    - [x] Varying walls and gaps in every zone (decided 23 Nov 2026, built): blocky cliffs in sections of 48-112
+          studs, each its own shape (terraces, one great cliff, or a lower wall in front of a towering one); an
+          invisible wall all along both edges keeps leaps on the runway. (They were tall walls of about 46-54 studs,
+          varying only slightly.)
+    - [x] More layers and varying heights, and taller again (decided 24 Nov 2026, later; built): four or five layers
+          to every bank, each block of a layer now and then a step higher or lower, one layer in three sections
+          leaping up higher still; the wall beside the runway 34-86 studs high in the Forest (heights proposed)
+    - [x] Towering walls, and zones that look "big" like the references (decided 24 Nov 2026: the walls of 23 Nov,
+          14-36 studs, were "lowered far too much"; built): the wall beside the runway 30-66 studs high in the
+          Forest, each zone's walls taller than the last's as it is wider (about 1.7 times as tall in the
+          Prehistoric zone), faces of big checkered blocks, props on the ledges half as big again or more, the gate's
+          sign raised to 120 studs and the night wall to 114 to go with them (heights proposed)
     - [ ] Fog like the owner's reference screenshots (decided): a bright, milky white-blue fog, crisp close by,
           the runway ahead fading into pale light; a soft blue at night. Pushed back to 260 studs, gone by 1,500,
           so the hub and its cliffs stay crisp like the owner's newer references (23 Nov 2026, built; the numbers
@@ -96,7 +109,7 @@ Original theme, art, and creatures.
           claimed comes back on its next lap (proposed)
     - [ ] There is always an egg at the start of every zone to jump on (decided): whenever none has left a zone's
           start for 4 s, the zone's lineup egg due next leaves at once (built)
-    - [ ] An egg takes 40 to 60 seconds to cross the Prehistoric zone, so the far end of a long zone has no eggs
+    - [ ] An egg takes 35 to 50 seconds to cross the Prehistoric zone, so the far end of a long zone has no eggs
           for the first part of every day. The cycle was lengthened from 3 to 5 minutes for this (decided): the
           lineup now gets right through even the longest zone twice a day
     - [ ] Mid-cycle drops: now and then an extra egg drops and rolls once. About one drop per zone every 25 s
@@ -140,24 +153,29 @@ Original theme, art, and creatures.
 
 First-pass egg tuning by rarity (same in every zone; adjust in playtests):
 
-    Rarity     Size   Claim time  Roll speed  Pet speed  Duel (beats @ tempo)
-    Common     1.0x   5 s         35 st/s     42 st/s    6 @ 90 bpm
-    Uncommon   1.1x   7 s         40 st/s     48 st/s    6 @ 100 bpm
-    Rare       1.25x  9 s         45 st/s     54 st/s    8 @ 110 bpm
-    Epic       1.4x   12 s        50 st/s     60 st/s    8 @ 125 bpm
-    Legendary  1.6x   15 s        55 st/s     66 st/s    10 @ 135 bpm
-    Mythic     1.8x   18 s        60 st/s     108 st/s   10 @ 150 bpm
-    Secret     2.0x   22 s        65 st/s     137 st/s   12 @ 160 bpm
-    Eternal    2.3x   26 s        70 st/s     168 st/s   12 @ 170 bpm
+    Rarity     Size   Claim time  Roll speed  Pet speed (Forest -> Prehistoric)  Duel (beats @ tempo)
+    Common     1.0x   5 s         44 st/s     48 -> 85 st/s                      6 @ 90 bpm
+    Uncommon   1.1x   7 s         50 st/s     55 -> 97 st/s                      6 @ 100 bpm
+    Rare       1.25x  9 s         56 st/s     62 -> 110 st/s                     8 @ 110 bpm
+    Epic       1.4x   12 s        63 st/s     69 -> 122 st/s                     8 @ 125 bpm
+    Legendary  1.6x   15 s        69 st/s     76 -> 135 st/s                     10 @ 135 bpm
+    Mythic     1.8x   18 s        75 st/s     108 -> 191 st/s                    10 @ 150 bpm
+    Secret     2.0x   22 s        81 st/s     137 -> 243 st/s                    12 @ 160 bpm
+    Eternal    2.3x   26 s        88 st/s     168 -> 298 st/s                    12 @ 170 bpm
 
     Roll speed (decided): depends only on rarity, never on the zone (every Mythic egg rolls at the same speed). The
     base (Common) was made 50% faster than the first pass (18 -> 27 st/s), then 30% faster again (27 -> 35 st/s,
-    decided 22 Nov 2026, built), and rarer eggs roll up to 100% faster than that (Eternal 70 st/s), in even steps.
+    decided 22 Nov 2026), then 25% faster again (35 -> 44 st/s, decided 24 Nov 2026, built), and rarer eggs roll up
+    to 100% faster than that (Eternal 88 st/s), in even steps.
     Pet speed (decided 22 Nov 2026, built): every pet runs 20% faster than an egg of its rarity rolls, plus its
     mutation's small bonus; Mythic pets then 50% faster again, Secret 75% and Eternal 100% (decided 23 Nov 2026,
-    built: a Mythic pet 108 st/s, a Mythic egg 60). With the 30% egg speed-up, the leap off the hub (52.5
-    st/s, half as fast again as a Common egg), steering (Agility 42) and the server's mount tolerance (31 studs) were
-    scaled up to match, as they were the first time (proposed).
+    built); and each zone's pets 10% faster than the zone before's of the same rarity (decided 24 Nov 2026, built: a
+    Forest Mythic pet 108 st/s, a Desert one 119). The eggs' 25% speed-up is for eggs only (decided 24 Nov 2026):
+    pets are measured against the egg speeds from before it (a Common 35 st/s up to an Eternal 70). But every pet
+    outruns eggs of its rarity (decided 24 Nov 2026; built: at least 10% faster than they roll now, proposed), which
+    lifts the Forest's pets up to Legendary: a Common pet 48 st/s, a Common egg 44. With each egg speed-up, the leap
+    off the hub (now 66 st/s, half as fast again as a Common egg), steering (Agility 53) and the server's mount
+    tolerance (39 studs) were scaled up to match (proposed).
 
 First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 500 decided, rest proposed):
 
@@ -189,12 +207,51 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
       colours, ground textures and brightness; built, in the game's own style):
     - [x] The plaza and the plots' grass: bright green studded plastic checkered in 8-stud squares of two greens,
           lined up across the whole hub (built; replaces the grey cobblestones and rough grass). The brick path up
-          the middle is gone (proposed)
+          the middle is gone (decided 23 Nov 2026)
     - [x] Pens have sandy, studded floors like the reference's (built; they were grass)
     - [x] Cliffs: pale stone checkered block by block in two greys, under bright studded grass (built)
     - [x] Brighter, more saturated light: sky light fills the shade, a gentle colour grade (+12% saturation, +5%
           contrast), and the fog pushed back (built; amounts proposed)
-    - [ ] The runway's zones keep their own colours (proposed; they could get the same treatment later)
+    - [x] The runway's zones get a visual upgrade too (decided 23 Nov 2026, built): every zone in the same studded,
+          checkered style, each in its own colours, after the owner's reference screenshots (the dinosaurs in them
+          ignored; looks redrawn in the game's own style):
+        - [x] Snow like the owner's first reference: white and pale blue studded ground with frozen ponds, icy blue
+              checkered cliffs under deep snow, frosted white pines, great glassy ice crystals (built). It was far too
+              bright (24 Nov 2026): softer whites and deeper blues, and on each device the light turned down a little
+              and cooled through the zone (built; amounts proposed)
+        - [x] Jungle like the second: a sandy studded floor patched with grass, brown earth cliffs under thick bright
+              grass, blocky trees, vines strung across the runway from bank to bank, heaps of purple rocks (built). The
+              vines looked like wires and hung far too low (24 Nov 2026): now 3-4 studs thick, thick with leaves, never
+              lower than 46 studs, further apart (built)
+        - [x] Ocean like the third and fourth: see "The Ocean is under the sea" above; stepped blue rock pillars,
+              kelp and coral, light rippling over a pale blue seabed, a string of flags at the way in (built). The water
+              had no texture or movement and the way in looked "just like a blue wall" (24 Nov 2026): its walls and
+              surface now carry a drifting net of light and swaying bands of light, with wave crests bobbing along the
+              top of each wall and foam where it meets the runway (built, moved on each device). Then made like the
+              owner's second reference (24 Nov 2026; built): clear water you can see into, a net of thin light lines in
+              cells kept within each face (rings had spilled over the edges), and the roof clear water too instead of
+              a solid light blue layer
+        - [x] Volcano like the fifth: dark grey studded ground split by glowing branching cracks, dark cliffs with lava
+              pouring down them, trees of glowing orange leaves, lava cones, smoke, a warm haze in the air (built).
+              Turned down, a bit too bright (24 Nov 2026): darker ground and rock, a darker smoky haze and the light
+              lowered a little on each device (built; amounts proposed)
+        - [x] Prehistoric, with no reference ("big": large fauna, rocks): the tallest cliffs of all, warm stone with
+              fossils in them, giant footprints across the ground, giant trees, ferns, rocks and bones (built). The
+              giant dinosaurs behind the cliffs were tried and removed (decided 24 Nov 2026)
+        - [x] Forest and Desert in the same style, with no new reference: bright green and sand (built; proposed)
+        - [x] The ground markings (ponds, grass patches, cracks, footprints) are decoration only (decided 23 Nov 2026)
+        - [x] Obstacles restyled to the references, with the kinds that don't fit shelved (decided 23 Nov 2026,
+              "replace some"; built): ice crystals (Snow), heaps of purple rocks (Jungle), kelp and stepped sea rock
+              pillars (Ocean), lava cones (Volcano), giant rocks (Prehistoric); shelved: snowmen, ice boulders, bamboo,
+              temple ruins, barrels, obsidian spikes and crags (and the Prehistoric zone's borrowed giant stumps and
+              outcrops)
+        - [x] Obstacles vary in size more, can be larger, and are slightly less dense (decided 24 Nov 2026; built):
+              each from 0.8 times its kind's size to about twice it, most near the small end, the big ones taller too;
+              rows every 66-92 studs (they were 54-74) (amounts proposed)
+        - [x] Some large obstacles even larger in some areas (decided 24 Nov 2026; built): two colossal stretches of
+              260 studs in every zone, each row there led by one of the zone's big obstacles at 1.3-1.9 times the
+              biggest they get elsewhere (at most 60% of the runway's width), with extra room around those rows (amounts
+              proposed)
 - [ ] Each station opens its panel from a prompt (tap on mobile, E on keyboard, X on gamepad); walking away closes it
       (built)
 - [ ] Final art for the stalls and fuse machine (built from parts: market booths with decks, carved posts, striped
@@ -360,11 +417,12 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           leaving a gap for the biggest egg; eggs without a rider steer round them on their own. Built so far:
           Forest: fallen logs, stumps, bushes, toadstools (Bump), boulders, trees, giant stumps, rock outcrops (Crash);
           Desert: cacti, tumbleweeds, skulls (Bump), sandstone rocks, buttes, sand geysers (Crash);
-          Snow: snowdrifts, snowmen (Bump), pines, ice boulders, walls of ice blocks (Crash);
-          Ocean: coral, barrels (Bump), sea rocks, shipwrecks, snapping giant clams (Crash);
-          Volcano: obsidian spikes (Bump), basalt, smoking rocks, obsidian crags (Crash), lava pools, lava bursts
-          (Slow); Prehistoric: giant ferns, dinosaur skulls (Bump), giant ribcages, mossy boulders, giant stumps, rock
-          outcrops (Crash), tar pits (Slow). Big obstacles like the owner's reference screenshots (decided, built).
+          Snow: snowdrifts (Bump), frosted pines, ice crystals, walls of ice blocks (Crash);
+          Jungle: giant leaves (Bump), jungle trees, heaps of purple rocks, giant flytraps (Crash), mud (Slow);
+          Ocean: coral, kelp (Bump), stepped sea rock pillars, shipwrecks, snapping giant clams (Crash);
+          Volcano: basalt, smoking rocks, lava cones (Crash), lava pools, lava bursts (Slow); Prehistoric: giant
+          ferns, dinosaur skulls (Bump), giant ribcages, mossy boulders, giant rocks (Crash), tar pits (Slow)
+          (restyled to the owner's newer references, 23 Nov 2026; the rest shelved). Big obstacles like the owner's reference screenshots (decided, built).
           Geysers, clams and lava vents go off now and then and warn first; still to come: rolling logs,
           swinging vines, giant snowballs, ice patches, crashing waves, falling rocks, stampeding dino herds
 - [ ] Leaving an egg (decided)
@@ -437,7 +495,8 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [ ] Bigger pets are drawn bigger and earn more (proposed; multipliers set during economy tuning)
     - [ ] Each zone's pets out-earn the zone before it (a new zone's Commons roughly match the previous zone's best)
 - [ ] Mounts: equip one pet as your active mount; summon/unsummon from the HUD (built: Ride on a pet's card, then a
-      RIDE / GET OFF button under the tabs)
+      RIDE button under the tabs). Getting off is done with the jump button (decided 23 Nov 2026; built: no Get Off
+      button any more; while riding, the RIDE button says JUMP TO GET OFF)
     - [ ] Riding a pet sets your run speed to its Mount Speed
     - [ ] Riding a pet costs stamina (decided): stamina decides how long you can ride, and the pet bucks you off when
           it runs out
@@ -449,6 +508,19 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [x] Pets ride onto the runway (decided 23 Nov 2026, replacing "pets stay off the runway"; built): see
           Riding & Claiming. A pet only comes out off the runway (proposed: so it cannot catch a player who missed a
           leap, which is what revives are for), and getting on an egg sends it away until you ride it again
+    - [x] A pet its rider jumps off on the runway (or that bucks them off there, or that they leave for an egg) keeps
+          running on along the runway for a couple of seconds, then slows down and fades out (decided 23 Nov 2026,
+          replacing "stands still and fades after 3 s"; built: full speed for 2 s, following the runway's bends, then
+          slowing evenly to a stop as it fades over 1.5 s, times proposed)
+    - [x] A pet its rider gets off at the hub walks back to their pen (decided 23 Nov 2026; built: to just outside
+          the gate, then in through it, at 24 studs a second, and fades away there over 1.5 s, proposed). The same
+          when it bucks them off at the hub, or they get on their training stick
+    - [x] Each device moves a left pet on from when, where and how it was left (Shared/LeftPet); the rider's own
+          device lets go of it the moment they jump
+    - [ ] Pets running into obstacles (decided 23 Nov 2026; not built, waiting for the owner's obstacle redesign):
+          the obstacle hit fades out slowly, and the rider loses stamina and is slowed down for a moment. For now
+          pets pass obstacles with nothing happening: only eggs check for hits, and a big pet holds its rider up
+          above most of them (the owner noticed it on the Lava Dragon)
     - [x] Mythic pets run 50% faster, Secret 75% and Eternal 100% (decided 23 Nov 2026; built): on top of the 20%
           over an egg of their rarity, so 108, 137 and 168 studs a second
     - [ ] The mounted pet keeps earning while you ride it (decided)

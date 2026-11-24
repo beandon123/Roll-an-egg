@@ -13,19 +13,26 @@
 -- A pet carries its rider onto the runway and down it (decided 23 Nov 2026); jumping off it there leaps for an egg
 -- (the client's RideController). A pet is only ever called out off the runway, so it cannot catch a player who missed
 -- a leap. Getting on an egg sends the pet away, and it stays away until they call it again.
+--
+-- Getting off a pet is done with the jump button (decided 23 Nov 2026: the client sends Ride ""). A pet its rider
+-- leaves on the runway (leaping off it, bucked off, or onto an egg) keeps running on down the runway for a couple of
+-- seconds, then slows to a stop and fades away; one left at the hub (jumped off, bucked off, or onto the training
+-- stick) walks back to its owner's pen and fades away there (decided 23 Nov 2026: Shared/LeftPet; see leaveBehind).
+-- One whose pet was sold, or whose rider respawned or left the game, goes at once.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local LeftPet = require(Shared.LeftPet)
 local Net = require(Shared.Net)
 local PetRig = require(Shared.PetRig)
 local PetWorth = require(Shared.PetWorth)
 local Runway = require(Shared.Runway)
-local Tuning = require(Shared.Config.Tuning)
 
 local DataService = require(script.Parent.DataService)
+local PlotService = require(script.Parent.PlotService)
 local Hatchery = require(script.Parent.Parent.Logic.Hatchery)
 
 -- How far above the pet's seat the rider's root part sits.
@@ -33,6 +40,8 @@ local SEAT_RISE = 1.5
 local TIRED_COLOR = { 255, 190, 90 }
 -- How far past the runway's sides still counts as over the runway (as on the client: RideController).
 local RUNWAY_SLACK = 4
+-- A pet left going slower than this (studs per second, across the ground) was standing still.
+local STANDING_SPEED = 2
 
 local MountService = {}
 
@@ -83,39 +92,62 @@ local function isOverRunway(position: Vector3): boolean
 		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + RUNWAY_SLACK
 end
 
--- A pet its rider has left stays where they left it, standing still, for Tuning.PET_LEFT_LINGER seconds; then every
--- device fades it away over PET_LEFT_FADE seconds (the client's MountController, from the LeftAt attribute), and it
--- goes.
-local function leaveBehind(model: Model)
-	local root = model.PrimaryPart
-	if root then
-		local weld = root:FindFirstChild("MountWeld")
+-- A pet `player` has left, where their character's root part is now (`root`, going at its velocity), with a top
+-- speed of `topSpeed`. Its root part is held where it was left here; every device moves it on from there and fades it
+-- (the client's MountController, with Shared/LeftPet), from when it was left (LeftAt) and:
+--   * on the runway (or with no plot to go to): the way it was going (LeftDirection, across the ground) and how fast
+--     (LeftSpeed): it runs on, then slows to a stop as it fades;
+--   * at the hub: the plot it walks home to (LeftPlot).
+-- It goes once it has faded.
+local function leaveBehind(player: Player, model: Model, root: BasePart?, topSpeed: number)
+	local petRoot = model.PrimaryPart
+	if petRoot then
+		local weld = petRoot:FindFirstChild("MountWeld")
 		if weld then
 			weld:Destroy()
 		end
-		-- The rest of the pet hangs from its root by its joints, so it stays put too.
-		root.Anchored = true
+		-- The rest of the pet hangs from its root by its joints, so it all stays together.
+		petRoot.Anchored = true
 	end
 	model:SetAttribute("Rider", nil)
 	model:SetAttribute("LeftAt", Workspace:GetServerTimeNow())
-	task.delay(Tuning.PET_LEFT_LINGER + Tuning.PET_LEFT_FADE, function()
+
+	local plot = PlotService.GetPlot(player)
+	local at = if petRoot then petRoot.CFrame.Position else (if root then root.Position else Vector3.zero)
+	local lifetime
+	if plot and root and not isOverRunway(root.Position) then
+		model:SetAttribute("LeftPlot", plot)
+		lifetime = LeftPet.homeLifetime(plot, at.X, at.Z)
+	else
+		local velocity = if root then root.AssemblyLinearVelocity else Vector3.zero
+		local across = Vector3.new(velocity.X, 0, velocity.Z)
+		local speed = math.min(across.Magnitude, topSpeed)
+		if speed < STANDING_SPEED then
+			speed = 0
+		end
+		model:SetAttribute("LeftSpeed", speed)
+		model:SetAttribute("LeftDirection", if speed > 0 then across.Unit else Vector3.zero)
+		lifetime = LeftPet.lifetime()
+	end
+	task.delay(lifetime, function()
 		model:Destroy()
 	end)
 end
 
 -- Sends the pet away (if it is out) and puts the rider back on their own feet. `left`: the rider left it (jumped
--- off, Get Off, bucked off, onto an egg), so it stays behind and fades away (leaveBehind); otherwise it goes at once.
+-- off, bucked off, onto an egg or their training stick), so it runs on or walks home and fades away (leaveBehind);
+-- otherwise it goes at once.
 local function unsummon(player: Player, left: boolean?)
 	local state = stateOf(player)
 	state.token += 1
 	if state.model then
+		local humanoid, root = humanoidAndRoot(player)
 		if left then
-			leaveBehind(state.model)
+			leaveBehind(player, state.model, root, if humanoid then humanoid.WalkSpeed else 0)
 		else
 			state.model:Destroy()
 		end
 		state.model = nil
-		local humanoid = humanoidAndRoot(player)
 		if humanoid then
 			humanoid.HipHeight = state.hipHeight
 			humanoid.WalkSpeed = state.walkSpeed
@@ -198,8 +230,9 @@ function MountService.Ride(player: Player, uid: string)
 	end
 	local state = stateOf(player)
 	if uid == "" then
+		-- They jumped off it: on the runway it runs on and fades away, at the hub it walks home to their pen.
 		state.wants = false
-		unsummon(player)
+		unsummon(player, true)
 		return
 	end
 	if not Hatchery.setMount(data, uid) then
@@ -223,28 +256,29 @@ function MountService.Refresh(player: Player)
 	end
 end
 
--- Called by RunwayService when the player gets on an egg: the pet goes away, and stays away until they call it
--- again at the hub.
+-- Called by RunwayService when the player gets on an egg: the pet runs on a moment and fades away, and does not come
+-- back until they call it again at the hub.
 function MountService.OnRideStarted(player: Player)
 	MountService.GetOff(player)
 end
 
--- Takes the player off their pet, as if they had pressed Get Off (TrainingService does this when they get on their
--- training stick).
+-- Takes the player off their pet, as if they had jumped off it (TrainingService does this when they get on their
+-- training stick, and the pet walks home to their pen).
 function MountService.GetOff(player: Player)
 	local state = stateOf(player)
 	state.wants = false
 	if state.model then
-		unsummon(player)
+		unsummon(player, true)
 	end
 end
 
--- The player's stamina ran out while they rode their pet: it bucks them off. Their device tosses them and says why.
+-- The player's stamina ran out while they rode their pet: it bucks them off, then runs on and fades away (on the
+-- runway) or walks home (at the hub). Their device tosses them and says why.
 function MountService.Buck(player: Player)
 	local state = stateOf(player)
 	local kind = if state.model then state.model.Name else ""
 	state.wants = false
-	unsummon(player)
+	unsummon(player, true)
 	Net.PetBucked:FireClient(player, kind)
 end
 

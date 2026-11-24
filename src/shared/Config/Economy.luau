@@ -44,16 +44,26 @@ Economy.VARIANTS = {
 } :: { Variant }
 
 -- How fast a pet carries its rider, round the hub and down the runway (studs per second; walking is 16), by rarity:
--- PET_SPEED_OVER_EGG times as fast as an egg of its rarity rolls (Config/Rarities), so a pet is 20% faster than an
--- egg of its rarity (decided 22 Nov 2026), and the rarest pets are faster again, PET_SPEED_BOOST times that (decided
--- 23 Nov 2026: Mythic 50% faster, Secret 75%, Eternal 100%). That is 42 for a Common pet, 108 for a Mythic, 137 for
--- a Secret and 168 for an Eternal; mutations add their speedBonus on top (PetWorth.mountSpeed).
+-- PET_SPEED_OVER_EGG times as fast as an egg of its rarity rolled before the eggs were made 25% faster on 24 Nov 2026
+-- (decided 22 Nov 2026: 20% faster than an egg of its rarity; decided 24 Nov 2026: that egg speed-up is for eggs
+-- only, so pets are measured against PET_EGG_BASE_SPEED, the old Common egg speed), and the rarest pets are faster
+-- again, PET_SPEED_BOOST times that (decided 23 Nov 2026: Mythic 50% faster, Secret 75%, Eternal 100%). Every pet
+-- outruns eggs of its rarity as they roll now (decided 24 Nov 2026): it is at least PET_MIN_OVER_EGG times as fast
+-- (proposed: 10% faster), which lifts the Forest's pets up to Legendary. That is MOUNT_SPEED, a Forest pet's speed:
+-- 48 for a Common, 76 for a Legendary, 108 for a Mythic, 137 for a Secret and 168 for an Eternal. Mutations add their
+-- speedBonus, and each zone's pets are PET_ZONE_SPEEDUP times as fast as the zone before's of the same rarity (decided
+-- 24 Nov 2026: 10% faster), up to 298 for a Prehistoric Eternal (PetWorth.mountSpeed).
+Economy.PET_EGG_BASE_SPEED = 27 * 1.3
 Economy.PET_SPEED_OVER_EGG = 1.2
 Economy.PET_SPEED_BOOST = { Mythic = 1.5, Secret = 1.75, Eternal = 2 } :: { [string]: number }
+Economy.PET_MIN_OVER_EGG = 1.1
+Economy.PET_ZONE_SPEEDUP = 1.1
 Economy.MOUNT_SPEED = {} :: { [string]: number }
 for _, rarity in Rarities.Order do
 	local boost = Economy.PET_SPEED_BOOST[rarity] or 1
-	Economy.MOUNT_SPEED[rarity] = math.round(Rarities.Info[rarity].rollSpeed * Economy.PET_SPEED_OVER_EGG * boost)
+	local oldEgg = Rarities.rollSpeedOf(Rarities.Info[rarity].order, Economy.PET_EGG_BASE_SPEED)
+	local floor = math.round(Rarities.Info[rarity].rollSpeed * Economy.PET_MIN_OVER_EGG)
+	Economy.MOUNT_SPEED[rarity] = math.max(math.round(oldEgg * Economy.PET_SPEED_OVER_EGG * boost), floor)
 end
 
 -- The pen. It starts at level 1; each level makes it wider and holds one more egg and one more pet.

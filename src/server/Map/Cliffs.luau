@@ -10,7 +10,7 @@ local HubLayout = require(Shared.HubLayout)
 local Runway = require(Shared.Runway)
 
 local Build = require(script.Parent.Build)
-local Scenery = require(script.Parent.Scenery)
+local Props = require(script.Parent.Props)
 
 local block, vary, between, pick = Build.block, Build.vary, Build.between, Build.pick
 
@@ -95,7 +95,7 @@ local function buildTerrace(parent: Instance, terrace: HubLayout.Terrace, column
 			local spot = frame
 				* CFrame.new(between(random, -roomAlong, roomAlong), top, between(random, -roomOut, roomOut))
 				* CFrame.Angles(0, random() * math.pi * 2, 0)
-			Scenery.buildProp(parent, choice[1], spot, size, random)
+			Props.build(parent, choice[1], spot, size, random)
 		end
 	end
 end

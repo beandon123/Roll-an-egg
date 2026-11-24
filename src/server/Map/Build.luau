@@ -65,6 +65,8 @@ export type PartOptions = {
 	class: string?,
 	-- Roblox's classic studs on the top face (shown on Plastic), like the ground in the owner's references.
 	studs: boolean?,
+	-- Studs on the four upright faces too, like the cliffs in the owner's references.
+	studSides: boolean?,
 }
 
 -- An anchored part. Map parts never take part in hit checks for eggs (that is Shared/Obstacles' job), so they are
@@ -95,6 +97,12 @@ function Build.part(
 	part.CanQuery = part.CanCollide
 	part.TopSurface = if opts.studs then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
+	if opts.studSides then
+		part.FrontSurface = Enum.SurfaceType.Studs
+		part.BackSurface = Enum.SurfaceType.Studs
+		part.LeftSurface = Enum.SurfaceType.Studs
+		part.RightSurface = Enum.SurfaceType.Studs
+	end
 	part.Material = opts.material or Enum.Material.SmoothPlastic
 	part.Color = Build.color(rgb)
 	part.Transparency = opts.transparency or 0

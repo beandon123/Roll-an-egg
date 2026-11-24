@@ -11,7 +11,8 @@
 --              Slow   lava, tar and the like: the egg slowed for longer and a little stamina lost; players riding a
 --                     pet (or leaping) through one wade through it slowly
 -- hx, hz:  half its footprint in studs: hx across the runway, hz along it. Eggs without a rider steer round it.
--- grow:    the largest random enlargement of the footprint (1.3 = up to 30% bigger), so no two look alike.
+-- grow:    how much this kind can grow, so no two look alike: each one is from SIZE_MIN times its footprint up to
+--          grow + GROW_BONUS times it (see sizeScale), most of them near the small end, a few of them huge.
 -- timing:  for obstacles that go off now and then (a geyser, a lava vent, a snapping clam or flytrap): every `period`
 --          seconds it gives `warn` seconds of warning, then is in the way for `active` seconds. The rest of the
 --          time it is harmless. Eggs without a rider steer round it all the same.
@@ -85,6 +86,8 @@ Obstacles.Kinds = {
 	Snowdrift = kind("Bump", 7, 3, "a snowdrift", { grow = 1.3 }),
 	Snowman = kind("Bump", 2.8, 2.8, "a snowman", { grow = 1.15 }),
 	IceBlocks = kind("Crash", 12, 9, "the ice blocks", { grow = 1.2 }),
+	-- Great glassy crystals, like the owner's Snow reference.
+	IceCrystals = kind("Crash", 6, 5, "the ice crystals", { grow = 1.5 }),
 	-- Jungle
 	GiantLeaves = kind("Bump", 4, 3.4, "the giant leaves", { grow = 1.25 }),
 	Bamboo = kind("Crash", 3.4, 3, "a bamboo thicket", { grow = 1.25 }),
@@ -98,6 +101,8 @@ Obstacles.Kinds = {
 		{ grow = 1.1, timing = { period = 5.5, warn = 1.2, active = 1.4 }, hitText = "Snapped up by a giant flytrap!" }
 	),
 	TempleRuin = kind("Crash", 11, 8, "a temple ruin", { grow = 1.2 }),
+	-- A heap of stepped purple stones, like the owner's Jungle reference.
+	PurpleRocks = kind("Crash", 11, 8, "a heap of rocks", { grow = 1.2 }),
 	-- Ocean
 	Coral = kind("Bump", 3.6, 3.2, "the coral", { grow = 1.3 }),
 	SeaRock = kind("Crash", 5, 4.5, "a sea rock", { grow = 1.3 }),
@@ -110,6 +115,7 @@ Obstacles.Kinds = {
 	),
 	Barrel = kind("Bump", 2.2, 2.2, "a barrel", { grow = 1.15 }),
 	Wreck = kind("Crash", 12, 7, "a shipwreck", { grow = 1.15 }),
+	Kelp = kind("Bump", 3, 3, "the kelp", { grow = 1.3 }),
 	-- Volcano
 	LavaPool = kind("Slow", 6.5, 5, "the lava", { grow = 1.3, flat = true, hitText = "Scorched in the lava!" }),
 	Basalt = kind("Crash", 4.5, 4, "basalt columns", { grow = 1.3 }),
@@ -123,23 +129,31 @@ Obstacles.Kinds = {
 	ObsidianSpikes = kind("Bump", 3.2, 2.8, "obsidian spikes", { grow = 1.25 }),
 	MagmaRock = kind("Crash", 4.2, 3.8, "a smoking rock", { grow = 1.3 }),
 	Crag = kind("Crash", 11, 8, "an obsidian crag", { grow = 1.2 }),
+	-- A stepped cone of dark rock with lava spilling from its crater, like the owner's Volcano reference.
+	LavaCone = kind("Crash", 10, 9, "a lava cone", { grow = 1.2 }),
 	-- Prehistoric
 	TarPit = kind("Slow", 7, 5, "the tar pit", { grow = 1.3, flat = true, hitText = "Stuck in the tar pit!" }),
 	Fern = kind("Bump", 4, 3.6, "a giant fern", { grow = 1.25 }),
 	Ribcage = kind("Crash", 6, 4.5, "a giant ribcage", { grow = 1.2 }),
 	MossyBoulder = kind("Crash", 4.5, 4, "a mossy boulder", { grow = 1.35 }),
 	DinoSkull = kind("Bump", 3.4, 3.8, "a dinosaur skull", { grow = 1.15 }),
+	-- A rock the size of a house: the Prehistoric zone is big in every way.
+	GiantRock = kind("Crash", 12, 9, "a giant rock", { grow = 1.25 }),
 }
 
 -- The kinds in each zone (by zone id, matching Config/Zones) and how often each turns up.
+-- The Snow, Jungle, Ocean, Volcano and Prehistoric zones follow the owner's newer references (decided 23 Nov 2026:
+-- "replace some"); the kinds they dropped are shelved, not deleted, and can come back by adding them here again:
+-- Snowman and IceBoulder (Snow), Bamboo and TempleRuin (Jungle), Barrel (Ocean), ObsidianSpikes and Crag
+-- (Volcano), and the Forest's GiantStump and Outcrop (which the Prehistoric zone borrowed).
 Obstacles.Zones = {
 	{ weights = { Log = 2, Boulder = 2, Stump = 2, Oak = 3, Bush = 3, Toadstools = 2, GiantStump = 2, Outcrop = 2 } },
 	{ weights = { Cactus = 4, Sandstone = 3, Tumbleweed = 2, SandGeyser = 3, Skull = 1.5, Butte = 2 } },
-	{ weights = { Pine = 4, IceBoulder = 3, Snowdrift = 3, Snowman = 2, IceBlocks = 2 } },
-	{ weights = { GiantLeaves = 4, Bamboo = 3, JungleTree = 3, MudPit = 3, Flytrap = 3, TempleRuin = 2 } },
-	{ weights = { Coral = 4, SeaRock = 3, GiantClam = 3, Barrel = 3, Wreck = 2 } },
-	{ weights = { LavaPool = 3, Basalt = 3, LavaVent = 3, ObsidianSpikes = 2, MagmaRock = 2, Crag = 2 } },
-	{ weights = { TarPit = 3, Fern = 4, Ribcage = 2, MossyBoulder = 3, DinoSkull = 2, GiantStump = 2, Outcrop = 1 } },
+	{ weights = { Pine = 4, IceCrystals = 4, Snowdrift = 3, IceBlocks = 2 } },
+	{ weights = { GiantLeaves = 4, JungleTree = 3, MudPit = 3, Flytrap = 3, PurpleRocks = 3 } },
+	{ weights = { Coral = 4, SeaRock = 4, GiantClam = 3, Kelp = 3, Wreck = 2 } },
+	{ weights = { LavaPool = 3, Basalt = 3, LavaVent = 3, MagmaRock = 2, LavaCone = 3 } },
+	{ weights = { TarPit = 3, Fern = 4, Ribcage = 2, MossyBoulder = 3, DinoSkull = 2, GiantRock = 3 } },
 } :: { ZoneMix }
 
 -- Layout. Obstacles stand in rows across the runway, a row every ROW_GAP_MIN to ROW_GAP_MAX studs.
@@ -147,13 +161,41 @@ Obstacles.Zones = {
 Obstacles.FIRST_ROW = 90
 -- No row within this many studs of the end of a zone.
 Obstacles.LAST_ROW = 40
-Obstacles.ROW_GAP_MIN = 54
-Obstacles.ROW_GAP_MAX = 74
+-- A little further apart than they were (54 to 74), so the runway is slightly less crowded (decided 24 Nov 2026).
+Obstacles.ROW_GAP_MIN = 66
+Obstacles.ROW_GAP_MAX = 92
 -- How far an obstacle may sit in front of or behind the middle of its row.
 Obstacles.ROW_JITTER = 4
 -- Every row leaves at least one gap this wide, so the biggest egg can always get through.
 Obstacles.MIN_GAP = 28
 -- Room kept between an egg without a rider and an obstacle it steers round, in studs.
 Obstacles.STEER_MARGIN = 1.5
+
+-- How much obstacles vary in size (decided 24 Nov 2026: "vary in size more, be potentially larger"): from SIZE_MIN
+-- times a kind's footprint up to its grow plus GROW_BONUS times it. SIZE_SKEW keeps most of them near the small end
+-- and the huge ones rare.
+Obstacles.SIZE_MIN = 0.8
+Obstacles.GROW_BONUS = 0.8
+Obstacles.SIZE_SKEW = 1.6
+
+-- Colossal stretches (decided 24 Nov 2026: "make some of the large obstacles be even larger in some areas"): each zone
+-- has COLOSSAL_STRETCHES stretches of COLOSSAL_LENGTH studs, spread down it, where every row leads with one of the
+-- zone's big kinds (BIG_HX or more across, half of it) and its big ones are COLOSSAL_MIN to COLOSSAL_MAX times the
+-- biggest any of their kind gets elsewhere, though never so big they take more than COLOSSAL_SHARE of the runway's width.
+Obstacles.BIG_HX = 9
+Obstacles.COLOSSAL_STRETCHES = 2
+Obstacles.COLOSSAL_LENGTH = 260
+Obstacles.COLOSSAL_MIN = 1.3
+Obstacles.COLOSSAL_MAX = 1.9
+Obstacles.COLOSSAL_SHARE = 0.6
+-- How much further from the rows either side a colossal row stands, so eggs without a rider have room to swerve
+-- round it (its biggest obstacles reach about 40 studs in front and behind).
+Obstacles.COLOSSAL_ROOM = 36
+
+-- How many times its kind's footprint one obstacle is, from a random number between 0 and 1.
+function Obstacles.sizeScale(of: Kind, roll: number): number
+	local largest = of.grow + Obstacles.GROW_BONUS
+	return Obstacles.SIZE_MIN + (largest - Obstacles.SIZE_MIN) * math.clamp(roll, 0, 1) ^ Obstacles.SIZE_SKEW
+end
 
 return Obstacles

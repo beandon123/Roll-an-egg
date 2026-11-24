@@ -96,6 +96,37 @@ local function newBag(weights: { [string]: number }, random: () -> number): () -
 	end
 end
 
+-- Each zone's colossal stretches (Config.COLOSSAL_*), as { from z, to z }: one in each part of the zone, from a seed of
+-- their own.
+local colossal: { [number]: { { number } } } = {}
+for zoneId = 1, Runway.ZONE_COUNT do
+	local random = newRandom(3571 * zoneId + 2903)
+	local first = Runway.zoneStartZ(zoneId) + Config.FIRST_ROW + 60
+	local room = Runway.zoneLength(zoneId) - Config.FIRST_ROW - 60 - Config.LAST_ROW - Config.COLOSSAL_LENGTH
+	local count = Config.COLOSSAL_STRETCHES
+	local list = {}
+	for index = 1, count do
+		local from = first + (index - 1 + random() * 0.6) * room / count
+		table.insert(list, { from, from + Config.COLOSSAL_LENGTH })
+	end
+	colossal[zoneId] = list
+end
+
+-- Where a zone's big obstacles are colossal, as { from z, to z } (zones past the last are its copies, which share
+-- its layout).
+function Obstacles.colossalStretches(zoneId: number): { { number } }
+	return colossal[math.clamp(zoneId, 1, Runway.ZONE_COUNT)]
+end
+
+local function isColossal(zoneId: number, z: number): boolean
+	for _, stretch in colossal[zoneId] do
+		if z >= stretch[1] and z <= stretch[2] then
+			return true
+		end
+	end
+	return false
+end
+
 -- The widest gap between a row's obstacles (and the runway's edges, from `low` to `high` across it).
 local function widestGap(placed: { { lo: number, hi: number } }, low: number, high: number): number
 	local spans = table.clone(placed)
@@ -121,6 +152,16 @@ local function layOutZone(zoneId: number)
 	end
 	local random = newRandom(7919 * zoneId + 104729)
 	local nextKind = newBag(mix.weights, random)
+	-- The zone's big kinds, which lead every row of its colossal stretches.
+	local bigWeights = {}
+	local hasBig = false
+	for name, weight in mix.weights do
+		if Config.Kinds[name].hx >= Config.BIG_HX then
+			bigWeights[name] = weight
+			hasBig = true
+		end
+	end
+	local nextBig = if hasBig then newBag(bigWeights, random) else nil
 	local zoneStart = Runway.zoneStartZ(zoneId)
 	local z = zoneStart + Config.FIRST_ROW
 	local width = Runway.zoneWidth(zoneId)
@@ -128,9 +169,14 @@ local function layOutZone(zoneId: number)
 	local crowd = width / Runway.START_WIDTH
 
 	while z <= zoneStart + Runway.zoneLength(zoneId) - Config.LAST_ROW do
+		-- A colossal row stands further from the rows either side, and reaches further along the runway.
+		local colossalRow = nextBig ~= nil and isColossal(zoneId, z)
+		if colossalRow then
+			z += Config.COLOSSAL_ROOM
+		end
 		-- The open runway all along the row, between the walls where they bend in (a bare egg's width of nothing,
 		-- so the faces of the walls themselves).
-		local reach = Config.ROW_JITTER + 12
+		local reach = Config.ROW_JITTER + (if colossalRow then Config.COLOSSAL_ROOM + 12 else 12)
 		local low, high = Runway.lateralRangeOver(-1, z - reach, z + reach)
 		-- One to three obstacles across the first zone's width, usually two; more where the runway is wider.
 		local roll = random()
@@ -138,10 +184,17 @@ local function layOutZone(zoneId: number)
 
 		local placed: { { lo: number, hi: number } } = {}
 		local row: Row = { zMin = math.huge, zMax = -math.huge, obstacles = {} }
-		for _ = 1, count do
-			local kindName = nextKind()
+		for index = 1, count do
+			local kindName = if colossalRow and index == 1 and nextBig then nextBig() else nextKind()
 			local kind = Config.Kinds[kindName]
-			local grow = 1 + (kind.grow - 1) * random()
+			local grow = Config.sizeScale(kind, random())
+			if colossalRow and kind.hx >= Config.BIG_HX then
+				-- Colossal: bigger than any of its kind elsewhere, but never taking more than its share of the
+				-- runway's width.
+				grow = (kind.grow + Config.GROW_BONUS)
+					* (Config.COLOSSAL_MIN + (Config.COLOSSAL_MAX - Config.COLOSSAL_MIN) * random())
+				grow = math.min(grow, (high - low) * Config.COLOSSAL_SHARE / 2 / kind.hx)
+			end
 			local hx, hz = kind.hx * grow, kind.hz * grow
 			-- Try a few spots; give up on this obstacle if none leaves the row passable.
 			for _ = 1, 12 do
@@ -189,7 +242,9 @@ local function layOutZone(zoneId: number)
 		if #row.obstacles > 0 then
 			table.insert(rows, row)
 		end
-		z += Config.ROW_GAP_MIN + (Config.ROW_GAP_MAX - Config.ROW_GAP_MIN) * random()
+		z += Config.ROW_GAP_MIN + (Config.ROW_GAP_MAX - Config.ROW_GAP_MIN) * random() + (if colossalRow
+			then Config.COLOSSAL_ROOM
+			else 0)
 	end
 end
 

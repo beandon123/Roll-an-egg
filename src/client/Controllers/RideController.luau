@@ -15,8 +15,9 @@
 -- if this device does not; see RunwayService.)
 --
 -- A pet carries its rider onto the runway and down it, touching the ground as it runs (decided 23 Nov 2026).
--- Jumping on it there leaps off it for an egg, and the pet goes away; so does a pet that bucks its rider off (out of
--- stamina), and the rider leaps for an egg just the same.
+-- Jumping is how a rider gets off their pet: there it leaps them off it for an egg, and the pet goes away; so does a
+-- pet that bucks its rider off (out of stamina), and the rider leaps for an egg just the same. At the hub, jumping
+-- just hops them off.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -36,6 +37,7 @@ local Tuning = Load.shared("Config", "Tuning")
 
 local EggController = require(script.Parent.EggController)
 local InventoryController = require(script.Parent.InventoryController)
+local MountController = require(script.Parent.MountController)
 local RiderAnimationController = require(script.Parent.RiderAnimationController)
 local UiState = require(script.Parent.Parent.Ui.UiState)
 
@@ -387,25 +389,31 @@ local function hopOff()
 	release("Dismount")
 end
 
--- The player pressed jump on their pet over the runway: they leap off it for an egg, carried on at the pet's speed,
--- and the pet goes away (they can call it again at the hub). Returns whether they did.
-local function leapOffPet(): boolean
+-- The player pressed jump on their pet: the jump button is how they get off it (decided 23 Nov 2026). Over the
+-- runway they leap off it for an egg, carried on at the pet's speed, and the pet runs on a moment and fades away; at
+-- the hub they just hop off (Roblox's own jump), and the pet walks back to their pen. Either way they can call it
+-- again at the hub. Returns whether they got off.
+local function jumpOffPet(): boolean
 	if UiState.ride ~= nil or doomed or downed or not onPet() or isFlying() then
 		return false
 	end
 	local humanoid, root = getCharacter()
-	if humanoid == nil or root == nil or humanoid.Health <= 0 or not isOverRunway(root.Position) then
+	if humanoid == nil or root == nil or humanoid.Health <= 0 then
 		return false
 	end
 	UiState.actions.ridePet("")
 	-- Off it here at once; the server's word (MountChanged) follows.
 	UiState.riddenPet:set("")
 	local velocity = root.AssemblyLinearVelocity
-	startLeap(
-		humanoid,
-		root,
-		Vector3.new(velocity.X, Tuning.LEAP_UP_SPEED, math.max(velocity.Z, Tuning.LEAP_FORWARD_SPEED))
-	)
+	local overRunway = isOverRunway(root.Position)
+	MountController.LeaveLocally(velocity, overRunway)
+	if overRunway then
+		startLeap(
+			humanoid,
+			root,
+			Vector3.new(velocity.X, Tuning.LEAP_UP_SPEED, math.max(velocity.Z, Tuning.LEAP_FORWARD_SPEED))
+		)
+	end
 	return true
 end
 
@@ -784,7 +792,7 @@ function RideController.Init()
 		if UiState.ride ~= nil and not awaitingJumpRelease and clock - rideStartedAt >= MIN_RIDE_BEFORE_HOP then
 			hopOff()
 		elseif UiState.ride == nil then
-			leapOffPet()
+			jumpOffPet()
 		end
 	end)
 

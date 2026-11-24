@@ -11,6 +11,9 @@
 --
 -- The wall is solid, so nobody sets off down the runway while it is closed. It is this device's own part: it only
 -- ever blocks this player's character, which this device moves, and nothing the server decides depends on it.
+--
+-- Some zones have a light of their own (Shared/ZoneMoods), from where this device's camera is: under the Ocean's
+-- water the fog closes in, deep blue, and everything is tinted blue; through the Volcano a warm haze hangs in the air.
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -20,6 +23,16 @@ local Load = require(script.Parent.Parent.Load)
 local CycleClock = Load.shared("CycleClock")
 local HubLayout = Load.shared("HubLayout")
 local Runway = Load.shared("Runway")
+local ZoneMoods = Load.shared("ZoneMoods")
+
+-- How much darker a zone's own fog is at night than by day.
+local MOOD_NIGHT_DIM = 0.35
+-- This device's tint for the zones' moods (white when there is none).
+local tint: ColorCorrectionEffect? = nil
+
+local function rgb(color: { number }): Color3
+	return Color3.fromRGB(color[1], color[2], color[3])
+end
 
 local DayNightController = {}
 
@@ -243,8 +256,38 @@ local function update()
 	Lighting.Brightness = NIGHT.brightness + (DAY.brightness - NIGHT.brightness) * daylight
 	Lighting.Ambient = NIGHT.ambient:Lerp(DAY.ambient, daylight)
 	Lighting.OutdoorAmbient = NIGHT.outdoor:Lerp(DAY.outdoor, daylight)
-	Lighting.FogColor = NIGHT.fog:Lerp(DAY.fog, daylight)
-	Lighting.ExposureCompensation = NIGHT.exposure + (DAY.exposure - NIGHT.exposure) * daylight
+	local exposure = NIGHT.exposure + (DAY.exposure - NIGHT.exposure) * daylight
+
+	-- The fog, and a zone's own light where the camera is.
+	local fog = NIGHT.fog:Lerp(DAY.fog, daylight)
+	local fogStart, fogEnd = ZoneMoods.FOG_START, ZoneMoods.FOG_END
+	local tintColor = Color3.new(1, 1, 1)
+	local camera = Workspace.CurrentCamera
+	if camera then
+		local position = camera.CFrame.Position
+		local mood, weight = ZoneMoods.at(position.X, position.Y, position.Z)
+		if mood and weight > 0 then
+			local moodFog = rgb(mood.fog):Lerp(Color3.new(0, 0, 0), (1 - daylight) * MOOD_NIGHT_DIM)
+			fog = fog:Lerp(moodFog, weight)
+			fogStart += (mood.fogStart - fogStart) * weight
+			fogEnd += (mood.fogEnd - fogEnd) * weight
+			tintColor = tintColor:Lerp(rgb(mood.tint), weight)
+			exposure += mood.exposure * weight
+		end
+	end
+	Lighting.ExposureCompensation = exposure
+	Lighting.FogColor = fog
+	Lighting.FogStart = fogStart
+	Lighting.FogEnd = fogEnd
+	if tint == nil or tint.Parent ~= Lighting then
+		local effect = Instance.new("ColorCorrectionEffect")
+		effect.Name = "ZoneTint"
+		effect.Parent = Lighting
+		tint = effect
+	end
+	if tint then
+		tint.TintColor = tintColor
+	end
 	updateWall(now)
 end
 

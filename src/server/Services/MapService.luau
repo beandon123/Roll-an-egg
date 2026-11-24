@@ -20,6 +20,7 @@ local Obstacles = require(Shared.Obstacles)
 local Plots = require(Shared.Plots)
 local Runway = require(Shared.Runway)
 local Tuning = require(Shared.Config.Tuning)
+local ZoneMoods = require(Shared.ZoneMoods)
 local Zones = require(Shared.Config.Zones)
 
 local Build = require(script.Parent.Parent.Map.Build)
@@ -193,8 +194,8 @@ end
 -- is set in studs (an Atmosphere's strength can only be judged by eye, and hides this fog, so there is none). The
 -- time of day, and the fog's colour with it, are set by each client from the cycle (see the client's
 -- DayNightController).
-local FOG_START = 260
-local FOG_END = 1500
+local FOG_START = ZoneMoods.FOG_START
+local FOG_END = ZoneMoods.FOG_END
 
 -- Bloom, so Neon glows the way it does round the showpiece pets of other games: their eyes, runes, cracks and auras
 -- throw a soft halo of light. Only light brighter than the threshold blooms, which Neon is and sunlit ground is not.

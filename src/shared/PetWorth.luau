@@ -32,9 +32,11 @@ function PetWorth.sellPrice(pet: PetLike): number
 	return math.floor(PetWorth.income(pet) * Economy.SELL_SECONDS)
 end
 
--- How fast the pet carries a rider, in studs per second.
+-- How fast the pet carries a rider, in studs per second, to the nearest stud: its rarity's speed plus its mutation's
+-- bonus, Economy.PET_ZONE_SPEEDUP times as much for every zone after the first.
 function PetWorth.mountSpeed(pet: PetLike): number
-	return (Economy.MOUNT_SPEED[pet.rarity] or 22) + PetWorth.variant(pet.variant).speedBonus
+	local speed = (Economy.MOUNT_SPEED[pet.rarity] or 22) + PetWorth.variant(pet.variant).speedBonus
+	return math.round(speed * Economy.PET_ZONE_SPEEDUP ^ math.max(0, (pet.zone or 1) - 1))
 end
 
 -- Stamina a second riding the pet costs: more for rarer and bigger pets (Tuning.PET_RIDE_*). A pet without a size

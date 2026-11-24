@@ -13,6 +13,7 @@ return function(harness)
 	local RiderPose = harness.load("src/shared/RiderPose")
 	local Runway = harness.load("src/shared/Runway")
 	local StaminaMath = harness.load("src/shared/StaminaMath")
+	local ZoneMoods = harness.load("src/shared/ZoneMoods")
 
 	describe("CycleClock", function()
 		it("runs 5-minute cycles: open for 4 minutes 50 seconds, then a 10-second closure", function()
@@ -178,7 +179,7 @@ return function(harness)
 		end)
 
 		it("gets wider zone by zone, then keeps the last zone's width through its endless repeats", function()
-			expect.equal(Runway.START_WIDTH, 120)
+			expect.equal(Runway.START_WIDTH, 140)
 			expect.equal(Runway.widthAt(-10), Runway.START_WIDTH, "where it leaves the hub")
 			expect.equal(Runway.widthAt(0), Runway.START_WIDTH)
 			for zoneId = 2, Runway.ZONE_COUNT do
@@ -192,12 +193,12 @@ return function(harness)
 				)
 				expect.equal(Runway.zoneWidth(zoneId) % 20, 0, "a whole number of ground tiles")
 			end
-			-- 20 studs wider for the first few zones, then a quarter wider each zone (to whole ground tiles).
+			-- The widths the owner chose (23 Nov 2026): the Ocean, the fifth zone, about as wide as their reference.
 			local widths = {}
 			for zoneId = 1, Runway.ZONE_COUNT do
 				widths[zoneId] = Runway.zoneWidth(zoneId)
 			end
-			expect.equal(table.concat(widths, ","), "120,140,160,200,260,320,400")
+			expect.equal(table.concat(widths, ","), "140,180,200,260,320,400,500")
 			expect.equal(Runway.zoneWidth(Runway.ZONE_COUNT), Runway.MAX_WIDTH)
 			-- The last zone's copies, and everywhere an egg can be carried back to, are as wide as it.
 			for _, z in { Runway.FINAL_ZONE_START, Runway.LENGTH, Runway.LOOP_START, Runway.LOOP_END, 1e6 } do
@@ -211,15 +212,15 @@ return function(harness)
 		it("knows which zone a position is in", function()
 			expect.equal(Runway.zoneAt(-1), nil)
 			expect.equal(Runway.zoneAt(0), 1)
-			expect.equal(Runway.zoneAt(799.9), 1)
-			expect.equal(Runway.zoneAt(800), 2)
+			expect.equal(Runway.zoneAt(1199.9), 1)
+			expect.equal(Runway.zoneAt(1200), 2)
 			expect.equal(Runway.zoneAt(Runway.zoneStartZ(7) - 1), 6)
 			expect.equal(Runway.zoneAt(Runway.zoneStartZ(7)), 7)
 			expect.equal(Runway.zoneAt(Runway.LENGTH - 1), 7)
 			-- The last zone never ends.
 			expect.equal(Runway.zoneAt(Runway.LENGTH), 7)
 			expect.equal(Runway.zoneAt(50000), 7)
-			expect.equal(Runway.zoneStartZ(3), 1960)
+			expect.equal(Runway.zoneStartZ(3), 2940)
 		end)
 
 		it("loops the last zone: anything reaching the end of the loop is carried back one loop", function()
@@ -263,7 +264,7 @@ return function(harness)
 			"fades the last zone's riderless eggs a quarter of the way into its first copy, before the loop ends",
 			function()
 				-- A quarter of the way into the Desert.
-				expect.equal(Runway.fadeZ(1), 800 + 1160 / 4)
+				expect.equal(Runway.fadeZ(1), 1200 + 1740 / 4)
 				local last = Runway.fadeZ(Runway.ZONE_COUNT)
 				expect.equal(last, Runway.LENGTH + Runway.zoneLength(Runway.ZONE_COUNT) / 4)
 				expect.truthy(last < Runway.LOOP_END)
@@ -336,6 +337,93 @@ return function(harness)
 			expect.truthy(blinksBetween(1, 0) > blinksBetween(window, window - 1), "faster near the end")
 			-- Still there when its time is up (the server's word that it has gone is on its way): it keeps flickering.
 			expect.near(blinksBetween(0, -1), Tuning.EGG_FLICKER_END_RATE, 1, "keeps flickering")
+		end)
+	end)
+
+	describe("LeftPet", function()
+		local LeftPet = harness.load("src/shared/LeftPet")
+		local Tuning = harness.load("src/shared/Config/Tuning")
+		local run, fade = Tuning.PET_LEFT_RUN, Tuning.PET_LEFT_FADE
+
+		it("runs a left pet on at full speed, then slows it evenly to a stop as it fades away", function()
+			expect.equal(LeftPet.lifetime(), run + fade)
+			expect.equal(LeftPet.distance(40, 0), 0)
+			expect.near(LeftPet.distance(40, run), 40 * run, 1e-9, "full speed")
+			expect.near(LeftPet.distance(40, run + fade), 40 * (run + fade / 2), 1e-9, "slowing evenly to a stop")
+			expect.near(LeftPet.distance(40, run + fade + 5), LeftPet.distance(40, run + fade), 1e-9, "then stopped")
+			local early = LeftPet.distance(40, run + 0.1) - LeftPet.distance(40, run)
+			local late = LeftPet.distance(40, run + fade) - LeftPet.distance(40, run + fade - 0.1)
+			expect.truthy(late < early, "slower and slower")
+			expect.equal(LeftPet.distance(0, 1), 0, "left standing still, it stays")
+
+			expect.equal(LeftPet.fade(0), 0)
+			expect.equal(LeftPet.fade(run), 0, "not fading while it runs")
+			expect.near(LeftPet.fade(run + fade / 2), 0.5)
+			expect.equal(LeftPet.fade(run + fade), 1, "gone as it stops")
+			expect.truthy(LeftPet.running(40, run - 0.1))
+			expect.falsy(LeftPet.running(40, run), "slowing down now")
+			expect.falsy(LeftPet.running(0, 0.5), "never ran")
+		end)
+
+		it("runs a pet left going down the runway on down it, and anywhere else straight on", function()
+			-- Down the runway, 30 studs across from its middle: it stays 30 studs across, turning with the bends.
+			local start = { x = Runway.worldX(30, 300), y = 20, z = 300, dirX = 0, dirZ = 1, speed = 50 }
+			expect.truthy(LeftPet.followsRunway(start))
+			local x, y, z, turn = LeftPet.position(start, 1)
+			expect.near(z, 350)
+			expect.near(Runway.lateralOf(x, z), 30, 1e-6, "as far across")
+			expect.near(y, 20)
+			expect.near(turn, Runway.heading(350) - Runway.heading(300))
+
+			-- At the hub, going sideways: straight on.
+			local hub = { x = 10, y = 15, z = -80, dirX = 1, dirZ = 0, speed = 20 }
+			expect.falsy(LeftPet.followsRunway(hub))
+			x, y, z, turn = LeftPet.position(hub, 1)
+			expect.near(x, 30)
+			expect.near(z, -80)
+			expect.equal(turn, 0)
+			-- On the runway but heading back up it: straight on too.
+			expect.falsy(LeftPet.followsRunway({ x = 0, y = 20, z = 300, dirX = 0, dirZ = -1, speed = 20 }))
+		end)
+
+		it("walks a pet left at the hub home: to just outside its pen's gate, then in through it", function()
+			local Plots = harness.load("src/shared/Plots")
+			local speed = Tuning.PET_HOME_SPEED
+			-- In the plaza, 30 studs out from plot 2's gate and 20 along the fence.
+			local x, z = Plots.point(2, -30, 20)
+			local way = LeftPet.wayHome(2, x, z)
+			expect.equal(#way, 2)
+			local inward, along = Plots.toLocal(2, way[1][1], way[1][2])
+			expect.near(inward, -8, 1e-6, "just outside the gate")
+			expect.near(along, 0, 1e-6)
+			inward, along = Plots.toLocal(2, way[2][1], way[2][2])
+			expect.near(inward, 12, 1e-6, "in through it")
+			expect.near(along, 0, 1e-6)
+			-- From inside its own pen, straight to the spot inside the gate.
+			local penX, penZ = Plots.point(2, 40, 10)
+			expect.equal(#LeftPet.wayHome(2, penX, penZ), 1)
+
+			local first = math.sqrt(22 ^ 2 + 20 ^ 2)
+			local length = first + 20
+			expect.near(LeftPet.homeTime(2, x, z), length / speed)
+			expect.near(LeftPet.homeLifetime(2, x, z), length / speed + fade)
+
+			-- Partway along the first stretch: walking, facing along it, not fading.
+			local hx, hz, dirX, dirZ, walking, faded = LeftPet.walkHome(2, x, z, 0.5)
+			expect.truthy(walking)
+			expect.equal(faded, 0)
+			expect.near(math.sqrt((hx - x) ^ 2 + (hz - z) ^ 2), speed * 0.5, 1e-6, "walked its speed")
+			expect.near(dirX, (way[1][1] - x) / first, 1e-6)
+			expect.near(dirZ, (way[1][2] - z) / first, 1e-6)
+			-- Home: standing just inside the gate, facing into the pen, fading.
+			local frame = Plots.frame(2)
+			hx, hz, dirX, dirZ, walking, faded = LeftPet.walkHome(2, x, z, length / speed + fade / 2)
+			expect.falsy(walking)
+			expect.near(faded, 0.5)
+			expect.near(hx, way[2][1], 1e-6)
+			expect.near(hz, way[2][2], 1e-6)
+			expect.near(dirX, frame.inX, 1e-6)
+			expect.near(dirZ, frame.inZ, 1e-6)
 		end)
 	end)
 
@@ -922,6 +1010,54 @@ return function(harness)
 			local x, _, z = JumpAim.pull(jumper(0, 18, 100), drifting, 9, 70)
 			expect.near(x, 10, 1e-9)
 			expect.near(z, 27, 1e-9)
+		end)
+	end)
+	describe("ZoneMoods", function()
+		it("puts the camera under the sea between the Ocean's walls of water, and nowhere else", function()
+			local fromZ, toZ = ZoneMoods.waterSpan()
+			expect.equal(fromZ, Runway.zoneStartZ(5) + ZoneMoods.WATER_INSET)
+			expect.equal(toZ, Runway.zoneStartZ(6) - ZoneMoods.WATER_INSET)
+			local middle = (fromZ + toZ) / 2
+			local x = Runway.centerX(middle)
+			local mood, weight = ZoneMoods.at(x, Runway.BASE_Y + 12, middle)
+			expect.equal(mood, ZoneMoods.UNDERWATER)
+			expect.equal(weight, 1)
+			-- Passing through a wall of water changes the light within a few studs.
+			expect.equal(select(2, ZoneMoods.at(x, Runway.BASE_Y + 12, fromZ - ZoneMoods.WATER_BLEND)), 0)
+			expect.equal(select(2, ZoneMoods.at(x, Runway.BASE_Y + 12, fromZ + ZoneMoods.WATER_BLEND)), 1)
+			expect.equal(select(2, ZoneMoods.at(x, Runway.BASE_Y + 12, toZ + ZoneMoods.WATER_BLEND)) > 0, false)
+			-- Above the surface (an admin flying), it is not.
+			expect.equal(ZoneMoods.at(x, Runway.BASE_Y + ZoneMoods.WATER_TOP + 10, middle), nil)
+			-- The sea is deep blue and close.
+			expect.truthy(ZoneMoods.UNDERWATER.fog[3] > ZoneMoods.UNDERWATER.fog[1] * 2, "blue")
+			expect.truthy(ZoneMoods.UNDERWATER.fogEnd < ZoneMoods.FOG_END / 2, "close")
+		end)
+
+		it("hangs a warm haze over the Volcano, thickening over its first stretch", function()
+			local startZ = Runway.zoneStartZ(6)
+			local middle = startZ + Runway.zoneLength(6) / 2
+			local mood, weight = ZoneMoods.at(Runway.centerX(middle), Runway.BASE_Y + 10, middle)
+			expect.equal(mood, ZoneMoods.HAZE)
+			expect.equal(weight, 1)
+			local _, early = ZoneMoods.at(0, Runway.BASE_Y + 10, startZ + ZoneMoods.ZONE_BLEND / 2)
+			expect.truthy(early > 0 and early < 1, "fading in")
+		end)
+
+		it("turns the light down a little through the Snow, so all that white is not blinding", function()
+			local middle = Runway.zoneStartZ(3) + Runway.zoneLength(3) / 2
+			local mood, weight = ZoneMoods.at(Runway.centerX(middle), Runway.BASE_Y + 10, middle)
+			expect.equal(mood, ZoneMoods.SNOW)
+			expect.equal(weight, 1)
+			expect.truthy(ZoneMoods.SNOW.exposure < 0, "darker")
+			expect.equal(ZoneMoods.UNDERWATER.exposure, 0)
+		end)
+
+		it("leaves the hub and the other zones in the plain day and night", function()
+			for _, z in { -200, 10, Runway.zoneStartZ(2) + 100, Runway.zoneStartZ(4) + 300, Runway.zoneStartZ(7) + 300 } do
+				local mood, weight = ZoneMoods.at(Runway.centerX(z), Runway.BASE_Y + 10, z)
+				expect.equal(mood, nil, `at {z}`)
+				expect.equal(weight, 0)
+			end
 		end)
 	end)
 end

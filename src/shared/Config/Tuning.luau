@@ -84,14 +84,15 @@ Tuning.WALL_BOUNCE_COOLDOWN = 0.75
 -- Studs per second a rider can steer the egg sideways before upgrades. Tuned with the eggs' roll speeds
 -- (Config/Rarities): the faster eggs roll, the sooner the next row of obstacles arrives, so the quicker a rider has to
 -- be able to move over. (Scaled up with the Common egg's speed, so the rarer, faster eggs are harder to steer through:
--- 32 until the eggs were made 30% faster on 22 Nov 2026.)
-Tuning.BASE_AGILITY = 42
+-- 32 until the eggs were made 30% faster on 22 Nov 2026, then 42 until they were made 25% faster again on 24 Nov.)
+Tuning.BASE_AGILITY = 53
 -- How close (studs beyond the egg's radius) a jumping player must be for the client to ask to mount.
 Tuning.MOUNT_REACH = 2.5
 -- How far (studs beyond the egg's radius) the server lets the player be from the egg when it checks a mount.
--- Looser than MOUNT_REACH to forgive network delay (the fastest eggs roll 70 studs a second) and the reach of the
--- jump magnet (JUMP_MAGNET_RANGE). (24 until the eggs were made 30% faster.)
-Tuning.MOUNT_TOLERANCE = 31
+-- Looser than MOUNT_REACH to forgive network delay (the fastest eggs roll 88 studs a second) and the reach of the
+-- jump magnet (JUMP_MAGNET_RANGE). (24 until the eggs were made 30% faster, then 31 until they were made 25% faster
+-- again.)
+Tuning.MOUNT_TOLERANCE = 39
 -- Landing on an egg (Shared/JumpAim). While a player is in the air, the egg they will come down nearest gets a red
 -- circle round it, if it is within JUMP_AIM_RANGE studs of its footprint (looking up to JUMP_AIM_LOOKAHEAD seconds
 -- ahead). Another egg takes over only if it is JUMP_AIM_SWITCH studs nearer, so the circle does not flicker.
@@ -123,8 +124,8 @@ Tuning.LEAP_TIME = 3.5
 Tuning.LEAP_UP_SPEED = 45
 Tuning.LEAP_GRAVITY = 0.2
 -- Forward speed when leaping off the hub onto the runway: half as fast again as the slowest egg rolls
--- (Config/Rarities, 35), so the leap carries a player in among the eggs rolling away from the start.
-Tuning.LEAP_FORWARD_SPEED = 52.5
+-- (Config/Rarities, 44), so the leap carries a player in among the eggs rolling away from the start.
+Tuning.LEAP_FORWARD_SPEED = 66
 -- A character whose root part is lower than this above the runway is standing on it.
 Tuning.STANDING_HEIGHT = 3.4
 -- Extra seconds the server allows before it kills a player who is still on the runway without an egg (the
@@ -169,11 +170,14 @@ Tuning.PET_RIDE_SIZE_COST = {
 	Titanic = 5,
 } :: { [string]: number }
 Tuning.PET_RIDE_MIN_SECONDS = 2
--- A pet its rider leaves (leaping off it, Get Off, bucked off, or onto an egg) stays where they left it, standing
--- still, for PET_LEFT_LINGER seconds, then fades away over PET_LEFT_FADE seconds (decided 23 Nov 2026: fades after
--- 3 s; the fade's length is proposed).
-Tuning.PET_LEFT_LINGER = 3
-Tuning.PET_LEFT_FADE = 1
+-- A pet its rider leaves on the runway (leaping off it, bucked off, or onto an egg) keeps running on down the runway,
+-- following its bends, for PET_LEFT_RUN seconds, then slows to a stop and fades away over PET_LEFT_FADE seconds. One
+-- left at the hub (jumped off, bucked off, or onto the training stick) walks back to its owner's pen at
+-- PET_HOME_SPEED studs a second, in through the gate, and fades away there over PET_LEFT_FADE seconds (decided 23 Nov
+-- 2026; the times and speed are proposed). Shared/LeftPet works out where it is.
+Tuning.PET_LEFT_RUN = 2
+Tuning.PET_LEFT_FADE = 1.5
+Tuning.PET_HOME_SPEED = 24
 -- How long a player bucked off their pet staggers.
 Tuning.BUCKED_STAGGER_TIME = 0.8
 

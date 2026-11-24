@@ -157,6 +157,19 @@ return function(harness)
 		parts.humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 	end
 
+	-- Clears the runway of obstacles for this client (riderless eggs roll straight on, ridden ones hit nothing), for
+	-- tests about riding and aiming rather than obstacles, so they do not depend on where the layout puts them. Call it
+	-- before the eggs arrive.
+	local function noObstacles(session)
+		local Obstacles = session:require(session:service("ReplicatedStorage").Shared.Obstacles)
+		Obstacles.planPath = function(lane, fromZ, _toZ, halfLength)
+			return { lane = lane, fromZ = fromZ, moves = {}, halfLength = halfLength }
+		end
+		Obstacles.hitAt = function()
+			return nil
+		end
+	end
+
 	local function startRide(session, egg, claimTime)
 		session:fromServer("EggMounted", egg.id, LOCAL_USER_ID, session.clock)
 		session:fromServer("RideStarted", egg.id, {
@@ -561,6 +574,7 @@ return function(harness)
 
 		it("circles the egg a jumping player is heading for in red, and draws them onto it once close", function()
 			local session, parts = startClient()
+			noObstacles(session)
 			local egg = eggData(session, 1, 1, "Common")
 			session:fromServer("EggSpawned", egg)
 			local center, spec = eggCenter(session, egg)
@@ -574,11 +588,13 @@ return function(harness)
 			session:heartbeat(1 / 60)
 			expect.truthy(ring() == nil or not ring().Enabled, "no circle")
 
-			-- Close by, off to one side and a little above: the egg is circled, and the player is pulled toward its top
-			-- while moving on down the runway with it. Not on it yet, so no request to get on.
+			-- Close by, off to one side and a little above, jumping along with it (the egg drifts sideways as the
+			-- runway bends): the egg is circled, and the player is pulled toward its top while moving on down the
+			-- runway with it. Not on it yet, so no request to get on.
 			center = eggCenter(session, egg)
 			parts.root.Position = center + Vector3.new(spec.halfLength + 6, spec.radius + 6, 0)
-			parts.root.AssemblyLinearVelocity = Vector3.zero
+			local runway = shared(session).Runway
+			parts.root.AssemblyLinearVelocity = Vector3.new(runway.slope(center.Z) * spec.rollSpeed, 0, spec.rollSpeed)
 			session:heartbeat(1 / 60)
 			local circle = ring()
 			expect.truthy(circle and circle.Enabled, "circled")
@@ -609,7 +625,8 @@ return function(harness)
 
 		it("holds the character on the egg and steers it", function()
 			local session, parts = startClient()
-			local egg = eggData(session, 1, 1, "Common")
+			noObstacles(session)
+			local egg = eggData(session, 1, 1, "Common", 2)
 			session:fromServer("EggSpawned", egg)
 			startRide(session, egg)
 			expect.equal(parts.root.Anchored, true)
@@ -1373,13 +1390,14 @@ return function(harness)
 
 		it("bounces off the side of the runway instead of dying, and tells the server", function()
 			local session, parts = startClient()
+			noObstacles(session)
 			local modules = shared(session)
 			local egg = eggData(session, 1, 1, "Common", 3, 20)
 			session:fromServer("EggSpawned", egg)
 			startRide(session, egg)
-			-- Hard to the left (+lateral) until the egg reaches the side.
+			-- Hard to the left (+lateral) until the egg reaches the side (the Forest is 140 studs wide).
 			session.moveVector = Vector3.new(-1, 0, 0)
-			for _ = 1, 120 do
+			for _ = 1, 240 do
 				session:renderFrame(1 / 30)
 				if session:lastSent("ReportEdge", "server") then
 					break
@@ -1444,14 +1462,18 @@ return function(harness)
 			expect.truthy(leapForce(parts) and leapForce(parts).Enabled, "leaping")
 		end)
 
-		it("keeps a pet rider on their pet when they jump at the hub", function()
+		it("gets a pet rider off their pet when they jump at the hub, with no leap", function()
 			local session, parts = startClient()
 			session:fromServer("MountChanged", "p", 30)
 			parts.root.Position = Vector3.new(0, 13, -60)
 			session:heartbeat(1 / 60)
 			session:fire(session:service("UserInputService"), "JumpRequest")
-			expect.equal(session:lastSent("RidePet", "server"), nil, "still on the pet")
-			expect.falsy(leapForce(parts) and leapForce(parts).Enabled, "no leap")
+			expect.equal(session:lastSent("RidePet", "server").args[1], "", "off the pet")
+			expect.falsy(leapForce(parts) and leapForce(parts).Enabled, "no leap: just a hop off")
+			-- Once off, a jump is just a jump.
+			session:clearSent()
+			session:fire(session:service("UserInputService"), "JumpRequest")
+			expect.equal(session:lastSent("RidePet", "server"), nil)
 		end)
 
 		it("tosses the player off when their pet bucks them", function()
@@ -1952,9 +1974,12 @@ return function(harness)
 			)
 			session:fromServer("MountChanged", "p", 30)
 			expect.equal(tabs.RideTab.Visible, true)
-			expect.equal(tabs.RideTab.Text, "GET OFF")
+			-- Getting off is done with the jump button: neither button does it.
+			expect.equal(tabs.RideTab.Text, "JUMP TO\nGET OFF")
+			session:clearSent()
 			session:fire(tabs.RideTab, "Activated")
-			expect.equal(session:lastSent("RidePet", "server").args[1], "")
+			session:fire(page.Pets.Pet_p.Ride, "Activated")
+			expect.equal(session:lastSent("RidePet", "server"), nil, "still riding")
 			session:fromServer("MountChanged", "", 0)
 			expect.equal(tabs.RideTab.Text, "RIDE")
 			session:fire(tabs.RideTab, "Activated")
@@ -2077,6 +2102,119 @@ return function(harness)
 			parts.root.AssemblyLinearVelocity = Vector3.new(0, 0, 20)
 			session:renderFrame(1 / 60)
 			expect.equal(ridden:GetAttribute("Move"), "Walk")
+		end)
+
+		-- A Mounts folder, as the server makes, with a Fox in it, and a block of the Fox that shows (and how see-through
+		-- its design makes it).
+		local function mountedFox(session)
+			local PetRig = session:require(session:service("ReplicatedStorage").Shared.PetRig)
+			local mounts = roblox.Instance.new("Folder")
+			mounts.Name = "Mounts"
+			mounts.Parent = session:service("Workspace")
+			local fox = PetRig.build("Fox")
+			for _, part in fox:GetDescendants() do
+				if part:IsA("BasePart") and part.Transparency < 1 then
+					return mounts, fox, part, part.Transparency
+				end
+			end
+			error("no block that shows")
+		end
+
+		it("runs a pet its rider left on the way it was going, then slows it to a stop as it fades", function()
+			local session = startClient()
+			local tuning = shared(session).Tuning
+			local mounts, left, block, designed = mountedFox(session)
+			local root = left.PrimaryPart
+			-- Someone else's pet, left at the hub going sideways at 20 studs a second.
+			root.CFrame = roblox.CFrame.new(10, 15, -80)
+			left:SetAttribute("LeftAt", session.clock)
+			left:SetAttribute("LeftSpeed", 20)
+			left:SetAttribute("LeftDirection", Vector3.new(1, 0, 0))
+			left.Parent = mounts
+
+			session:renderFrame(0.5)
+			expect.near(root.CFrame.Position.X, 20, 1e-3, "running on")
+			expect.near(root.CFrame.Position.Z, -80, 1e-3)
+			expect.equal(left:GetAttribute("Move"), "Walk")
+			expect.equal(block.Transparency, designed, "not fading while it runs")
+
+			-- Then slowing to a stop as it fades.
+			session:renderFrame(0.5, math.round((tuning.PET_LEFT_RUN - 0.5) * 2))
+			expect.equal(left:GetAttribute("Move"), "Idle", "slowing down")
+			session:renderFrame(tuning.PET_LEFT_FADE / 2)
+			expect.truthy(block.Transparency > designed and block.Transparency < 1, `half faded: {block.Transparency}`)
+			session:renderFrame(tuning.PET_LEFT_FADE / 2 + 0.1)
+			expect.equal(block.Transparency, 1, "gone")
+			local stopped = 10 + 20 * (tuning.PET_LEFT_RUN + tuning.PET_LEFT_FADE / 2)
+			expect.near(root.CFrame.Position.X, stopped, 1e-3, "stopped")
+		end)
+
+		it("walks a pet left at the hub home to its pen, in through the gate, and fades it there", function()
+			local session = startClient()
+			local tuning = shared(session).Tuning
+			local folder = session:service("ReplicatedStorage").Shared
+			local Plots = session:require(folder.Plots)
+			local LeftPet = session:require(folder.LeftPet)
+			local mounts, left, block, designed = mountedFox(session)
+			local root = left.PrimaryPart
+			-- Left in the plaza, 40 studs out from plot 1's gate.
+			local x, z = Plots.point(1, -40, 0)
+			root.CFrame = roblox.CFrame.new(x, 15, z)
+			left:SetAttribute("LeftAt", session.clock)
+			left:SetAttribute("LeftPlot", 1)
+			left.Parent = mounts
+
+			session:renderFrame(0.5)
+			local position = root.CFrame.Position
+			local inward, along = Plots.toLocal(1, position.X, position.Z)
+			expect.near(inward, -40 + tuning.PET_HOME_SPEED * 0.5, 1e-3, "walking toward the gate")
+			expect.near(along, 0, 1e-3)
+			expect.near(position.Y, 15, 1e-3)
+			expect.equal(left:GetAttribute("Move"), "Walk")
+			local frame = Plots.frame(1)
+			expect.truthy(root.CFrame.LookVector:Dot(Vector3.new(frame.inX, 0, frame.inZ)) > 0.99, "facing its pen")
+			expect.equal(block.Transparency, designed, "not fading on the way")
+
+			-- Home, in through the gate, then fading away there.
+			session:renderFrame(LeftPet.homeTime(1, x, z) - 0.5 + 0.01)
+			position = root.CFrame.Position
+			inward = Plots.toLocal(1, position.X, position.Z)
+			expect.near(inward, 12, 1e-3, "in through the gate")
+			expect.equal(left:GetAttribute("Move"), "Idle")
+			session:renderFrame(tuning.PET_LEFT_FADE + 0.1)
+			expect.equal(block.Transparency, 1, "faded away in its pen")
+		end)
+
+		it("lets go of a pet here at once when its rider leaps off it on the runway, and runs it on", function()
+			local session, parts = startClient()
+			local mounts, ridden = mountedFox(session)
+			local root = ridden.PrimaryPart
+			local weld = roblox.Instance.new("WeldConstraint")
+			weld.Name = "MountWeld"
+			weld.Parent = root
+			root.CFrame = roblox.CFrame.new(0, 14, 40)
+			ridden:SetAttribute("Rider", LOCAL_USER_ID)
+			ridden.Parent = mounts
+			session:fromServer("MountChanged", "p", 42)
+			parts.humanoid.WalkSpeed = 42
+			parts.root.Position = Vector3.new(0, 20, 40)
+			session:heartbeat(1 / 60)
+			session:renderFrame(1 / 60)
+
+			parts.root.AssemblyLinearVelocity = Vector3.new(0, 0, 42)
+			session:fire(session:service("UserInputService"), "JumpRequest")
+			expect.equal(root:FindFirstChild("MountWeld"), nil, "let go here, before the server answers")
+			expect.equal(root.Anchored, true)
+			expect.equal(ridden:GetAttribute("Rider"), nil)
+			session:renderFrame(0.5)
+			expect.near(root.CFrame.Position.Z, 40 + 42 * 0.5, 1e-3, "running on down the runway")
+
+			-- The server's word that it was left (from where it saw it) changes nothing here.
+			ridden:SetAttribute("LeftAt", session.clock)
+			ridden:SetAttribute("LeftSpeed", 10)
+			ridden:SetAttribute("LeftDirection", Vector3.new(1, 0, 0))
+			session:renderFrame(0.5)
+			expect.near(root.CFrame.Position.Z, 40 + 42, 1e-3)
 		end)
 	end)
 

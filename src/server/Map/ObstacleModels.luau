@@ -440,8 +440,11 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Snow
 
+-- A snowy pine is frosted almost white all over, like the owner's Snow reference (23 Nov 2026; it was dark green
+-- under white caps), in studded plastic.
 local function pine(model: Model, base: CFrame, hx: number, random: Random, tiers: number, snowy: boolean)
-	local needle = vary(random, { 38, 96, 70 }, 0.06)
+	local needle = if snowy then vary(random, { 196, 220, 230 }, 0.03) else vary(random, { 38, 96, 70 }, 0.06)
+	local needles = if snowy then { material = M.Plastic, studs = true } else { material = M.Grass }
 	local trunkHeight = 3
 	column(model, 1.6, trunkHeight + 2, base, BARK, { material = M.Wood })
 	local y = trunkHeight
@@ -455,7 +458,7 @@ local function pine(model: Model, base: CFrame, hx: number, random: Random, tier
 			Vector3.new(width, height, width),
 			at(base, 0, y + height / 2, 0) * turn,
 			shade(needle, tier * 0.025),
-			{ material = M.Grass }
+			needles
 		)
 		if snowy then
 			block(
@@ -463,7 +466,7 @@ local function pine(model: Model, base: CFrame, hx: number, random: Random, tier
 				Vector3.new(width * 0.78, 0.6, width * 0.78),
 				at(base, 0, y + height + 0.3, 0) * turn,
 				SNOW,
-				{ material = M.Snow, collide = false }
+				{ material = M.Plastic, studs = true, collide = false }
 			)
 		end
 		y += height * 0.92
@@ -902,8 +905,26 @@ local function starfish(model: Model, center: CFrame, size: number)
 	end
 end
 
+-- A stepped pillar of blue-grey sea rock, like the owner's Ocean reference (23 Nov 2026; it was a tumbled boulder):
+-- great studded blocks narrowing as they climb, barnacles and weed on them and a starfish on top.
 builders.SeaRock = function(model, base, hx, hz, random)
-	local height = boulder(model, base, hx, hz, random, { 88, 98, 112 }, { 120, 132, 140 }, M.Slate)
+	local rock = { { 74, 106, 138 }, { 62, 92, 124 } }
+	local width, depth = hx * 1.9, hz * 1.9
+	local height = 0
+	for layer = 1, 3 do
+		local tall = between(random, 3.4, 4.6) * (1 + 0.15 * (layer - 1)) * math.max(1, hx / 5)
+		block(
+			model,
+			Vector3.new(width, tall, depth),
+			at(base, (random() - 0.5) * 0.6, height + tall / 2, (random() - 0.5) * 0.6)
+				* CFrame.Angles(0, (random() - 0.5) * 0.2, 0),
+			vary(random, rock[layer % 2 + 1], 0.03),
+			{ material = M.Plastic, studs = true }
+		)
+		height += tall
+		width *= between(random, 0.68, 0.78)
+		depth *= between(random, 0.68, 0.78)
+	end
 	for _ = 1, 6 do
 		local angle = random() * math.pi * 2
 		ball(
@@ -1269,7 +1290,7 @@ local CLIFF_GRASS = { 104, 188, 72 }
 -- moss and toadstools.
 builders.GiantStump = function(model, base, hx, hz, random)
 	local radius = math.min(hx, hz) * 0.78
-	local height = between(random, 10, 13)
+	local height = between(random, 10, 13) * math.max(1, hx / 9)
 	local bark = vary(random, BARK, 0.06)
 	column(model, radius * 2, height, base, bark, { material = M.Wood })
 	-- Ridges of bark standing proud of the trunk.
@@ -1326,7 +1347,7 @@ builders.Outcrop = function(model, base, hx, hz, random)
 	local y = 0
 	local offsetX, offsetZ = 0, 0
 	for step = 1, 3 do
-		local height = between(random, 4.5, 6.5) * (1 - 0.12 * (step - 1))
+		local height = between(random, 4.5, 6.5) * (1 - 0.12 * (step - 1)) * math.max(1, hx / 12)
 		local center = at(base, offsetX, y + height / 2, offsetZ) * CFrame.Angles(0, (random() - 0.5) * 0.2, 0)
 		block(
 			model,
@@ -1373,7 +1394,7 @@ builders.Butte = function(model, base, hx, hz, random)
 	local width, depth = hx * 1.85, hz * 1.85
 	local y = 0
 	for index = 1, 6 do
-		local height = between(random, 2.6, 3.8)
+		local height = between(random, 2.6, 3.8) * math.max(1, hx / 11)
 		block(
 			model,
 			Vector3.new(width, height, depth),
@@ -1408,9 +1429,21 @@ builders.IceBlocks = function(model, base, hx, hz, random)
 	local ice = { 150, 204, 242 }
 	local width, depth = hx * 1.2, hz * 1.5
 	local stacks = {
-		{ -hx * 0.4, 0, width, between(random, 7, 9), depth },
-		{ hx * 0.45, (random() - 0.5) * hz * 0.4, width * 0.8, between(random, 4.5, 6), depth * 0.8 },
-		{ -hx * 0.25, (random() - 0.5) * hz * 0.3, width * 0.65, between(random, 4, 5), depth * 0.6 },
+		{ -hx * 0.4, 0, width, between(random, 7, 9) * math.max(1, hx / 12), depth },
+		{
+			hx * 0.45,
+			(random() - 0.5) * hz * 0.4,
+			width * 0.8,
+			between(random, 4.5, 6) * math.max(1, hx / 12),
+			depth * 0.8,
+		},
+		{
+			-hx * 0.25,
+			(random() - 0.5) * hz * 0.3,
+			width * 0.65,
+			between(random, 4, 5) * math.max(1, hx / 12),
+			depth * 0.6,
+		},
 	}
 	for index, stack in stacks do
 		local y = if index == 3 then stacks[1][4] else 0
@@ -1639,6 +1672,219 @@ builders.Crag = function(model, base, hx, hz, random)
 			spread = 18,
 		})
 	end
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- The owner's newer references (decided 23 Nov 2026: their look replaces some of each zone's old obstacles, which
+-- are shelved, not deleted): chunky studded blocks in bright colours.
+
+-- Studded plastic, like the ground in the references.
+local STUDDED = { material = M.Plastic, studs = true }
+
+-- A cluster of great ice crystals bursting out of a drift of snow: glassy cyan shards, the tallest in the middle,
+-- the rest leaning out round it.
+builders.IceCrystals = function(model, base, hx, hz, random)
+	local ice = { { 120, 216, 255 }, { 150, 228, 255 }, { 96, 196, 246 } }
+	local glass = { material = M.Glass, transparency = 0.18, reflectance = 0.2 }
+	local reach = math.min(hx, hz)
+	block(model, Vector3.new(hx * 1.7, 1.4, hz * 1.6), at(base, 0, 0.5, 0), SNOW, STUDDED)
+	-- The middle shard, then a ring round it, each leaning out and turned.
+	local shards = { { 0, 0, reach * 0.62, reach * 2.6, 0 } }
+	local count = 5 + math.floor(random() * 2.99)
+	for index = 1, count do
+		local angle = index / count * math.pi * 2 + random() * 0.5
+		local out = between(random, 0.42, 0.62)
+		table.insert(shards, {
+			math.cos(angle) * hx * out,
+			math.sin(angle) * hz * out,
+			reach * between(random, 0.3, 0.46),
+			reach * between(random, 1.1, 1.9),
+			angle,
+		})
+	end
+	for index, shard in shards do
+		local thick, tall = shard[3], shard[4]
+		local lean = if index == 1 then 0.08 else between(random, 0.2, 0.42)
+		-- Lean away from the middle: tip the shard about the line at right angles to its direction from it.
+		local tilt = CFrame.Angles(0, -shard[5], 0) * CFrame.Angles(0, 0, -lean) * CFrame.Angles(0, shard[5], 0)
+		local foot = at(base, shard[1], 0.6, shard[2]) * tilt * CFrame.Angles(0, random() * 1.5, 0)
+		local color = ice[(index - 1) % #ice + 1]
+		local shaft = block(model, Vector3.new(thick, tall, thick), foot * CFrame.new(0, tall / 2, 0), color, glass)
+		shaft.CanCollide = index == 1 or tall < 6
+		-- A pointed tip: a smaller block turned 45 degrees on top.
+		block(
+			model,
+			Vector3.new(thick * 0.7, thick * 0.9, thick * 0.7),
+			foot * CFrame.new(0, tall + thick * 0.2, 0) * CFrame.Angles(0, math.pi / 4, 0),
+			shade(color, 0.25),
+			{ material = M.Glass, transparency = 0.12, reflectance = 0.2, collide = false }
+		)
+	end
+	-- Little shards in the snow round the foot.
+	for _ = 1, 4 do
+		local angle = random() * math.pi * 2
+		local size = between(random, 0.8, 1.6)
+		block(
+			model,
+			Vector3.new(size, size * 2, size),
+			at(base, math.cos(angle) * hx * 0.85, size * 0.8, math.sin(angle) * hz * 0.85) * tumble(random, 0.4, 1),
+			ice[1],
+			{ material = M.Glass, transparency = 0.2, collide = false }
+		)
+	end
+end
+
+-- A heap of chunky purple stones stacked in steps, like the owner's Jungle reference: big blocks at the bottom,
+-- smaller ones climbing to a peak, loose stones tumbled round the foot.
+local PURPLE = { { 132, 106, 176 }, { 112, 90, 154 }, { 150, 126, 194 } }
+builders.PurpleRocks = function(model, base, hx, hz, random)
+	local y = 0
+	local width, depth = hx * 1.8, hz * 1.75
+	local offsetX, offsetZ = 0, 0
+	for layer = 1, 4 do
+		local height = between(random, 3, 4.2) * (1 - 0.1 * (layer - 1)) * math.max(1, hx / 9)
+		-- Each layer is two or three stones side by side.
+		local stones = if layer < 3 then 3 else (if layer == 3 then 2 else 1)
+		for stone = 1, stones do
+			local w = width / stones * between(random, 1.02, 1.18)
+			local x = offsetX + (stone - (stones + 1) / 2) * width / stones
+			block(
+				model,
+				Vector3.new(w, height * between(random, 0.85, 1.1), depth * between(random, 0.85, 1)),
+				at(base, x, y + height / 2, offsetZ + (random() - 0.5) * depth * 0.15)
+					* CFrame.Angles(0, (random() - 0.5) * 0.25, 0),
+				vary(random, PURPLE[(layer + stone) % #PURPLE + 1], 0.04),
+				STUDDED
+			)
+		end
+		y += height * 0.92
+		width *= between(random, 0.6, 0.7)
+		depth *= between(random, 0.62, 0.72)
+		offsetX += (random() - 0.5) * hx * 0.3
+		offsetZ += (random() - 0.5) * hz * 0.2
+	end
+	for _ = 1, 6 do
+		local angle = random() * math.pi * 2
+		local size = between(random, 1.4, 2.6)
+		block(
+			model,
+			Vector3.one * size,
+			at(base, math.cos(angle) * (hx - size / 2), size * 0.4, math.sin(angle) * (hz - size / 2))
+				* tumble(random, 0.3, 1),
+			vary(random, PURPLE[2], 0.06),
+			{ material = M.Plastic, studs = true, collide = false }
+		)
+	end
+end
+
+-- Tall kelp swaying up from a rock on the seabed: a few stalks of green-brown blocks, each a little off the one
+-- below, with leaves at the joints.
+builders.Kelp = function(model, base, hx, hz, random)
+	local stalk = { 84, 128, 56 }
+	local leaf = { 104, 156, 62 }
+	block(model, Vector3.new(hx * 1.1, 1.6, hz * 1.1), at(base, 0, 0.6, 0), { 90, 108, 124 }, STUDDED)
+	for strand = 1, 4 do
+		local x, z = (random() - 0.5) * hx * 1.2, (random() - 0.5) * hz * 1.2
+		local height = between(random, 9, 16)
+		local pieces = math.floor(height / 2)
+		local sway = random() * math.pi * 2
+		for piece = 0, pieces - 1 do
+			local y = 1.2 + piece * 2
+			local dx = math.sin(sway + piece * 0.6) * 0.5
+			local part = block(
+				model,
+				Vector3.new(0.7, 2.1, 0.7),
+				at(base, x + dx, y + 1, z),
+				vary(random, stalk, 0.06),
+				{ material = M.SmoothPlastic, collide = piece < 2 and strand <= 2 }
+			)
+			part.CanQuery = false
+			if piece % 2 == 1 then
+				block(
+					model,
+					Vector3.new(2.2, 0.3, 0.9),
+					at(base, x + dx, y + 1.4, z) * CFrame.Angles(0, sway + piece, 0.5),
+					vary(random, leaf, 0.06),
+					{ collide = false }
+				)
+			end
+		end
+	end
+end
+
+-- A lava cone: a stepped mound of dark rock with a glowing crater on top, lava spilling down its sides in steps and
+-- smoke rising from it.
+builders.LavaCone = function(model, base, hx, hz, random)
+	local rock = { 58, 54, 62 }
+	local width, depth = hx * 1.8, hz * 1.8
+	local y = 0
+	local steps = 5
+	local tiers = {}
+	for tier = 1, steps do
+		local height = between(random, 2.2, 2.8) * math.max(1, hx / 9)
+		block(
+			model,
+			Vector3.new(width, height, depth),
+			at(base, 0, y + height / 2, 0),
+			vary(random, shade(rock, 0.03 * (tier % 2)), 0.03),
+			STUDDED
+		)
+		table.insert(tiers, { y = y, height = height, width = width, depth = depth })
+		y += height
+		width *= 0.76
+		depth *= 0.76
+	end
+	local crater = block(model, Vector3.new(width * 1.05, 0.6, depth * 1.05), at(base, 0, y + 0.1, 0), LAVA, {
+		material = M.Neon,
+		collide = false,
+	})
+	glow(crater, LAVA, 24, 2)
+	emitter(crater, "Smoke", { 74, 68, 70 }, { size = 3, rate = 5, speed = 5, life = 3.5, lift = 2, spread = 16 })
+	-- Lava down two or three sides, a strip down each tier's face and across its ledge.
+	for _ = 1, 2 + math.floor(random() * 1.99) do
+		local angle = math.floor(random() * 4) * math.pi / 2
+		local face = CFrame.Angles(0, angle, 0)
+		local along = (random() - 0.5) * 0.4
+		for tier = steps, 1, -1 do
+			local spec = tiers[tier]
+			local half = if angle % math.pi == 0 then spec.depth / 2 else spec.width / 2
+			local across = if angle % math.pi == 0 then spec.width else spec.depth
+			block(
+				model,
+				Vector3.new(1.4, spec.height + 0.1, 0.3),
+				base * face * CFrame.new(along * across, spec.y + spec.height / 2, -half - 0.1),
+				if tier % 2 == 0 then LAVA_HOT else LAVA,
+				{ material = M.Neon, collide = false }
+			)
+		end
+	end
+end
+
+-- A giant mossy rock, the size of a house: great tumbled blocks of warm grey stone, moss on every top and ferns
+-- growing out of it.
+builders.GiantRock = function(model, base, hx, hz, random)
+	local stone = { 138, 130, 116 }
+	local moss = { 92, 150, 60 }
+	local pieces = {
+		{ 0, 0, 1.7, between(random, 8, 10) * math.max(1, hx / 10), 1.6, 0 },
+		{ -hx * 0.45, hz * 0.25, 1.0, between(random, 11, 14) * math.max(1, hx / 10), 1.0, -0.06 },
+		{ hx * 0.5, -hz * 0.2, 0.8, between(random, 6, 8) * math.max(1, hx / 10), 0.9, 0.08 },
+	}
+	for index, piece in pieces do
+		local size = Vector3.new(hx * piece[3], piece[4], hz * piece[5])
+		local center = at(base, piece[1], piece[4] / 2 - 0.4, piece[2])
+			* CFrame.Angles(0, (random() - 0.5) * 0.4, piece[6])
+		block(model, size, center, vary(random, shade(stone, -0.04 * (index - 1)), 0.04), STUDDED)
+		block(
+			model,
+			Vector3.new(size.X * 0.92, 1.1, size.Z * 0.9),
+			center * CFrame.new(0, piece[4] / 2 + 0.5, 0),
+			vary(random, moss, 0.05),
+			{ material = M.Plastic, studs = true, collide = false }
+		)
+	end
+	fern(model, at(base, -hx * 0.45, pieces[2][4] + 0.6, hz * 0.25), 3, random, 7)
+	fern(model, at(base, hx * 0.7, 0, hz * 0.7), 2.4, random, 6)
 end
 
 ----------------------------------------------------------------------------------------------------------------

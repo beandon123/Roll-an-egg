@@ -23,9 +23,9 @@
 -- Nothing at the edge kills: an egg steered into a bank, or into the low railing across a gap, bounces back off it
 -- (see Logic/RunwaySim), which costs its rider some stamina.
 --
--- The runway gets longer and wider the further it goes: each zone is longer than the one before (ZONE_LENGTHS, 800
--- studs in the Forest up to 2,960 in the Prehistoric zone) and wider (zoneWidth: 120, 140 and 160 studs, then a
--- quarter wider each zone: 200, 260, 320 and 400), the banks stepping out at its gate. The last zone is the widest,
+-- The runway gets longer and wider the further it goes: its zones are long (ZONE_LENGTHS, 1,200 studs in the Forest
+-- up to 2,960 in the Prehistoric zone) and each is wider than the one before (ZONE_WIDTHS: 140 studs in the Forest up to 500
+-- in the Prehistoric zone), the banks stepping out at its gate. The last zone is the widest,
 -- and keeps that width all the way through its endless repeats.
 -- Because the zones differ in width, where an egg may be side to side depends on how far down the runway it is:
 -- lateralRange says, at a distance down it.
@@ -33,8 +33,9 @@
 local Runway = {}
 
 Runway.ZONE_COUNT = 7
--- How long each zone is, in order down the runway: each 360 studs longer than the one before.
-Runway.ZONE_LENGTHS = { 800, 1160, 1520, 1880, 2240, 2600, 2960 }
+-- How long each zone is, in order down the runway. The first three are half as long again as they were (decided 24 Nov
+-- 2026: they were 800, 1,160 and 1,520); from the Jungle on each is 360 studs longer than the one before.
+Runway.ZONE_LENGTHS = { 1200, 1740, 2280, 1880, 2240, 2600, 2960 }
 
 -- Where each zone starts, and where the zones end and the last zone starts repeating.
 local zoneStarts: { number } = {}
@@ -46,32 +47,15 @@ do
 	end
 	Runway.LENGTH = z
 end
--- The first zone's width: wide enough for a whole server to chase eggs side by side. Cliff banks run down both sides.
-Runway.START_WIDTH = 120
--- The next zones are each WIDTH_STEP studs wider than the one before. From zone GROWTH_FROM on, each is GROWTH times
--- as wide as the one before instead, up to zone GROWTH_UNTIL; any zones after that are as wide as it. Every zone's
--- width is rounded to a whole number of the 20-stud ground tiles.
-Runway.WIDTH_STEP = 20
-Runway.GROWTH_FROM = 4
-Runway.GROWTH = 1.25
-Runway.GROWTH_UNTIL = 7
-local GROUND_TILE = 20
+-- How wide each zone is, in order down the runway: each wider than the one before, every one a whole number of the
+-- 20-stud ground tiles (decided 23 Nov 2026, "wider everywhere": the Ocean, the fifth zone, is about as wide as the
+-- snow in the owner's reference; they were 120, 140, 160, 200, 260, 320 and 400). Cliff banks run down both sides.
+Runway.ZONE_WIDTHS = { 140, 180, 200, 260, 320, 400, 500 }
+-- The first zone's width, which is also the mouth of the runway at the hub: wide enough for a whole server to chase
+-- eggs side by side.
+Runway.START_WIDTH = Runway.ZONE_WIDTHS[1]
 
-local zoneWidths: { number } = {}
-do
-	local exact = Runway.START_WIDTH
-	for zoneId = 1, Runway.ZONE_COUNT do
-		-- Zone 1 is START_WIDTH wide, and any zone past GROWTH_UNTIL as wide as the one before it.
-		if zoneId > 1 and zoneId <= Runway.GROWTH_UNTIL then
-			if zoneId >= Runway.GROWTH_FROM then
-				exact *= Runway.GROWTH
-			else
-				exact += Runway.WIDTH_STEP
-			end
-		end
-		zoneWidths[zoneId] = math.round(exact / GROUND_TILE) * GROUND_TILE
-	end
-end
+local zoneWidths: { number } = Runway.ZONE_WIDTHS
 -- The last zone's width, which its endless repeats keep: the widest.
 Runway.MAX_WIDTH = zoneWidths[Runway.ZONE_COUNT]
 

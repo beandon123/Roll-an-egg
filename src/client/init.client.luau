@@ -16,6 +16,7 @@ local ORDER = {
 	"PetAnimationController",
 	"ObstacleController",
 	"DayNightController",
+	"WaterController",
 	"HatchController",
 	"PenController",
 	"MountController",

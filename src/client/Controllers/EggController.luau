@@ -77,7 +77,7 @@ local APPEAR_PUFFS = 12
 local POP_DISTANCE = 50
 -- Within this many studs of the end of a loop, eggs also lay their dust one loop back (see the header): about as far
 -- as the fastest egg rolls while its dust lasts.
-local ECHO_RANGE = 105
+local ECHO_RANGE = 130
 -- No dust for eggs this far from the camera.
 local DUST_MAX_DISTANCE = 280
 -- How long each line of the rare-egg alert stays up, in seconds.
@@ -111,8 +111,8 @@ local DUST_COLORS = {
 	{ 182, 160, 118 }, -- Forest: dry earth
 	{ 236, 208, 152 }, -- Desert: sand
 	{ 246, 250, 255 }, -- Snow: powder
-	{ 104, 116, 64 }, -- Jungle: leaf litter
-	{ 214, 236, 248 }, -- Ocean: spray off the boardwalk
+	{ 222, 196, 142 }, -- Jungle: sand
+	{ 176, 214, 232 }, -- Ocean: silt off the seabed
 	{ 112, 102, 102 }, -- Volcano: ash
 	{ 176, 156, 116 }, -- Prehistoric: dirt
 }

@@ -37,8 +37,9 @@ return function(harness)
 
 		it("rolls eggs by rarity alone, from the Common speed up to twice as fast for the rarest", function()
 			local common = Rarities.Info.Common.rollSpeed
-			expect.equal(common, 35, "30% faster than 27 studs a second (itself half as fast again as the first pass)")
-			local expected = { 35, 40, 45, 50, 55, 60, 65, 70 }
+			-- 27 studs a second (half as fast again as the first pass), 30% faster, then 25% faster again.
+			expect.equal(common, 44, "27 x 1.3 x 1.25")
+			local expected = { 44, 50, 56, 63, 69, 75, 81, 88 }
 			for index, rarity in Rarities.Order do
 				expect.equal(Rarities.Info[rarity].rollSpeed, expected[index], rarity)
 			end
@@ -60,28 +61,38 @@ return function(harness)
 			end
 		end)
 
-		it("rolls every egg faster than walking, and slower than a pet of its own rarity runs", function()
-			local Economy = harness.load("src/shared/Config/Economy")
+		it("rolls every egg faster than walking, and outrun by a pet of its rarity from any zone", function()
 			for _, rarity in Rarities.Order do
 				local speed = Rarities.Info[rarity].rollSpeed
 				expect.truthy(speed > 16, rarity .. " outpaces a player on foot")
-				expect.truthy(speed < Economy.MOUNT_SPEED[rarity], rarity .. " can be caught on a pet of its rarity")
+				for zone = 1, #Zones.List do
+					local pet = PetWorth.mountSpeed({ zone = zone, rarity = rarity })
+					-- At least 10% faster.
+					expect.truthy(pet >= math.round(speed * 1.1), `{rarity}, zone {zone}: pet {pet}, egg {speed}`)
+				end
 			end
 		end)
 
-		it("runs every pet 20% faster than an egg of its rarity, and the rarest faster again", function()
+		it("runs every pet 20% faster than an egg of its rarity rolled before the eggs' last speed-up", function()
 			local Economy = harness.load("src/shared/Config/Economy")
 			expect.equal(Economy.PET_SPEED_OVER_EGG, 1.2)
-			-- On top of that: Mythic pets 50% faster, Secret 75%, Eternal 100%.
+			expect.equal(Economy.PET_MIN_OVER_EGG, 1.1)
+			-- The Common egg speed before the eggs were made 25% faster (24 Nov 2026): 35, up to 70 for an Eternal.
+			expect.equal(Rarities.rollSpeedOf(1, Economy.PET_EGG_BASE_SPEED), 35)
+			expect.equal(Rarities.rollSpeedOf(#Rarities.Order, Economy.PET_EGG_BASE_SPEED), 70)
+			-- On top of that: Mythic pets 50% faster, Secret 75%, Eternal 100%; and always at least 10% faster than an
+			-- egg of its rarity rolls now.
 			local boost = { Mythic = 1.5, Secret = 1.75, Eternal = 2 }
-			for _, rarity in Rarities.Order do
-				local egg = Rarities.Info[rarity].rollSpeed
-				expect.equal(Economy.MOUNT_SPEED[rarity], math.round(egg * 1.2 * (boost[rarity] or 1)), rarity)
+			for index, rarity in Rarities.Order do
+				local egg = Rarities.rollSpeedOf(index, Economy.PET_EGG_BASE_SPEED)
+				local floor = math.round(Rarities.Info[rarity].rollSpeed * 1.1)
+				local expected = math.max(math.round(egg * 1.2 * (boost[rarity] or 1)), floor)
+				expect.equal(Economy.MOUNT_SPEED[rarity], expected, rarity)
 				expect.equal(PetWorth.mountSpeed({ zone = 1, rarity = rarity }), Economy.MOUNT_SPEED[rarity], rarity)
 			end
-			expect.equal(Economy.MOUNT_SPEED.Common, 42)
-			expect.equal(Economy.MOUNT_SPEED.Legendary, 66, "no boost below Mythic")
-			expect.equal(Economy.MOUNT_SPEED.Mythic, 108, "72 (a Mythic egg rolls 60), 50% faster")
+			expect.equal(Economy.MOUNT_SPEED.Common, 48, "a Common egg rolls 44, 10% faster")
+			expect.equal(Economy.MOUNT_SPEED.Legendary, 76, "a Legendary egg rolls 69, 10% faster")
+			expect.equal(Economy.MOUNT_SPEED.Mythic, 108, "72 (a Mythic egg rolled 60), 50% faster")
 			expect.equal(Economy.MOUNT_SPEED.Secret, 137, "78, 75% faster")
 			expect.equal(Economy.MOUNT_SPEED.Eternal, 168, "84, twice as fast")
 			expect.equal(
@@ -89,6 +100,23 @@ return function(harness)
 				108 + 4,
 				"plus Gold's bonus"
 			)
+		end)
+
+		it("runs each zone's pets 10% faster than the zone before's of the same rarity", function()
+			local Economy = harness.load("src/shared/Config/Economy")
+			expect.equal(Economy.PET_ZONE_SPEEDUP, 1.1)
+			for _, rarity in Rarities.Order do
+				for zone = 1, #Zones.List do
+					for _, variant in { "Normal", "Rainbow" } do
+						local pet = { zone = zone, rarity = rarity, variant = variant }
+						local forest = PetWorth.mountSpeed({ zone = 1, rarity = rarity, variant = variant })
+						expect.equal(PetWorth.mountSpeed(pet), math.round(forest * 1.1 ^ (zone - 1)), `{rarity} {zone}`)
+					end
+				end
+			end
+			expect.equal(PetWorth.mountSpeed({ zone = 2, rarity = "Common" }), 53, "48, 10% faster")
+			expect.equal(PetWorth.mountSpeed({ zone = 6, rarity = "Eternal" }), 271, "a Volcano Eternal")
+			expect.equal(PetWorth.mountSpeed({ zone = 7, rarity = "Eternal" }), 298, "a Prehistoric Eternal")
 		end)
 
 		it("costs more stamina to ride a rarer or bigger pet", function()

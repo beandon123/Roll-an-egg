@@ -563,7 +563,10 @@ local function petCard(scope, pet)
 				TextColor3 = WHITE,
 				TextSize = 12,
 				[OnEvent("Activated")] = function()
-					UiState.actions.ridePet(if Fusion.peek(riding) then "" else pet.uid)
+					-- Getting off is done with the jump button (decided 23 Nov 2026).
+					if not Fusion.peek(riding) then
+						UiState.actions.ridePet(pet.uid)
+					end
 				end,
 				[Children] = buttonSkin(scope, 7),
 			}),
@@ -1022,7 +1025,8 @@ function Panels.build(scope)
 						Size = UDim2.fromOffset(54, 52),
 					})
 				),
-				-- Get on the chosen pet, or off it (only once one has been chosen).
+				-- Get on the chosen pet (only once one has been chosen). Getting off is done with the jump button
+				-- (decided 23 Nov 2026), and while riding this says so.
 				scope:New("TextButton")({
 					Name = "RideTab",
 					LayoutOrder = 3,
@@ -1030,16 +1034,19 @@ function Panels.build(scope)
 					BackgroundColor3 = RIDE_COLOR,
 					Font = Theme.FONT,
 					Text = scope:Computed(function(use)
-						return if use(UiState.riddenPet) ~= "" then "GET OFF" else "RIDE"
+						return if use(UiState.riddenPet) ~= "" then "JUMP TO\nGET OFF" else "RIDE"
 					end),
 					TextColor3 = WHITE,
-					TextSize = 18,
+					TextSize = scope:Computed(function(use)
+						return if use(UiState.riddenPet) ~= "" then 13 else 18
+					end),
 					Visible = scope:Computed(function(use)
 						return use(UiState.mountChoice) ~= ""
 					end),
 					[OnEvent("Activated")] = function()
-						local riding = Fusion.peek(UiState.riddenPet) ~= ""
-						UiState.actions.ridePet(if riding then "" else Fusion.peek(UiState.mountChoice))
+						if Fusion.peek(UiState.riddenPet) == "" then
+							UiState.actions.ridePet(Fusion.peek(UiState.mountChoice))
+						end
 					end,
 					[Children] = buttonSkin(scope, 16),
 				}),

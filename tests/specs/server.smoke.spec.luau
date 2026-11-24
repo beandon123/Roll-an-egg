@@ -169,26 +169,33 @@ return function(harness)
 			for zoneId, zoneName in { "Forest", "Desert", "Snow", "Jungle", "Ocean", "Volcano", "Prehistoric" } do
 				local zone = map:FindFirstChild(zoneName)
 				expect.truthy(zone, zoneName)
-				-- A level, checkered runway: 20-stud tiles, all with their tops at the runway's height, each row
-				-- centred on the runway where it is (it winds) and reaching a little under the banks.
-				local tiles = 0
-				for _, tile in zone.Ground:GetChildren() do
-					if tile.Size.X == 20 and tile.Size.Z == 20 then
-						tiles += 1
-						local position = tile.CFrame.Position
-						expect.near(position.Y + tile.Size.Y / 2, runway.BASE_Y, 1e-6)
-						local across = math.abs(runway.lateralOf(position.X, position.Z))
+				-- A level runway of studded plastic, checkered in 20-stud squares like the owner's references: a row
+				-- of ground every 20 studs, its top at the runway's height, centred on the runway where it is (it
+				-- winds) and reaching half a square under the banks each side, with thin squares of the second
+				-- colour on every other square.
+				local columns = runway.zoneWidth(zoneId) / 20 + 1
+				local rows, squares = 0, 0
+				for _, part in zone.Ground:GetChildren() do
+					local position = part.CFrame.Position
+					if part.Name == "Row" then
+						rows += 1
+						expect.near(position.Y + part.Size.Y / 2, runway.BASE_Y, 1e-6)
+						expect.near(part.Size.X, columns * 20, 1e-6)
+						expect.near(runway.lateralOf(position.X, position.Z), 0, 1e-3)
+						expect.equal(part.Material, roblox.Enum.Material.Plastic)
+						expect.equal(part.TopSurface, roblox.Enum.SurfaceType.Studs)
+					elseif part.Name == "Square" then
+						squares += 1
+						expect.near(position.Y - part.Size.Y / 2, runway.BASE_Y, 1e-6)
+						expect.equal(part.CanCollide, false)
 						expect.truthy(
-							across <= runway.zoneWidth(zoneId) / 2 + 10 + 1e-3,
-							`{zoneName} tile {across} studs out`
+							math.abs(runway.lateralOf(position.X, position.Z)) <= runway.zoneWidth(zoneId) / 2 + 1e-3,
+							`{zoneName} square`
 						)
 					end
 				end
-				expect.equal(
-					tiles,
-					(runway.zoneWidth(zoneId) / 20 + 1) * (runway.zoneLength(zoneId) / 20),
-					zoneName .. " tiles"
-				)
+				expect.equal(rows, runway.zoneLength(zoneId) / 20, zoneName .. " rows")
+				expect.equal(squares, math.floor(rows * columns / 2), zoneName .. " squares")
 				expect.truthy(#zone.Banks:GetChildren() > 50, zoneName .. " banks")
 				expect.truthy(#zone.Backdrop:GetChildren() > 0, zoneName .. " backdrop")
 				expect.equal(#zone.Sign:GetChildren(), 2, zoneName .. " sign faces")
@@ -1176,6 +1183,17 @@ return function(harness)
 			expect.equal(session:lastSent("InventoryChanged", player).args[1].eggCapacity, 3)
 		end)
 
+		-- The pets someone is riding (a pet its rider has left stays in Workspace.Mounts a moment, fading away).
+		local function riddenPets(session)
+			local list = {}
+			for _, model in session:service("Workspace").Mounts:GetChildren() do
+				if model:GetAttribute("Rider") ~= nil then
+					table.insert(list, model)
+				end
+			end
+			return list
+		end
+
 		it("lets players ride their pets, faster than walking, and get off again", function()
 			local session = startServer()
 			local player, humanoid, root = session:addPlayer(1, "Tester")
@@ -1193,8 +1211,12 @@ return function(harness)
 			})
 			humanoid.WalkSpeed = 16
 			humanoid.HipHeight = 2
-			-- Well away from the origin, where pet models are built.
-			root.CFrame = roblox.CFrame.new(60, 13, -150)
+			-- In the plaza just outside their pen's gate: well away from the origin, where pet models are built.
+			local _, PlotService = services(session)
+			local plot = PlotService.GetPlot(player)
+			local gateX, gateZ = plots(session).spawnPoint(plot)
+			root.CFrame = roblox.CFrame.new(gateX, 13, gateZ)
+			root.Position = roblox.Vector3.new(gateX, 13, gateZ)
 			session:fromClient("RidePet", player, "steed")
 			local mounts = session:service("Workspace").Mounts:GetChildren()
 			expect.equal(#mounts, 1)
@@ -1217,22 +1239,40 @@ return function(harness)
 					expect.truthy(away <= reach, `the pet's {part.Name} is {away} studs from it`)
 				end
 			end
-			expect.equal(humanoid.WalkSpeed, 60 + 4, "an Epic pet (20% faster than an Epic egg's 50), plus Gold")
+			expect.equal(humanoid.WalkSpeed, 69 + 4, "a Forest Epic pet (10% over an Epic egg's 63), plus Gold")
 			expect.truthy(humanoid.HipHeight > 2, "lifted onto its back")
 			expect.equal(data.Mount, "steed")
 			expect.equal(session:lastSent("MountChanged", player).args[1], "steed")
 
 			session:heartbeat(0.3)
+			-- Jumped off at the hub (their device sends Ride "").
 			session:fromClient("RidePet", player, "")
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0)
+			expect.equal(#riddenPets(session), 0)
 			expect.equal(humanoid.WalkSpeed, 16)
 			expect.equal(humanoid.HipHeight, 2)
 			expect.equal(session:lastSent("MountChanged", player).args[1], "")
+			-- The pet walks home to their pen (every device walks it from here), and fades away there.
+			local left = session:service("Workspace").Mounts:GetChildren()
+			expect.equal(#left, 1, "left behind a moment")
+			expect.equal(left[1], ridden)
+			expect.equal(left[1]:GetAttribute("Rider"), nil, "nobody on it")
+			expect.near(left[1]:GetAttribute("LeftAt"), session.clock, 1e-6, "when it was left")
+			expect.equal(left[1]:GetAttribute("LeftPlot"), plot, "walking home to their pen")
+			expect.equal(left[1]:GetAttribute("LeftSpeed"), nil, "not running on")
+			expect.equal(left[1].PrimaryPart.Anchored, true, "held here; the devices walk it home")
+			expect.equal(left[1].PrimaryPart:FindFirstChild("MountWeld"), nil, "no longer under the rider")
+			local LeftPet = session:require(session:service("ReplicatedStorage").Shared.LeftPet)
+			local at = left[1].PrimaryPart.CFrame.Position
+			local lifetime = LeftPet.homeLifetime(plot, at.X, at.Z)
 
 			-- Someone else's pet cannot be ridden.
 			session:heartbeat(0.3)
 			session:fromClient("RidePet", player, "not-mine")
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0)
+			expect.equal(#riddenPets(session), 0)
+
+			expect.truthy(lifetime < 5, `a short walk home: {lifetime} s`)
+			task.wait(lifetime + 0.2)
+			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0, "gone once it has faded")
 		end)
 
 		-- Gives the player a pet to ride.
@@ -1257,15 +1297,15 @@ return function(harness)
 			session:heartbeat(1 / 60)
 			local data = giveSteed(session)
 			session:fromClient("RidePet", player, "steed")
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 1)
+			expect.equal(#riddenPets(session), 1)
 			mount(session, player, root, 1, "Common")
 			expect.equal(session:lastSent("RideStarted", player).args[1] ~= nil, true)
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0, "away while on the egg")
+			expect.equal(#riddenPets(session), 0, "away while on the egg")
 			session:fromClient("RequestDismount", player)
 			session:heartbeat(1 / 60)
 			task.wait(3.3)
 			session:heartbeat(1 / 60)
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0, "it does not come back by itself")
+			expect.equal(#riddenPets(session), 0, "it does not come back by itself")
 			expect.equal(humanoid.WalkSpeed, 16)
 			expect.equal(data.Mount, "steed", "still the pet they ride, for next time")
 
@@ -1283,7 +1323,7 @@ return function(harness)
 			giveSteed(session)
 			humanoid.WalkSpeed = 16
 			session:fromClient("RidePet", player, "steed")
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 1)
+			expect.equal(#riddenPets(session), 1)
 			-- (Stamina changes go out on the server's next frame.)
 			session:heartbeat(1 / 60)
 			-- An Uncommon pet: half as much again as a Common.
@@ -1293,9 +1333,9 @@ return function(harness)
 
 			-- 100 stamina lasts 13 1/3 s.
 			session:heartbeat(0.5, math.floor(100 / drain * 2) - 1)
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 1, "still riding")
+			expect.equal(#riddenPets(session), 1, "still riding")
 			session:heartbeat(0.5, 2)
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0, "bucked off")
+			expect.equal(#riddenPets(session), 0, "bucked off")
 			expect.equal(session:lastSent("PetBucked", player).args[1], "Fox")
 			expect.equal(session:lastSent("MountChanged", player).args[1], "")
 			expect.equal(humanoid.WalkSpeed, 16)
@@ -1305,7 +1345,7 @@ return function(harness)
 			session:clearSent()
 			session:heartbeat(0.3)
 			session:fromClient("RidePet", player, "steed")
-			expect.equal(#session:service("Workspace").Mounts:GetChildren(), 0)
+			expect.equal(#riddenPets(session), 0)
 			local notice = session:lastSent("Notice", player)
 			expect.truthy(notice and string.find(notice.args[1], "Too tired"), "told why")
 		end)
@@ -1317,21 +1357,26 @@ return function(harness)
 			session:heartbeat(1 / 60)
 			giveSteed(session)
 			session:fromClient("RidePet", player, "steed")
-			local mounts = session:service("Workspace").Mounts
-			expect.equal(#mounts:GetChildren(), 1)
+			expect.equal(#riddenPets(session), 1)
 			-- On the runway, close to the ground, for longer than any leap lasts.
 			root.Position = roblox.Vector3.new(0, 16, 30)
 			local longerThanALeap = math.ceil((tuning.LEAP_TIME + tuning.LEAP_SERVER_GRACE) * 2) + 2
 			session:heartbeat(0.5, longerThanALeap)
-			expect.equal(#mounts:GetChildren(), 1, "still on the pet")
+			expect.equal(#riddenPets(session), 1, "still on the pet")
 			expect.equal(humanoid.Health, 100, "a pet rider is not on foot")
 
-			-- Off it there (they jumped off for an egg), it cannot be called out again on the runway.
+			-- They jump off it there for an egg, going down the runway at 40 studs a second: it runs on that way.
+			root.AssemblyLinearVelocity = roblox.Vector3.new(0, 0, 40)
 			session:fromClient("RidePet", player, "")
-			expect.equal(#mounts:GetChildren(), 0)
+			expect.equal(#riddenPets(session), 0)
+			local left = session:service("Workspace").Mounts:GetChildren()[1]
+			expect.equal(left:GetAttribute("LeftSpeed"), 40, "how fast it was going")
+			expect.equal(left:GetAttribute("LeftDirection"), roblox.Vector3.new(0, 0, 1), "which way")
+			expect.equal(left:GetAttribute("LeftPlot"), nil, "not walking home from the runway")
+			-- It cannot be called out again on the runway.
 			session:heartbeat(0.3)
 			session:fromClient("RidePet", player, "steed")
-			expect.equal(#mounts:GetChildren(), 0, "not on the runway")
+			expect.equal(#riddenPets(session), 0, "not on the runway")
 			local notice = session:lastSent("Notice", player)
 			expect.truthy(notice and string.find(notice.args[1], "at the hub", 1, true), "told why")
 			-- On foot now: they have to land on an egg, or the server sends them back.
@@ -2246,35 +2291,45 @@ return function(harness)
 						expect.truthy(part.Name ~= "GapWarning", "no warning strips: the gaps are safe")
 					end
 					expect.truthy(kerbLength >= 2 * runway.zoneLength(zoneId) - 1e-3, zone.key .. " kerbs")
-					-- An invisible wall across every gap in the banks (the Ocean's boardwalk has one all the way).
-					if zone.key ~= "Ocean" then
-						for _, gap in runway.wallGaps(zoneId) do
-							local covered = 0
-							for _, part in folder.Banks:GetChildren() do
-								local position = if part:IsA("BasePart")
-									then part.CFrame.Position
-									else roblox.Vector3.zero
-								local across = gap.side * runway.lateralOf(position.X, position.Z)
-								if
-									part.Name == "GapWall"
-									and position.Z > gap.startZ
-									and position.Z < gap.endZ
-									and across > 0
-								then
-									expect.truthy(
-										across > runway.zoneWidth(zoneId) / 2
-											and across < runway.zoneWidth(zoneId) / 2 + 3,
-										"at the edge"
-									)
+					-- An invisible wall across every gap in the banks ("GapWall"), and along the banks themselves
+					-- ("EdgeWall", high above where a leap can carry anyone), so the whole way down both sides.
+					for _, gap in runway.wallGaps(zoneId) do
+						local covered = 0
+						for _, part in folder.Banks:GetChildren() do
+							local position = if part:IsA("BasePart") then part.CFrame.Position else roblox.Vector3.zero
+							local across = gap.side * runway.lateralOf(position.X, position.Z)
+							if
+								part.Name == "GapWall"
+								and position.Z > gap.startZ
+								and position.Z < gap.endZ
+								and across > 0
+							then
+								expect.truthy(
+									across > runway.zoneWidth(zoneId) / 2 and across < runway.zoneWidth(zoneId) / 2 + 3,
+									"at the edge"
+								)
+								expect.truthy(part.CanCollide, "solid")
+								covered += part.Size.Z * math.cos(runway.heading(position.Z))
+							end
+						end
+						expect.truthy(covered >= gap.endZ - gap.startZ - 1e-3, `{zone.key} gap at {gap.startZ} closed`)
+					end
+					for _, side in { -1, 1 } do
+						local walled = 0
+						for _, part in folder.Banks:GetChildren() do
+							if part.Name == "EdgeWall" or part.Name == "GapWall" then
+								local position = part.CFrame.Position
+								local across = side * runway.lateralOf(position.X, position.Z)
+								if across > 0 then
+									expect.truthy(across < runway.zoneWidth(zoneId) / 2 + 3, "at the edge")
+									expect.equal(part.Transparency, 1)
 									expect.truthy(part.CanCollide, "solid")
-									covered += part.Size.Z * math.cos(runway.heading(position.Z))
+									expect.truthy(part.Size.Y >= 60, "high")
+									walled += part.Size.Z * math.cos(runway.heading(position.Z))
 								end
 							end
-							expect.truthy(
-								covered >= gap.endZ - gap.startZ - 1e-3,
-								`{zone.key} gap at {gap.startZ} closed`
-							)
 						end
+						expect.truthy(walled >= runway.zoneLength(zoneId) - 1e-3, `{zone.key} walled in on side {side}`)
 					end
 				end
 
@@ -2882,51 +2937,158 @@ return function(harness)
 			expect.truthy(stations.Sell.Counter.CFrame.LookVector.X < -0.99, "Sell faces the middle")
 		end)
 
-		it("lines the runway with tall banks that step out as it widens, zone by zone", function()
+		it("lines the runway with blocky banks of every shape, stepping out as it widens, zone by zone", function()
 			local session = startServer()
 			local map = session:service("Workspace").Map
 			local runway = shared(session).Runway
 			for zoneId, zone in shared(session).Zones.List do
 				local banks = map[zone.key].Banks
 				local half = runway.zoneWidth(zoneId) / 2
-				if zone.key == "Ocean" then
-					-- A boardwalk: tall railing posts, and a tall invisible wall behind them.
-					local posts, walls = 0, 0
-					for _, part in banks:GetChildren() do
-						if
-							part:IsA("BasePart")
-							and math.abs(part.Size.Y - 7) < 1e-3
-							and math.abs(part.Size.X - 1.2) < 1e-3
-						then
-							posts += 1
-							local position = part.CFrame.Position
-							expect.near(math.abs(runway.lateralOf(position.X, position.Z)), half + 1, 0.2)
-						elseif part.Name == "SeaWall" then
-							walls += 1
-							expect.truthy(part.Size.Y >= 40, "sea wall height")
-						end
-					end
-					expect.truthy(posts > 20, "railing posts")
-					expect.truthy(walls > 0, "sea walls")
-				else
-					-- The grassy (sandy, snowy...) top of the wall beside the runway: its first step, which starts at the
-					-- runway's edge (plus a kerb), wherever the bends take it, and stands 46 to 54 studs high.
-					local caps = 0
-					for _, part in banks:GetChildren() do
-						if part:IsA("BasePart") and math.abs(part.Size.Y - 2) < 1e-3 then
-							local position = part.CFrame.Position
-							local inner = math.abs(runway.lateralOf(position.X, position.Z)) - part.Size.X / 2
-							local top = position.Y + part.Size.Y / 2 - runway.BASE_Y
-							if inner > half and inner < half + 3 and top > 0 then
-								caps += 1
-								expect.truthy(top >= 46 - 1e-3 and top <= 54 + 1e-3, `{zone.key} wall {top} high`)
+				local startZ = runway.zoneStartZ(zoneId)
+				local endZ = startZ + runway.zoneLength(zoneId)
+				-- The grassy (sandy, snowy...) top of the step beside the runway, which starts at the runway's edge
+				-- (plus a kerb) wherever the bends take it. Its height changes from section to section, so the walls
+				-- never look the same for long (decided 23 Nov 2026), towering over the riders (decided 24 Nov 2026:
+				-- the walls were "lowered far too much"), and low enough near a gate for the gate's sign to pass over.
+				local caps = 0
+				local total = 0
+				local heights = {}
+				local studded = 0
+				for _, part in banks:GetChildren() do
+					if part.Name == "Cap" then
+						local position = part.CFrame.Position
+						local inner = math.abs(runway.lateralOf(position.X, position.Z)) - part.Size.X / 2
+						local top = position.Y + part.Size.Y / 2 - runway.BASE_Y
+						if inner > half and inner < half + 3 and top > 0 then
+							caps += 1
+							total += top
+							heights[math.round(top)] = true
+							expect.truthy(top >= 28 - 1e-3 and top <= 140 + 1e-3, `{zone.key} wall {top} high`)
+							if position.Z < startZ + 40 or position.Z > endZ - 24 then
+								expect.truthy(top <= 100 + 1e-3, `{zone.key} wall {top} high by a gate`)
 							end
 						end
+					elseif part.Name == "Cliff" then
+						expect.equal(part.Material, roblox.Enum.Material.Plastic)
+						if part.FrontSurface == roblox.Enum.SurfaceType.Studs then
+							studded += 1
+						end
 					end
-					expect.truthy(caps > 20, `{zone.key} has a wall beside its runway ({caps})`)
 				end
+				expect.truthy(caps > 20, `{zone.key} has a wall beside its runway ({caps})`)
+				expect.truthy(total / caps >= 40, `{zone.key}'s walls tower ({total / caps} high on average)`)
+				local shapes = 0
+				for _ in heights do
+					shapes += 1
+				end
+				expect.truthy(shapes >= 6, `{zone.key}'s walls change height ({shapes} heights)`)
+				expect.truthy(studded > 50, `{zone.key}'s cliffs are studded`)
 				-- The gate spans the zone's width.
 				expect.near(map[zone.key].Sign.Size.X, runway.zoneWidth(zoneId) + 12, 1e-6)
+			end
+		end)
+
+		it("puts the Ocean under the sea, with a wall of water across each end that riders pass through", function()
+			local session = startServer()
+			local map = session:service("Workspace").Map
+			local runway = shared(session).Runway
+			local moods = session:require(session:service("ReplicatedStorage").Shared.ZoneMoods)
+			local dressing = map.Ocean.Dressing
+			local fromZ, toZ = moods.waterSpan()
+			local walls = {}
+			local surface = 0
+			local crests = 0
+			for _, part in dressing:GetDescendants() do
+				if part.Name == "WaterWall" then
+					table.insert(walls, part)
+					expect.equal(part.CanCollide, false, "riders pass through")
+					expect.equal(part.CanQuery, false)
+					expect.truthy(part.Transparency > 0.05 and part.Transparency < 0.6, "water you can just see into")
+					expect.truthy(part.Size.X > runway.zoneWidth(5) + 200, "across the runway and its banks")
+					local position = part.CFrame.Position
+					expect.truthy(
+						position.Y + part.Size.Y / 2 >= runway.BASE_Y + moods.WATER_TOP - 1e-3,
+						"up to the surface"
+					)
+				elseif part.Name == "WaterSurface" then
+					surface += part.Size.Z
+					expect.near(part.CFrame.Position.Y, runway.BASE_Y + moods.WATER_TOP, 1e-3)
+					expect.equal(part.CanCollide, false)
+					expect.truthy(part:FindFirstChild("WaterPattern"), "light rippling over the surface")
+				elseif part.Name == "Crest" then
+					crests += 1
+				end
+				expect.equal(part:IsA("BasePart") and part.CanCollide, false, part.Name .. " is only for show")
+			end
+			expect.equal(#walls, 2, "a wall of water at each end")
+			-- The water moves (decided 24 Nov 2026: plain, it looked like "just a blue wall"): light rippling over both
+			-- faces of each wall, drifted by the client's WaterController, and wave crests bobbing along their tops.
+			for _, wall in walls do
+				local faces = {}
+				for _, gui in wall:GetChildren() do
+					if gui.Name == "WaterPattern" then
+						faces[gui.Face.Name] = true
+						expect.truthy(gui.Clip.Net and #gui.Clip.Net:GetChildren() > 50, "a net of light")
+						expect.truthy(gui.Clip.ClipsDescendants, "kept within the face")
+						expect.truthy(gui.Clip.Bands:FindFirstChildOfClass("UIGradient"), "bands of light")
+					end
+				end
+				expect.truthy(faces.Front and faces.Back, "both faces")
+			end
+			expect.truthy(crests > 40, `wave crests ({crests})`)
+			-- The walls of water and the surface rise above the tallest banks.
+			for _, part in map.Ocean.Banks:GetChildren() do
+				if part.Name == "Cap" then
+					expect.truthy(part.CFrame.Position.Y < runway.BASE_Y + moods.WATER_TOP, "under the water")
+				end
+			end
+			table.sort(walls, function(a, b)
+				return a.CFrame.Position.Z < b.CFrame.Position.Z
+			end)
+			expect.near(walls[1].CFrame.Position.Z, fromZ, 1e-3)
+			expect.near(walls[2].CFrame.Position.Z, toZ, 1e-3)
+			expect.truthy(surface >= toZ - fromZ, "the surface overhead all the way")
+			-- The other zones are not underwater.
+			for _, zone in shared(session).Zones.List do
+				if zone.key ~= "Ocean" then
+					expect.falsy(map[zone.key].Dressing:FindFirstChild("Water"), zone.key)
+				end
+			end
+		end)
+
+		it("dresses each zone like the owner's references, all of it only for show", function()
+			local session = startServer()
+			local map = session:service("Workspace").Map
+			local counts = {}
+			for _, zone in shared(session).Zones.List do
+				for _, part in map[zone.key].Dressing:GetDescendants() do
+					if part:IsA("BasePart") then
+						counts[zone.key .. part.Name] = (counts[zone.key .. part.Name] or 0) + 1
+						expect.equal(part.CanCollide, false, `{zone.key} {part.Name} is only for show`)
+						expect.equal(part.Anchored, true)
+					end
+				end
+			end
+			expect.truthy((counts.SnowPond or 0) > 20, "frozen ponds in the Snow")
+			expect.truthy((counts.JungleGrass or 0) > 50, "grass patches in the Jungle")
+			expect.truthy((counts.JungleVine or 0) > 100, "vines strung across the Jungle")
+			expect.truthy((counts.OceanCaustic or 0) > 500, "light rippling over the seabed")
+			expect.truthy((counts.VolcanoCrack or 0) > 300, "glowing cracks in the Volcano")
+			expect.truthy((counts.PrehistoricFootprint or 0) > 20, "great footprints across the Prehistoric zone")
+			-- No giant dinosaurs behind the Prehistoric zone's banks any more (removed, 24 Nov 2026).
+			for _, child in map.Prehistoric.Dressing:GetChildren() do
+				expect.falsy(child:IsA("Model"), child.Name)
+			end
+			-- The Jungle's vines are thick and hang high overhead (decided 24 Nov 2026: they looked like wires and hung
+			-- far too low), and so do the strands hanging off them.
+			local base = shared(session).Runway.BASE_Y
+			for _, part in map.Jungle.Dressing:GetChildren() do
+				if part.Name == "Vine" then
+					expect.truthy(part.CFrame.Position.Y > base + 44, "vines hang high")
+					expect.truthy(part.Size.X >= 2.4, "thick")
+				elseif part.Name == "Strand" then
+					expect.truthy(part.CFrame.Position.Y - part.Size.Z / 2 > base + 30, "strands hang high")
+				end
 			end
 		end)
 
