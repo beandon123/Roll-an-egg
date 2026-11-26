@@ -9,13 +9,16 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 
 - The map: the hub with a painted START ZONE where the runway begins, then a level runway that winds through seven
   zones (Forest, Desert, Snow, Jungle, Ocean, Volcano, Prehistoric) like a canyon, each longer and wider than the one
-  before (1,200 studs long and 140 wide in the Forest, up to 2,960 by 500 in the Prehistoric zone). Every zone is
+  before (800 studs long and 140 wide in the Forest, then 2,000 long in the Desert, up to 3,000 by 500 in the
+  Prehistoric zone). Every zone is
   built in the chunky studded style of the owner's references: studded ground checkered in two colours, blocky
   cliffs checkered the same way that change shape every few dozen studs, the zone's plants and rocks, distant hills,
   and a gate with the zone's name. Each has a look of its own: frozen ponds and ice crystals in the Snow, vines
   strung across the Jungle, the Ocean under the sea behind a wall of water, glowing cracks in the Volcano, giant
   dinosaurs in the Prehistoric zone (see [Each zone's look](#each-zones-look)). The cliffs down both sides are broken
-  by fairly large gaps that look out over a valley, with a low railing across.
+  by fairly large gaps that drop away into a deep chasm, with nothing across them: fall in and you die. About a third
+  of them are very wide
+  (180 to 300 studs, the rest 40 to 80), at least one on each side of every zone.
 - The runway never ends. The last zone repeats seamlessly past the end (ground, banks, gate and obstacles), and
   riders are quietly carried back one repeat at a time, so nobody ever reaches an end or sees one.
 - The hub's stations, in the plaza between the plots: the **Trails** stall (nine trails that stream behind you and
@@ -43,8 +46,10 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
   5 seconds ("Secret spawned in Volcano!"), each new one beneath any still up, and hears a sparkle (a lineup
   egg on its first lap of the day only). Other eggs spawn quietly.
 - Zone-themed obstacles on the runway, small and big (giant stumps, rock outcrops, buttes, ice crystals, heaps
-  of purple rocks, shipwrecks, lava cones, giant rocks). Eggs nobody is riding steer round them; riders have to steer clear themselves, or
-  lose stamina and slow down. No obstacle or wall kills anyone.
+  of purple rocks, sea rocks, shipwrecks and anchors, lava cones, giant rocks). In the first three zones they are kept
+  small enough to dodge, with at least half the runway open past every row; the big and colossal ones start in the
+  Jungle. Eggs nobody is riding steer round them; riders have to steer clear themselves, or lose stamina and slow
+  down. No obstacle or wall kills anyone; falling off the edge at a gap does.
 - Every zone has 8 eggs, each with its own blocky model built from parts (see below).
 - Blocky pet models for all 56 zone pets, rigged with joints so they can be animated and ridden (see below),
   all drawn in the chunky showpiece style (blocks turned to follow curves, glowing Neon, auras, with bloom in the
@@ -52,13 +57,16 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 - Players never walk on the runway. Walking past the start zone, or jumping off an egg, launches a floaty leap with
   3.5 seconds to land on an egg. Touching the runway first, or running out of time, kills you (back to your plot).
   Except on a pet: a pet carries you onto the runway and down it, and jumping off it there launches the same leap.
-- **Revives**: if you have one when you miss your leap, you are held where you fell and asked "Use a revive and
+- **Revives**: if you have one when you miss your leap (or fall off the edge), you are held where you fell and asked "Use a revive and
   carry on?" for 6 seconds. **REVIVE** puts you back in the air just above the nearest egg, with a fresh leap;
   **No thanks**, or letting the time run out, sends you back to your plot as usual. Revives are bought in the shop
   (and come in its packs) and kept until used (`src/server/Logic/Revives.luau`; the numbers are `REVIVE_*` in
   `Config/Tuning`).
-- On an egg: steer left/right and stay on until the claim meter fills. Steering into the side of the runway (a bank,
-  or the railing across a gap) bounces the egg back off it, which costs some stamina.
+- On an egg: steer left/right and stay on until the claim meter fills. Steering into a bank bounces the egg back off
+  it, which costs some stamina; steering into the edge at a gap sends the egg over it, and you with it.
+- **Falling off the edge** (decided 25 Nov 2026): the gaps in the banks have no railing. Ride your egg over the edge
+  there, run your pet off it, or leap or get thrown off past it, and you fall into the chasm and die ("Fell off the
+  edge!"), unless you use a revive, which puts you back over the runway.
 - Riders run on top of their egg as it rolls, faster on faster eggs. They lean into their steering and stumble when
   the egg bumps into something. As their stamina is about to run out they wobble and windmill their arms. Once the
   egg is theirs they punch the air, and when they are thrown off they tumble away. Players rolling on their training
@@ -303,7 +311,9 @@ again before it will carry you. Your stamina comes back as usual once you are of
 
 **Pets on the runway.** A pet carries you past the start zone and down the runway, its feet on the ground: no leap,
 and touching the runway is fine. Press jump there to leap off it for an egg, carried on at the pet's speed (the red
-circle and magnet help you land as usual); the pet lets go of you at once and keeps running on down the runway for 2
+circle and magnet help you land as usual, but only once you are off: they leave a pet rider alone, even one carried
+into the air off the top of an obstacle, who would otherwise be held hovering over the egg, pet and all, too high to
+get on it); the pet lets go of you at once and keeps running on down the runway for 2
 seconds, following its bends, then slows to a stop as it fades away over 1.5 seconds (`Shared/LeftPet`, the times
 `PET_LEFT_RUN` and `PET_LEFT_FADE` in `Tuning.luau`; one left on the runway any other way does the same, and one left
 at the hub any way walks home to your pen). If it bucks you off there, you leap for an egg the same way, though with
@@ -513,17 +523,19 @@ The runway is level, and gets longer and wider the further it goes, the banks st
 
 | Zone | Length | Width | Eggs in its lineup |
 | --- | --- | --- | --- |
-| Forest | 1,200 | 140 | 19 |
-| Desert | 1,740 | 180 | 28 |
-| Snow | 2,280 | 200 | 36 |
-| Jungle | 1,880 | 260 | 30 |
-| Ocean | 2,240 | 320 | 36 |
-| Volcano | 2,600 | 400 | 42 |
-| Prehistoric | 2,960 | 500 | 47 |
+| Forest | 800 | 140 | 13 |
+| Desert | 2,000 | 180 | 32 |
+| Snow | 2,200 | 200 | 35 |
+| Jungle | 2,400 | 260 | 38 |
+| Ocean | 2,600 | 320 | 42 |
+| Volcano | 2,800 | 400 | 45 |
+| Prehistoric | 3,000 | 500 | 48 |
 
 The widths are the owner's (`Runway.ZONE_WIDTHS`, 23 Nov 2026: "wider everywhere", so the Ocean, the fifth zone, is
-about as wide as the snow in their reference), each a whole number of the 20-stud ground tiles. So are the lengths:
-the first three zones are half as long again as they were (24 Nov 2026; they were 800, 1,160 and 1,520). The first zone's
+about as wide as the snow in their reference), each a whole number of the 20-stud ground tiles. So are the lengths,
+also the owner's (`Runway.ZONE_LENGTHS`, 25 Nov 2026: a short Forest of 800, then 2,000 for the Desert and 200 more for
+each zone after; the Prehistoric zone's 3,000, the length of one lap before it repeats, carries the pattern on, decided 26 Nov). They were 1,200, 1,740, 2,280, 1,880,
+2,240, 2,600 and 2,960. The first zone's
 width is also the mouth of the runway at the hub. The last zone's endless repeats keep its width. Wider zones get more obstacles to a row, and longer
 ones more rows, so none is emptier than the first.
 
@@ -561,17 +573,31 @@ at 160). Near a gate no step tops 110 studs, so the gate's sign (120 studs up) p
 over. An invisible wall runs the whole way along both edges, well above where a leap can carry anyone.
 The runway widens zone by zone, from 140 studs in the Forest to 500 in the Prehistoric zone, the banks stepping out at
 each gate.
-The banks are broken by gaps of 40 to 80 studs at irregular spacing (none by a zone's gate). Each gap looks out over
-a valley, with a low wooden railing across it and an invisible wall above. Nothing at the edge kills: a rider who
-steers their egg into a bank or a railing bounces back off it, losing 10% of the egg's stamina requirement and slowing
-for a moment. Players never walk on the runway:
+The banks are broken by gaps of 40 to 80 studs at irregular spacing (none by a zone's gate), and about a third of them
+are very wide, 180 to 300 studs (decided 25 Nov 2026: "at least 3-4x larger"; `WIDE_GAP_*` in `Shared/Runway`), with
+one of the first two on each side of every zone always wide. A rider who steers their egg into a bank bounces back
+off it, losing 10% of the egg's stamina requirement and slowing for a moment.
+
+**Falling off.** The gaps are open (decided 25 Nov 2026: "remove the fence on the sides of all zones, player should be
+able to fall off and die, riding their pets, an egg, or just jumping off"): no railing, no invisible wall, and the
+ground stops at the edge. Beyond it a sheer cliff drops into a chasm whose floor is 84 to 116 studs down, far below
+where the server catches anyone (`FALL_KILL_DEPTH`, 45), closed off by rock under the banks at each end. An egg pressed
+against the edge there goes over it (`Runway.overGap`; `Logic/RunwaySim` ends the ride, "FellOff", and the egg falls
+for everyone, "Fell", coming back later like a cracked egg), and its rider is thrown out over the drop. Anyone who
+drops `FALL_OFF_DROP` (24) studs below the runway beside it, however they got there (leaping, on their pet, thrown off
+or off their egg), has fallen off: their own device (`RideController`) shows "Fell off the edge!" and treats it like a
+missed leap, so a revive puts them back over the runway (above the nearest egg, or straight above the runway beside
+where they went over) and otherwise they go back to the hub. A pet they were riding goes on without them, and a pet
+can never be called out past the start of the runway. The banks keep their invisible wall, so no leap lands on
+them. Players never walk on the runway:
 walking past the start zone, or jumping off an egg, starts a floaty leap with 3.5 seconds to land on an egg, and
 touching the runway first sends them back to the hub.
 
 **Landing.** While a player is in the air, a red circle around an egg shows which one they are heading for: the egg
 nearest where their jump will come down, allowing for the egg drifting sideways round the bends
 (`src/shared/JumpAim.luau`). Once they are close to it, they are drawn onto it like a magnet, so a landing never has
-to be pixel-perfect; the circle tightens when it has hold of them.
+to be pixel-perfect; the circle tightens when it has hold of them. Neither happens to a player on their pet: they
+jump off it first.
 
 **Eggs.** Each runway cycle (5 minutes) is one day and one night (`src/shared/CycleClock.luau`): it is broad
 daylight as a cycle begins, and the sun crosses from morning (9 o'clock) to afternoon (4 o'clock) over the 4 minutes
@@ -635,12 +661,19 @@ nothing is sent; only eggs within 500 studs of the camera flicker (further off t
 fixed seed so every server and player gets the same runway (`src/shared/Obstacles.luau`; kinds, sizes and mixes in
 `src/shared/Config/Obstacles.luau`). Each one is its own size (decided 24 Nov 2026: "vary in size more, be
 potentially larger, slightly less dense"): from 0.8 times its kind's size up to about twice it (`sizeScale`), most of
-them near the small end and a few huge, the big ones taller too. And each zone has two colossal stretches of 260
-studs (24 Nov 2026: "make some of the large obstacles be even larger in some areas"), where every row leads with one
-of its big obstacles (a rock outcrop, butte, wall of ice blocks, heap of purple rocks, shipwreck, lava cone or giant
-rock) at 1.3 to 1.9 times the biggest any of them gets elsewhere, never taking more than 60% of the runway's width,
-with extra room before and after it to swerve. Every row leaves a gap wide enough for the biggest egg. No obstacle kills
-anyone. What happens to the rider of an egg that hits one (the egg is always knocked aside, clear of the row):
+them near the small end and a few huge, the big ones taller too. And each zone from the Jungle on has two colossal
+stretches of 260 studs (24 Nov 2026: "make some of the large obstacles be even larger in some areas"), where every row
+leads with one of its big obstacles (a heap of purple rocks, great sea rock, shipwreck, lava cone or giant rock) at 1.3
+to 1.9 times the biggest any of them gets elsewhere, never taking more than 60% of the runway's width, with extra room
+before and after it to swerve. Every row leaves a gap wide enough for the biggest egg.
+
+The first three zones (Forest, Desert, Snow) are kept `small` (decided 25 Nov 2026: obstacles there "take up nearly
+the whole lane, players still need to be able to evade them"): no colossal stretches, each obstacle only 0.8 to about
+1.3 times its kind's size, none wider than a fifth of the runway (`SMALL_MAX_SHARE`), and every row leaves at least
+half the runway open in one gap (`SMALL_MIN_OPEN`). On average a row there blocks about a sixth of the runway, at most
+under a third. A zone's `scale` makes all its obstacles bigger: the Snow's and the Volcano's are 1.25 times the size
+(decided 25 Nov 2026: "slightly bigger"), the Snow's still within the limits above. No obstacle kills anyone. What
+happens to the rider of an egg that hits one (the egg is always knocked aside, clear of the row):
 
 | Zone | Bump (10% of the egg's stamina) | Crash (20%, and the egg slows for 1.2 s) | Slow (12%, and the egg slows for 2 s) |
 | --- | --- | --- | --- |
@@ -648,17 +681,25 @@ anyone. What happens to the rider of an egg that hits one (the egg is always kno
 | Desert | cacti, tumbleweeds, skulls | sandstone rocks, buttes, sand geysers* | |
 | Snow | snowdrifts | frosted pines, ice crystals, walls of ice blocks | |
 | Jungle | giant leaves | jungle trees, heaps of purple rocks, giant flytraps* | mud pits |
-| Ocean | coral, kelp | stepped sea rock pillars, shipwrecks, giant clams* | |
+| Ocean | | stepped sea rock pillars, piles of sea stones, great sea rocks, shipwrecks, sunken ships' bows, old anchors | |
 | Volcano | | basalt columns, smoking rocks, lava cones | lava pools, lava vents* |
-| Prehistoric | giant ferns, dinosaur skulls | giant ribcages, mossy boulders, giant rocks | tar pits |
+| Prehistoric | giant ferns, dinosaur skulls | giant ribcages, mossy boulders, giant rocks, giant trees | tar pits |
 
 The Snow, Jungle, Ocean, Volcano and Prehistoric obstacles follow the owner's newer reference screenshots (23 Nov
 2026). The kinds they replaced are shelved, not deleted (their models are still in `ObstacleModels`, and each comes
 back by adding it to its zone's mix in `Config/Obstacles.luau`): snowmen and ice boulders, bamboo thickets and
 temple ruins, barrels, obsidian spikes and obsidian crags, and the Forest's giant stumps and rock outcrops in the
-Prehistoric zone.
+Prehistoric zone. The Ocean's are stones, shipwrecks and an anchor (decided 25 Nov 2026: "i dont like the clams, it
+should really just be varying stones and maybe a couple different looking shipwrecks, maybe an anchor"): each rock in
+one of four stone colours (blue-grey, slate, sandstone, weedy teal), the shipwreck on its side and a sunken ship's bow
+nosed up out of the sand with portholes and a bowsprit, and an iron anchor with rust and its chain trailing off, all
+with barnacles and weed. Its coral, kelp and giant clams are shelved (coral and kelp still grow on its banks). The
+Prehistoric zone has giant trees (decided 25 Nov 2026: "wide and tall"): a massive studded trunk on buttress roots
+filling its footprint, and far above the riders a crown of branches, leaf clumps and layered leaf slabs with vines
+hanging down; about 16 to 42 studs across and 70 to 160 tall, the bigger the taller, and up to about 80 across and
+over 250 tall in the zone's colossal stretches.
 
-\* These go off now and then: a few seconds of warning (puffing smoke or sand, or a trembling shell or jaw), then a
+\* These go off now and then: a few seconds of warning (puffing smoke or sand, or a trembling jaw), then a
 burst or a snap. They are harmless in between. A slowed egg rolls at 40% of its speed (`Shared/EggMotion` works it
 out from the clock, so every device draws it in the same place). The numbers are `Tuning.HIT_EFFECTS`.
 
@@ -711,7 +752,7 @@ like.
 
 **The look** (`src/server/Map/`): `Scenery` builds each zone's studded, checkered ground (blending into the next
 zone's colours, each row centred on the runway where it is), the blocky cliffs in sections of their own shapes, built
-in short segments that follow the bends (`Along`), with valleys beyond the gaps, the zone's plants and rocks on the
+in short segments that follow the bends (`Along`), with deep chasms beyond the gaps, the zone's plants and rocks on the
 banks (`Props`), distant hills, mesas, mountains or volcanoes, and the gate. `ZoneDressing` adds what makes each zone
 its own (below). The Ocean's old boardwalk over a reef is shelved in `Scenery` (`sea` on a palette brings it back).
 
@@ -726,16 +767,25 @@ decoration only: nothing slows or slides an egg (decided the same day).
 | Desert | sand, with paler drifts | sandstone under sand | cacti, palms, mesas in the distance |
 | Snow | soft white and pale blue, frozen ponds, the light turned down a little | icy blue under deep snow, dirt showing through | frosted pines, great ice crystals |
 | Jungle | sand, patched with grass | brown earth under thick grass | blocky trees, thick leafy vines strung high across the runway from bank to bank (46 studs or more above it), purple rocks |
-| Ocean | pale sea blue, light rippling over it | blue rock | under the sea: a wall of water across each end (riders pass straight through) with light rippling over it and wave crests bobbing along its top, the water's surface overhead rippling the same way, water down both sides, bubbles, kelp and coral, a string of flags at the way in |
+| Ocean | pale sea blue, light rippling over it | blue rock | under the sea: a wall of water across each end (riders pass straight through) with light rippling over it, the water's surface overhead rippling the same way, water down both sides, bubbles, kelp, coral and sea stones, a string of flags at the way in |
 | Volcano | dark grey, split by glowing cracks | dark rock, lava pouring down, lava rivers on the ledges | trees of glowing orange leaves, dead trees, smoke vents, smoking volcanoes |
 | Prehistoric | olive green with dirt patches and giant footprints | the tallest cliffs of all, warm stone with fossils in it | giant trees and ferns, great bones (the giant dinosaurs that stood behind the cliffs were removed, 24 Nov 2026) |
 
 The Ocean's water itself (its walls, surface and sides) is always loaded on every device, so from inside it there is
 water in every direction for the fog to turn blue. Its texture is drawn on it (a SurfaceGui on each wall and piece of
 the surface: a net of thin pale lines in cells, like light rippling through water, over broad faint bands of light,
-all kept within the face), and each device keeps it moving (`WaterController`): the nets drift, the bands sway and the
-crests bob, all from the clock. Like the owner's reference (24 Nov 2026), the walls of water and the surface are clear
-enough to see the sea floor, rocks and kelp through them from outside.
+all kept within the face), and each device keeps it moving (`WaterController`): the nets drift and the bands sway,
+all from the clock. Like the owner's reference (24 Nov 2026), the walls of water and the surface are clear enough to
+see the sea floor, rocks and kelp through them from outside.
+
+Nothing in the water lies over itself (decided 25 Nov 2026: there were "strange triangle shapes on its roof" and it
+was "clipping over itself"). The surface is flat tiles about 280 studs long, square to the world and meeting edge to
+edge, each reaching across the water wherever the runway bends under it (tiles turned to follow the bends had
+overlapped in triangles); the water down the sides is straight pieces meeting end to end; and the wave crests along
+the tops of the walls are gone. Each face's light is marked as seen from inside the water or from outside it, and
+`WaterController` shows it only to a camera on that side (`ZoneMoods.inWater`) and in front of the face: from outside
+you see the wall's net and not the surface's through it; from inside, the surface's underside and the inside of the
+walls.
 
 The props on the ledges are 1.6 times the size their palettes give, and more again in the zones with taller walls, so
 they suit the towering cliffs.

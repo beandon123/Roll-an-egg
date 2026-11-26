@@ -72,6 +72,11 @@ local YOURS_COLOR = Color3.fromRGB(255, 225, 90)
 -- Seconds a new egg takes to fade in where it appears, and the puff of dust it appears with.
 local APPEAR_TIME = 0.25
 local APPEAR_PUFFS = 12
+-- An egg that goes over the edge falls for this many seconds before it is gone, out from the edge at this speed and
+-- pulled down this hard (studs a second, and a second squared).
+local FALL_TIME = 1.6
+local FALL_OUT_SPEED = 18
+local FALL_GRAVITY = 140
 -- An egg drawn this many studs from where it was drawn last frame has jumped to another copy of itself (it just
 -- rolled into the endless last zone). Unless the local player jumped too, it fades in as if new.
 local POP_DISTANCE = 50
@@ -741,6 +746,28 @@ local function removeEgg(eggId: number, reason: string?)
 		local x = egg.drawnX or Runway.worldX(egg.lateral, z)
 		showSplat(egg, x, z)
 		egg.model:Destroy()
+		return
+	end
+
+	if reason == "Fell" then
+		-- Over the edge at a gap in the banks with its rider (decided 25 Nov 2026): it tips out over the drop,
+		-- tumbling, and falls away into the chasm.
+		egg.needLabel.Parent.Enabled = false
+		local side = if egg.lateral >= 0 then 1 else -1
+		local start = egg.model:GetPivot()
+		local speed = egg.spec.rollSpeed
+		local began = os.clock()
+		local connection: RBXScriptConnection
+		connection = RunService.Heartbeat:Connect(function()
+			local t = os.clock() - began
+			if t >= FALL_TIME or egg.model.Parent == nil then
+				connection:Disconnect()
+				egg.model:Destroy()
+				return
+			end
+			local offset = Vector3.new(side * FALL_OUT_SPEED * t, 10 * t - 0.5 * FALL_GRAVITY * t * t, speed * 0.5 * t)
+			egg.model:PivotTo(CFrame.new(start.Position + offset) * start.Rotation * CFrame.Angles(0, 0, -side * 4 * t))
+		end)
 		return
 	end
 

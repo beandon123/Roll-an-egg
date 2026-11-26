@@ -120,9 +120,10 @@ return function(harness)
 				-- Out within a lap, a few seconds apart.
 				expect.truthy(EggSpec.lineupGap(zoneId, 1) <= Tuning.LINEUP_LAUNCH_GAP, "gap")
 			end
-			-- One egg every 62.5 studs: 19 in the Forest (1,200 studs long since 24 Nov 2026), 47 in the Prehistoric zone.
-			expect.equal(EggSpec.lineupSize(1), 19)
-			expect.equal(EggSpec.lineupSize(Runway.ZONE_COUNT), 47)
+			-- One egg every 62.5 studs: 13 in the Forest (800 studs long since 25 Nov 2026), 48 in the Prehistoric zone
+			-- (3,000).
+			expect.equal(EggSpec.lineupSize(1), 13)
+			expect.equal(EggSpec.lineupSize(Runway.ZONE_COUNT), 48)
 			expect.equal(#rolled.eggs, total)
 			-- The first egg of every zone (with eggs) leaves straight away.
 			expect.equal(#eventsOfType(events, "EggSpawned"), zonesWithEggs())
@@ -903,14 +904,43 @@ return function(harness)
 			end
 		)
 
-		it("bounces an egg off the railing across a gap in the same way: nobody goes over the edge", function()
+		it(
+			"sends an egg steered into the edge at a gap over it with its rider, and brings the egg back later",
+			function()
+				-- Decided 25 Nov 2026: no railings; "player should be able to fall off and die".
+				local gap = firstGap(1)
+				local sim, egg, at = steerIntoSideAt((gap.startZ + gap.endZ) / 2)
+				local events = sim:takeEvents()
+				expect.equal(#eventsOfType(events, "EdgeHit"), 0, "no bounce")
+				local ended = firstOfType(events, "RideEnded")
+				expect.equal(ended.rider, ALICE)
+				expect.equal(ended.reason, "FellOff")
+				local removed = firstOfType(events, "EggRemoved")
+				expect.equal(removed.id, egg.id)
+				expect.equal(removed.reason, "Fell")
+				expect.equal(sim:getEgg(egg.id), nil)
+				expect.equal(sim:getRider(ALICE).eggId, nil)
+				-- The same egg comes back at the start of its zone, like a cracked one.
+				sim:step(at + Tuning.EGG_RESPAWN_DELAY)
+				local spawned = firstOfType(sim:takeEvents(), "EggSpawned")
+				expect.truthy(spawned, "back")
+				expect.equal(spawned.egg.kind, egg.kind)
+			end
+		)
+
+		it("goes over the edge when the rider's device says so at a gap, and bounces off a bank otherwise", function()
 			local gap = firstGap(1)
-			local sim, egg = steerIntoSideAt((gap.startZ + gap.endZ) / 2)
+			local sim = quiet(newSim())
+			sim:addRider(ALICE, 1e6, 14, 0)
+			local egg = sim:spawnEgg(1, 0, "Common")
+			local at = ((gap.startZ + gap.endZ) / 2 - egg.startZ) / egg.spec.rollSpeed
+			sim:requestMount(ALICE, egg.id, at - 1, true)
+			sim:takeEvents()
+			egg.lateral = Runway.maxLateral(egg.spec.halfLength, (gap.startZ + gap.endZ) / 2, 1) - 2
+			expect.truthy(sim:reportEdge(ALICE, at))
 			local events = sim:takeEvents()
-			expect.equal(#eventsOfType(events, "RideEnded"), 0)
-			expect.equal(#eventsOfType(events, "EggRemoved"), 0)
-			expect.truthy(firstOfType(events, "EdgeHit"))
-			expect.truthy(sim:getEgg(egg.id))
+			expect.equal(firstOfType(events, "RideEnded").reason, "FellOff")
+			expect.equal(#eventsOfType(events, "EdgeHit"), 0)
 		end)
 
 		it("believes a rider's device that says the egg hit the side, if it was near the side", function()
@@ -1258,8 +1288,9 @@ return function(harness)
 			local colossalCount = {}
 			for _, obstacle in Obstacles.all() do
 				local kind = config.Kinds[obstacle.kind]
-				local scale = obstacle.hx / kind.hx
-				expect.near(obstacle.hz / kind.hz, scale, 1e-9, "the same both ways")
+				-- As a multiple of its kind's size in a zone that does not scale its obstacles up.
+				local scale = obstacle.hx / kind.hx / (config.Zones[obstacle.zone].scale or 1)
+				expect.near(obstacle.hz / kind.hz / (config.Zones[obstacle.zone].scale or 1), scale, 1e-9, "both ways")
 				local inStretch = false
 				-- The last zone's copies share its layout, one loop further on.
 				local rowZ = obstacle.row.zMin + (obstacle.row.zMax - obstacle.row.zMin) / 2
@@ -1275,7 +1306,9 @@ return function(harness)
 						inStretch = true
 					end
 				end
-				local largestHere = (kind.grow + config.GROW_BONUS) * (if inStretch then config.COLOSSAL_MAX else 1)
+				local small = config.Zones[obstacle.zone].small
+				local largestHere = (kind.grow + (if small then 0 else config.GROW_BONUS))
+					* (if inStretch then config.COLOSSAL_MAX else 1)
 				expect.truthy(
 					scale >= config.SIZE_MIN - 1e-9 and scale <= largestHere + 1e-9,
 					`{obstacle.kind} at {scale}`
@@ -1288,9 +1321,15 @@ return function(harness)
 				end
 				smallest, largest = math.min(smallest, scale), math.max(largest, scale)
 			end
+			-- Not in the first three zones, which are kept small (decided 25 Nov 2026).
 			for zoneId = 1, Runway.ZONE_COUNT do
-				expect.equal(#Obstacles.colossalStretches(zoneId), config.COLOSSAL_STRETCHES)
-				expect.truthy((colossalCount[zoneId] or 0) >= 2, `zone {zoneId} has colossal obstacles`)
+				if config.Zones[zoneId].small then
+					expect.equal(#Obstacles.colossalStretches(zoneId), 0)
+					expect.equal(colossalCount[zoneId], nil, `zone {zoneId} has no colossal obstacles`)
+				else
+					expect.equal(#Obstacles.colossalStretches(zoneId), config.COLOSSAL_STRETCHES)
+					expect.truthy((colossalCount[zoneId] or 0) >= 2, `zone {zoneId} has colossal obstacles`)
+				end
 			end
 			expect.truthy(smallest < 0.9, "some a little smaller")
 			expect.truthy(largest > 1.8, "some huge")
@@ -1300,6 +1339,114 @@ return function(harness)
 			expect.truthy(config.sizeScale(boulder, 0.5) < (config.SIZE_MIN + boulder.grow + config.GROW_BONUS) / 2)
 			-- Rows a little further apart than they were (54 to 74 studs).
 			expect.truthy(config.ROW_GAP_MIN >= 60 and config.ROW_GAP_MAX >= 85, "less crowded")
+		end)
+
+		it("keeps the first three zones' obstacles small, with a wide way past every row", function()
+			-- Decided 25 Nov 2026: "the obstacles are too big in the early zones, they take up nearly the whole lane,
+			-- players still need to be able to evade them, although large obstacles work well in later zones, 4 and past".
+			local config = Obstacles.Config
+			for zoneId = 1, Runway.ZONE_COUNT do
+				expect.equal(config.Zones[zoneId].small == true, zoneId <= 3, `zone {zoneId}`)
+			end
+			local rows = 0
+			for _, row in Obstacles.rowsBetween(-math.huge, math.huge) do
+				local zoneId = row.obstacles[1].zone
+				if zoneId <= 3 then
+					rows += 1
+					local width = Runway.zoneWidth(zoneId)
+					local low, high = Runway.lateralRangeOver(-1, row.zMin, row.zMax)
+					local spans = {}
+					for _, obstacle in row.obstacles do
+						expect.truthy(
+							obstacle.hx * 2 <= width * config.SMALL_MAX_SHARE + 1e-6,
+							`{obstacle.kind} is small`
+						)
+						table.insert(spans, { obstacle.x - obstacle.hx, obstacle.x + obstacle.hx })
+					end
+					table.sort(spans, function(a, b)
+						return a[1] < b[1]
+					end)
+					local edge, widest = low, 0
+					for _, span in spans do
+						widest = math.max(widest, span[1] - edge)
+						edge = math.max(edge, span[2])
+					end
+					widest = math.max(widest, high - edge)
+					expect.truthy(
+						widest >= width * config.SMALL_MIN_OPEN - 1e-6,
+						`zone {zoneId} row leaves {widest} open`
+					)
+				end
+			end
+			expect.truthy(rows >= 30, `{rows} rows in the first three zones`)
+			-- From the Jungle on, some obstacles are still far bigger.
+			local biggest = 0
+			for _, obstacle in Obstacles.all() do
+				if obstacle.zone >= 4 then
+					biggest = math.max(biggest, obstacle.hx * 2)
+				end
+			end
+			expect.truthy(biggest > 60, `big obstacles later on ({biggest} studs across)`)
+		end)
+
+		it(
+			"makes the Snow's and the Volcano's obstacles a little bigger, and grows giant trees in the Prehistoric zone",
+			function()
+				-- Decided 25 Nov 2026: "snow can use slightly bigger obstacles, theres space, volcanos can be slightly bigger
+				-- as well. prehistoric should have giant trees that can be wide and tall".
+				local config = Obstacles.Config
+				for zoneId = 1, Runway.ZONE_COUNT do
+					local scale = config.Zones[zoneId].scale or 1
+					if zoneId == 3 or zoneId == 6 then
+						expect.truthy(scale > 1.1 and scale <= 1.5, `zone {zoneId} a little bigger ({scale})`)
+					else
+						expect.equal(scale, 1, `zone {zoneId}`)
+					end
+				end
+				-- The Snow's are bigger on average than the Forest's and the Desert's, at their kinds' sizes.
+				local sums, counts = {}, {}
+				for _, obstacle in Obstacles.all() do
+					local kind = config.Kinds[obstacle.kind]
+					sums[obstacle.zone] = (sums[obstacle.zone] or 0) + obstacle.hx / kind.hx
+					counts[obstacle.zone] = (counts[obstacle.zone] or 0) + 1
+				end
+				local function average(zoneId)
+					return sums[zoneId] / counts[zoneId]
+				end
+				expect.truthy(average(3) > average(1) and average(3) > average(2), "the Snow's bigger")
+				expect.truthy(average(6) > average(5), "the Volcano's bigger than the Ocean's")
+				-- Giant trees in the Prehistoric zone, some wide, one of its big kinds (so some are colossal).
+				expect.truthy(config.Zones[7].weights.GiantTree, "giant trees")
+				expect.truthy(config.Kinds.GiantTree.hx >= config.BIG_HX, "a big kind")
+				local trees, widest = 0, 0
+				for _, obstacle in Obstacles.all() do
+					if obstacle.kind == "GiantTree" then
+						trees += 1
+						widest = math.max(widest, obstacle.hx * 2)
+					end
+				end
+				expect.truthy(trees >= 5, `{trees} giant trees`)
+				expect.truthy(widest >= 40, `some wide ({widest} studs)`)
+			end
+		)
+
+		it("fills the Ocean with stones, shipwrecks and an anchor, and no clams", function()
+			-- Decided 25 Nov 2026: "i dont like the clams, it should really just be varying stones and maybe a couple
+			-- different looking shipwrecks, maybe an anchor".
+			local counts = {}
+			for _, obstacle in Obstacles.all() do
+				if obstacle.zone == 5 then
+					counts[obstacle.kind] = (counts[obstacle.kind] or 0) + 1
+				end
+			end
+			for _, kind in { "SeaRock", "SeaBoulders", "ReefRock", "Wreck", "SunkenBow", "Anchor" } do
+				expect.truthy((counts[kind] or 0) >= 1, `the Ocean has {kind}`)
+			end
+			for _, kind in { "GiantClam", "Coral", "Kelp" } do
+				expect.equal(counts[kind], nil, `no {kind} on the Ocean's runway`)
+			end
+			-- The clams' model is shelved, not deleted.
+			expect.truthy(Obstacles.Config.Kinds.GiantClam, "shelved")
 		end)
 
 		it("counts a hit on its own when the egg is well inside an obstacle", function()

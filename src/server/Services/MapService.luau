@@ -5,9 +5,10 @@
 -- obstacles on the runway (laid out by Shared/Obstacles, built by Map/ObstacleModels). Gameplay does not depend on any of these parts
 -- (it reads positions from Shared/Runway and Shared/Obstacles), so changing how the map looks never breaks the rules.
 --
--- Also catches a character that has somehow fallen out of the world (well below the runway) and sends it back to
--- the hub. Nothing on the runway kills: lava and tar only slow players down (see the client's RideController), and
--- the gaps in the banks have a railing across them. An admin who is flying (the admin panel) is never caught.
+-- Also catches a character that has fallen well below the runway (off the edge into the chasm at a gap in the banks,
+-- which has no railing: decided 25 Nov 2026, or out of the world) and sends it back to the hub, in case the player's
+-- own device has not already (the client's RideController). Lava and tar only slow players down. An admin who is
+-- flying (the admin panel) is never caught.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")

@@ -38,6 +38,11 @@ export type Kind = {
 export type ZoneMix = {
 	-- Each kind's share of the zone's obstacles.
 	weights: { [string]: number },
+	-- Kept small enough to dodge easily (see SMALL_*): no colossal stretches, nothing bigger than its kind's own `grow`
+	-- or wider than SMALL_MAX_SHARE of the runway, and every row leaves SMALL_MIN_OPEN of it open in one gap.
+	small: boolean?,
+	-- Every obstacle here this many times the size it would be elsewhere (1 if not set), within the limits above.
+	scale: number?,
 }
 
 local Obstacles = {}
@@ -116,6 +121,11 @@ Obstacles.Kinds = {
 	Barrel = kind("Bump", 2.2, 2.2, "a barrel", { grow = 1.15 }),
 	Wreck = kind("Crash", 12, 7, "a shipwreck", { grow = 1.15 }),
 	Kelp = kind("Bump", 3, 3, "the kelp", { grow = 1.3 }),
+	-- Stones of every shape, two shipwrecks and an anchor (decided 25 Nov 2026).
+	SeaBoulders = kind("Crash", 4.5, 4, "a pile of sea stones", { grow = 1.35 }),
+	ReefRock = kind("Crash", 11, 8, "a great sea rock", { grow = 1.2 }),
+	Anchor = kind("Crash", 4, 2.4, "an old anchor", { grow = 1.25 }),
+	SunkenBow = kind("Crash", 7, 4.5, "a sunken ship", { grow = 1.2 }),
 	-- Volcano
 	LavaPool = kind("Slow", 6.5, 5, "the lava", { grow = 1.3, flat = true, hitText = "Scorched in the lava!" }),
 	Basalt = kind("Crash", 4.5, 4, "basalt columns", { grow = 1.3 }),
@@ -139,6 +149,9 @@ Obstacles.Kinds = {
 	DinoSkull = kind("Bump", 3.4, 3.8, "a dinosaur skull", { grow = 1.15 }),
 	-- A rock the size of a house: the Prehistoric zone is big in every way.
 	GiantRock = kind("Crash", 12, 9, "a giant rock", { grow = 1.25 }),
+	-- A giant tree, its trunk the width of its footprint and its crown far overhead (decided 25 Nov 2026: "giant trees
+	-- that can be wide and tall").
+	GiantTree = kind("Crash", 10, 10, "a giant tree", { grow = 1.3 }),
 }
 
 -- The kinds in each zone (by zone id, matching Config/Zones) and how often each turns up.
@@ -146,14 +159,26 @@ Obstacles.Kinds = {
 -- "replace some"); the kinds they dropped are shelved, not deleted, and can come back by adding them here again:
 -- Snowman and IceBoulder (Snow), Bamboo and TempleRuin (Jungle), Barrel (Ocean), ObsidianSpikes and Crag
 -- (Volcano), and the Forest's GiantStump and Outcrop (which the Prehistoric zone borrowed).
+-- The Ocean is stones, shipwrecks and an anchor (decided 25 Nov 2026: "i dont like the clams, it should really just be
+-- varying stones and maybe a couple different looking shipwrecks, maybe an anchor"); its coral, kelp and giant clams
+-- are shelved (the coral and kelp still grow on its banks).
+-- The first three zones' obstacles are kept small (decided 25 Nov 2026: "they take up nearly the whole lane, players
+-- still need to be able to evade them, although large obstacles work well in later zones, 4 and past").
 Obstacles.Zones = {
-	{ weights = { Log = 2, Boulder = 2, Stump = 2, Oak = 3, Bush = 3, Toadstools = 2, GiantStump = 2, Outcrop = 2 } },
-	{ weights = { Cactus = 4, Sandstone = 3, Tumbleweed = 2, SandGeyser = 3, Skull = 1.5, Butte = 2 } },
-	{ weights = { Pine = 4, IceCrystals = 4, Snowdrift = 3, IceBlocks = 2 } },
+	{
+		weights = { Log = 2, Boulder = 2, Stump = 2, Oak = 3, Bush = 3, Toadstools = 2, GiantStump = 2, Outcrop = 2 },
+		small = true,
+	},
+	{ weights = { Cactus = 4, Sandstone = 3, Tumbleweed = 2, SandGeyser = 3, Skull = 1.5, Butte = 2 }, small = true },
+	-- The Snow's a little bigger than the Forest's and the Desert's (decided 25 Nov 2026: "snow can use slightly bigger
+	-- obstacles, theres space"; the amount proposed), still with half the runway open past every row.
+	{ weights = { Pine = 4, IceCrystals = 4, Snowdrift = 3, IceBlocks = 2 }, small = true, scale = 1.25 },
 	{ weights = { GiantLeaves = 4, JungleTree = 3, MudPit = 3, Flytrap = 3, PurpleRocks = 3 } },
-	{ weights = { Coral = 4, SeaRock = 4, GiantClam = 3, Kelp = 3, Wreck = 2 } },
-	{ weights = { LavaPool = 3, Basalt = 3, LavaVent = 3, MagmaRock = 2, LavaCone = 3 } },
-	{ weights = { TarPit = 3, Fern = 4, Ribcage = 2, MossyBoulder = 3, DinoSkull = 2, GiantRock = 3 } },
+	{ weights = { SeaRock = 4, SeaBoulders = 4, ReefRock = 3, Anchor = 3, Wreck = 2, SunkenBow = 2 } },
+	-- A little bigger too (decided 25 Nov 2026: "volcanos can be slightly bigger as well"; the amount proposed).
+	{ weights = { LavaPool = 3, Basalt = 3, LavaVent = 3, MagmaRock = 2, LavaCone = 3 }, scale = 1.25 },
+	-- Giant trees, wide and tall (decided 25 Nov 2026).
+	{ weights = { TarPit = 3, Fern = 4, Ribcage = 2, MossyBoulder = 3, DinoSkull = 2, GiantRock = 3, GiantTree = 3 } },
 } :: { ZoneMix }
 
 -- Layout. Obstacles stand in rows across the runway, a row every ROW_GAP_MIN to ROW_GAP_MAX studs.
@@ -192,9 +217,16 @@ Obstacles.COLOSSAL_SHARE = 0.6
 -- round it (its biggest obstacles reach about 40 studs in front and behind).
 Obstacles.COLOSSAL_ROOM = 36
 
--- How many times its kind's footprint one obstacle is, from a random number between 0 and 1.
-function Obstacles.sizeScale(of: Kind, roll: number): number
-	local largest = of.grow + Obstacles.GROW_BONUS
+-- In a zone kept `small` (the first three, decided 25 Nov 2026; amounts proposed): no obstacle is wider than
+-- SMALL_MAX_SHARE of the runway, and every row leaves at least SMALL_MIN_OPEN of the runway's width open in one gap,
+-- so a rider always has a wide way past.
+Obstacles.SMALL_MAX_SHARE = 0.2
+Obstacles.SMALL_MIN_OPEN = 0.5
+
+-- How many times its kind's footprint one obstacle is, from a random number between 0 and 1. In a zone kept `small`,
+-- it never grows past its kind's own `grow`.
+function Obstacles.sizeScale(of: Kind, roll: number, small: boolean?): number
+	local largest = of.grow + (if small then 0 else Obstacles.GROW_BONUS)
 	return Obstacles.SIZE_MIN + (largest - Obstacles.SIZE_MIN) * math.clamp(roll, 0, 1) ^ Obstacles.SIZE_SKEW
 end
 

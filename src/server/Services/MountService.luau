@@ -11,8 +11,10 @@
 -- it runs out, the pet bucks them off. A player who is too tired cannot get on.
 --
 -- A pet carries its rider onto the runway and down it (decided 23 Nov 2026); jumping off it there leaps for an egg
--- (the client's RideController). A pet is only ever called out off the runway, so it cannot catch a player who missed
--- a leap. Getting on an egg sends the pet away, and it stays away until they call it again.
+-- (the client's RideController). A pet is only ever called out at the hub, so it cannot catch a player who missed a
+-- leap or fell off the edge. Getting on an egg sends the pet away, and it stays away until they call it again. A pet
+-- run off the edge at a gap in the banks falls with its rider (decided 25 Nov 2026), who lets go of it as they fall
+-- off: it runs on and fades where it was left.
 --
 -- Getting off a pet is done with the jump button (decided 23 Nov 2026: the client sends Ride ""). A pet its rider
 -- leaves on the runway (leaping off it, bucked off, or onto an egg) keeps running on down the runway for a couple of
@@ -29,7 +31,6 @@ local LeftPet = require(Shared.LeftPet)
 local Net = require(Shared.Net)
 local PetRig = require(Shared.PetRig)
 local PetWorth = require(Shared.PetWorth)
-local Runway = require(Shared.Runway)
 
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
@@ -38,8 +39,6 @@ local Hatchery = require(script.Parent.Parent.Logic.Hatchery)
 -- How far above the pet's seat the rider's root part sits.
 local SEAT_RISE = 1.5
 local TIRED_COLOR = { 255, 190, 90 }
--- How far past the runway's sides still counts as over the runway (as on the client: RideController).
-local RUNWAY_SLACK = 4
 -- A pet left going slower than this (studs per second, across the ground) was standing still.
 local STANDING_SPEED = 2
 
@@ -86,10 +85,10 @@ local function tell(player: Player, uid: string, speed: number)
 	Net.MountChanged:FireClient(player, uid, speed)
 end
 
--- Whether a character's root part at `position` is over the runway (past the start zone, between its sides).
-local function isOverRunway(position: Vector3): boolean
+-- Whether a character's root part at `position` is past the start of the runway: over it, or fallen off its side
+-- into the chasm at a gap in the banks (decided 25 Nov 2026: no railings). The hub lies wholly before it.
+local function isPastStart(position: Vector3): boolean
 	return position.Z >= 0
-		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + RUNWAY_SLACK
 end
 
 -- A pet `player` has left, where their character's root part is now (`root`, going at its velocity), with a top
@@ -115,7 +114,7 @@ local function leaveBehind(player: Player, model: Model, root: BasePart?, topSpe
 	local plot = PlotService.GetPlot(player)
 	local at = if petRoot then petRoot.CFrame.Position else (if root then root.Position else Vector3.zero)
 	local lifetime
-	if plot and root and not isOverRunway(root.Position) then
+	if plot and root and not isPastStart(root.Position) then
 		model:SetAttribute("LeftPlot", plot)
 		lifetime = LeftPet.homeLifetime(plot, at.X, at.Z)
 	else
@@ -171,8 +170,9 @@ local function summon(player: Player)
 	if state.model then
 		unsummon(player)
 	end
-	if isOverRunway(root.Position) then
-		-- Pets come out at the hub (and ride onto the runway from there), never under a player leaping for an egg.
+	if isPastStart(root.Position) then
+		-- Pets come out at the hub (and ride onto the runway from there), never under a player leaping for an egg or
+		-- falling off the edge.
 		state.wants = false
 		tell(player, "", 0)
 		Net.Notice:FireClient(player, "Call your pet at the hub, then ride it onto the runway!", TIRED_COLOR)

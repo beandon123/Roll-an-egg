@@ -288,8 +288,9 @@ local function onRideLateral(player: Player, x: unknown)
 	end
 end
 
--- Whether the player's character is alive, over the runway (not the hub) and not riding an egg: someone who could
--- have missed their leap.
+-- Whether the player's character is alive, over the runway (not the hub), or fallen off its side into the chasm at a
+-- gap (up to Tuning.FALL_OFF_REACH studs past the edge), and not riding an egg: someone who could have missed their
+-- leap or fallen off.
 local function isLeaping(player: Player): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -299,12 +300,12 @@ local function isLeaping(player: Player): boolean
 	end
 	local position = root.Position
 	return position.Z >= 0
-		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + 4
+		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + Tuning.FALL_OFF_REACH
 		and not RunwayService.IsRiding(player)
 end
 
--- The player's device saw them miss their leap: offer them a revive if they have one (their device holds them where
--- they fell meanwhile). Without one, they go back to the hub as usual.
+-- The player's device saw them miss their leap, or fall off the edge: offer them a revive if they have one (their
+-- device holds them where they fell meanwhile). Without one, they go back to the hub as usual.
 local function onMissedLeap(player: Player)
 	local data = DataService.GetData(player)
 	if data == nil or not isLeaping(player) then

@@ -170,6 +170,14 @@ return function(harness)
 		end
 	end
 
+	-- Banks all the way down both sides, with no gaps to go over: for tests of bouncing off the side, wherever the
+	-- egg has got to by then.
+	local function noGaps(session)
+		shared(session).Runway.overGap = function()
+			return false
+		end
+	end
+
 	local function startRide(session, egg, claimTime)
 		session:fromServer("EggMounted", egg.id, LOCAL_USER_ID, session.clock)
 		session:fromServer("RideStarted", egg.id, {
@@ -623,9 +631,62 @@ return function(harness)
 			expect.equal(ring().Enabled, false)
 		end)
 
+		it("never draws a pet rider onto an egg, even in the air, until they jump off their pet", function()
+			-- The owner found themselves stuck hovering over an egg on their pet (25 Nov 2026): carried off the top of
+			-- an obstacle beside an egg, the magnet took hold of them, pet and all.
+			local session, parts = startClient()
+			noObstacles(session)
+			local egg = eggData(session, 1, 1, "Common")
+			session:fromServer("EggSpawned", egg)
+			session:fromServer("MountChanged", "p", 30)
+			local function ring()
+				return parts.playerGui:FindFirstChild("JumpTarget")
+			end
+
+			-- In the air on their pet, close beside the egg and a little above it, going along with it: no circle,
+			-- no pull toward it.
+			local center, spec = eggCenter(session, egg)
+			parts.humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+			parts.root.Position = center + Vector3.new(spec.halfLength + 6, spec.radius + 6, 0)
+			local runway = shared(session).Runway
+			local alongside = Vector3.new(runway.slope(center.Z) * spec.rollSpeed, 0, spec.rollSpeed)
+			parts.root.AssemblyLinearVelocity = alongside
+			session:heartbeat(1 / 60)
+			expect.truthy(ring() == nil or not ring().Enabled, "no circle")
+			local velocity = parts.root.AssemblyLinearVelocity
+			expect.near(velocity.X, alongside.X, 1e-3, "not pulled across")
+			expect.near(velocity.Y, 0, 1e-3, "not pulled down")
+			expect.near(velocity.Z, alongside.Z, 1e-3, "not pulled along")
+
+			-- Right on top of it: still no asking to get on.
+			jumpOnto(session, parts, egg)
+			task.wait(0.3)
+			session:heartbeat(1 / 60)
+			expect.equal(#session:sent("RequestMount"), 0)
+			expect.truthy(ring() == nil or not ring().Enabled, "still no circle")
+
+			-- Once they jump off their pet, it is a leap like any other: close beside the egg it is circled and they are
+			-- pulled toward it, and on top of it they ask to get on.
+			session:fire(session:service("UserInputService"), "JumpRequest")
+			expect.equal(session:lastSent("RidePet", "server").args[1], "", "off the pet")
+			center = eggCenter(session, egg)
+			parts.root.Position = center + Vector3.new(spec.halfLength + 6, spec.radius + 6, 0)
+			parts.root.AssemblyLinearVelocity = Vector3.new(runway.slope(center.Z) * spec.rollSpeed, 0, spec.rollSpeed)
+			session:heartbeat(1 / 60)
+			expect.truthy(ring() and ring().Enabled, "circled")
+			expect.truthy(parts.root.AssemblyLinearVelocity.X < 0, "pulled toward the egg")
+			jumpOnto(session, parts, egg)
+			task.wait(0.3)
+			session:heartbeat(1 / 60)
+			local request = session:lastSent("RequestMount", "server")
+			expect.truthy(request, "RequestMount")
+			expect.equal(request.args[1], 1)
+		end)
+
 		it("holds the character on the egg and steers it", function()
 			local session, parts = startClient()
 			noObstacles(session)
+			noGaps(session)
 			local egg = eggData(session, 1, 1, "Common", 2)
 			session:fromServer("EggSpawned", egg)
 			startRide(session, egg)
@@ -959,8 +1020,9 @@ return function(harness)
 		it("makes a rider run on their egg, standing on it, and lets go after they hop off", function()
 			local session, parts = startClient()
 			local motors = rigCharacter(session, parts.humanoid, parts.root, false)
-			-- Spawned 3 s ago: clear of the Forest's first rows, and out of reach of the giant stump in the middle of
-			-- the runway at about 200 studs (a bump makes the rider stumble).
+			-- Nothing in the way: a bump makes the rider stumble (and the Forest's obstacles move whenever its layout
+			-- changes).
+			noObstacles(session)
 			local egg = eggData(session, 1, 1, "Common", 3)
 			session:fromServer("EggSpawned", egg)
 			startRide(session, egg)
@@ -1064,7 +1126,8 @@ return function(harness)
 		it("runs a rider whose character has the avatar joint upgrade, after Roblox's animations", function()
 			local session, parts = startClient()
 			local joints = rigUpgraded(session, parts.humanoid, parts.root)
-			-- Clear of the giant stump, as above.
+			-- Nothing in the way, as above.
+			noObstacles(session)
 			local egg = eggData(session, 1, 1, "Common", 3)
 			session:fromServer("EggSpawned", egg)
 			startRide(session, egg)
@@ -1388,9 +1451,10 @@ return function(harness)
 			expect.equal(hud(parts).Leap.Visible, true)
 		end)
 
-		it("bounces off the side of the runway instead of dying, and tells the server", function()
+		it("bounces off a bank instead of dying, and tells the server", function()
 			local session, parts = startClient()
 			noObstacles(session)
+			noGaps(session)
 			local modules = shared(session)
 			local egg = eggData(session, 1, 1, "Common", 3, 20)
 			session:fromServer("EggSpawned", egg)
@@ -2219,7 +2283,7 @@ return function(harness)
 	end)
 
 	describe("Client: the world", function()
-		it("animates geysers, lava vents and clams in time with the server", function()
+		it("animates geysers, lava vents and flytraps in time with the server", function()
 			local session = startClient()
 			local Obstacles = shared(session).Obstacles
 			local Scenery = session:require(session:service("ServerScriptService").Server.Map.Scenery)
@@ -2236,9 +2300,9 @@ return function(harness)
 					end
 				end
 			end
-			local geyser, clam = first("LavaVent"), first("GiantClam")
+			local geyser, flytrap = first("LavaVent"), first("Flytrap")
 			local vent = Scenery.buildObstacle(folder, geyser)
-			local shell = Scenery.buildObstacle(folder, clam)
+			local jaw = Scenery.buildObstacle(folder, flytrap)
 
 			-- A moment in the middle of a phase.
 			local function during(obstacle, activity)
@@ -2267,13 +2331,78 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			expect.falsy(vent.Vent.WarnPoint.Warn.Enabled)
 
-			-- The clam snaps shut while active, and gapes open otherwise.
-			session.clock = during(clam, "Active") - 1 / 60
+			-- The flytrap snaps shut while active, and gapes open otherwise.
+			session.clock = during(flytrap, "Active") - 1 / 60
 			session:renderFrame(1 / 60)
-			expect.near(shell.Lid.CFrame.UpVector.Y, 1, 1e-3, "shut")
-			session.clock = during(clam, "Idle") - 1 / 60
+			expect.near(jaw.Lid.CFrame.UpVector.Y, 1, 1e-3, "shut")
+			session.clock = during(flytrap, "Idle") - 1 / 60
 			session:renderFrame(1 / 60)
-			expect.truthy(shell.Lid.CFrame.UpVector.Y < 0.6, "open")
+			expect.truthy(jaw.Lid.CFrame.UpVector.Y < 0.6, "open")
+		end)
+
+		it("shows the Ocean water's light only from the side it is seen from, never one net through another", function()
+			-- Decided 25 Nov 2026: from outside, the surface's net showed through the wall's ("clipping over itself").
+			local session = startClient()
+			local Workspace = session:service("Workspace")
+			local Server = session:service("ServerScriptService").Server
+			local Scenery = session:require(Server.Map.Scenery)
+			local ZoneDressing = session:require(Server.Map.ZoneDressing)
+			local Build = session:require(Server.Map.Build)
+			local moods = session:require(session:service("ReplicatedStorage").Shared.ZoneMoods)
+			local runway = shared(session).Runway
+			local map = roblox.Instance.new("Folder")
+			map.Name = "Map"
+			local ocean = roblox.Instance.new("Folder")
+			ocean.Name = "Ocean"
+			ocean.Parent = map
+			ZoneDressing.dress(ocean, 5, Scenery.PALETTES[5], {}, Build.random(1))
+			map.Parent = Workspace
+			-- The controller looks for the water once a second (of real time) until it turns up.
+			task.wait(1.1)
+
+			local fromZ, toZ = moods.waterSpan()
+			local middleZ = (fromZ + toZ) / 2
+			-- Which faces show their light with the camera at `position`, as "<where><face>": the start wall, the end
+			-- wall, or the surface.
+			local function showing(position)
+				Workspace.CurrentCamera.CFrame = roblox.CFrame.new(position)
+				session:renderFrame(1 / 60)
+				local shown = {}
+				for _, gui in ocean.Dressing.Water:GetDescendants() do
+					if gui:IsA("SurfaceGui") and gui.Enabled then
+						local part = gui.Parent
+						local where = if part.Name == "WaterSurface"
+							then "Surface"
+							elseif part.CFrame.Position.Z < middleZ then "StartWall"
+							else "EndWall"
+						shown[where .. gui.Face.Name] = true
+					end
+				end
+				return shown
+			end
+			local function at(z, height)
+				return Vector3.new(runway.centerX(z), runway.BASE_Y + height, z)
+			end
+
+			-- Outside, in front of the way in: only the outside of the wall of water, not the surface beyond it.
+			local outside = showing(at(fromZ - 40, 20))
+			expect.truthy(outside.StartWallFront, "the wall's outer face")
+			expect.falsy(outside.StartWallBack, "not its inner face")
+			expect.falsy(outside.SurfaceBottom, "not the surface's underside through the wall")
+			expect.falsy(outside.SurfaceTop)
+			expect.falsy(outside.EndWallFront or outside.EndWallBack, "not the far wall")
+
+			-- Inside: the surface overhead and the inside of both walls, and nothing seen from outside.
+			local inside = showing(at(middleZ, 20))
+			expect.truthy(inside.SurfaceBottom, "the surface overhead")
+			expect.truthy(inside.StartWallBack and inside.EndWallFront, "the inside of the walls")
+			expect.falsy(inside.SurfaceTop, "not the top of the surface")
+			expect.falsy(inside.StartWallFront or inside.EndWallBack, "not the outside of the walls")
+
+			-- Above the water (an admin flying): only the top of the surface.
+			local above = showing(at(middleZ, moods.WATER_TOP + 40))
+			expect.truthy(above.SurfaceTop, "the top of the surface")
+			expect.falsy(above.SurfaceBottom or above.StartWallBack or above.EndWallFront, "nothing seen from inside")
 		end)
 
 		it("turns day to a moonlit night as the runway closes, with a wall across it counting down to day", function()
@@ -3229,6 +3358,131 @@ return function(harness)
 			expect.equal(packs.SuperPack.Info.Buy.Visible, true)
 			expect.equal(shopBody(parts).Revives.Have.Text, "💖 You have 1 revive")
 			expect.equal(buttonText(shopBody(parts).Revives.Grid.Revives1.Buy), robux .. " 19")
+		end)
+	end)
+
+	describe("Client: falling off the edge", function()
+		-- Decided 25 Nov 2026: "remove the fence on the sides of all zones, player should be able to fall off and die,
+		-- riding their pets, an egg, or just jumping off".
+
+		-- The first gap in the Forest's banks on the left (+lateral), its middle, and the runway's half-width there.
+		local function firstLeftGap(session)
+			local runway = shared(session).Runway
+			for _, gap in runway.wallGaps(1) do
+				if gap.side == 1 then
+					return gap, (gap.startZ + gap.endZ) / 2, runway.zoneWidth(1) / 2
+				end
+			end
+			error("no gap")
+		end
+
+		-- Somewhere in the chasm beside the runway at `z`, `drop` studs below the runway.
+		local function inChasm(session, z, half, drop)
+			local runway = shared(session).Runway
+			return Vector3.new(runway.worldX(half + 20, z), runway.surfaceY(z) - drop, z)
+		end
+
+		it(
+			"throws a rider out over the drop when their egg reaches the edge at a gap, to fall to their death",
+			function()
+				local session, parts = startClient()
+				noObstacles(session)
+				local modules = shared(session)
+				local runway = modules.Runway
+				local _, middle, half = firstLeftGap(session)
+				-- A Common egg in the middle of the gap, near its left side.
+				local spec = modules.EggSpec.get(1, "Common")
+				local age = (middle - spec.startZ) / spec.rollSpeed
+				local egg = eggData(session, 1, 1, "Common", age, runway.maxLateral(spec.halfLength, middle, 1) - 3)
+				session:fromServer("EggSpawned", egg)
+				startRide(session, egg)
+				session.moveVector = Vector3.new(-1, 0, 0)
+				for _ = 1, 60 do
+					session:renderFrame(1 / 30)
+					if session:lastSent("ReportEdge", "server") then
+						break
+					end
+				end
+				expect.truthy(session:lastSent("ReportEdge", "server"), "told the server")
+				session:renderFrame(1 / 60)
+				expect.equal(hud(parts).Toast.Text, "Over the edge!")
+				expect.equal(parts.root.Anchored, false, "off the egg")
+				local velocity = parts.root.AssemblyLinearVelocity
+				expect.near(velocity.X, modules.Tuning.FALL_OFF_OUT_SPEED, 1e-3, "thrown out over the drop")
+				local force = parts.root:FindFirstChild("LeapForce")
+				expect.falsy(force and force.Enabled, "falling, not a floaty leap")
+				expect.equal(parts.humanoid.Health, 100, "not yet")
+
+				-- Down in the chasm: they have fallen off.
+				parts.root.Position = inChasm(session, middle, half, modules.Tuning.FALL_OFF_DROP + 1)
+				session:heartbeat(1 / 60)
+				session:renderFrame(1 / 60)
+				expect.equal(parts.humanoid.Health, 0)
+				expect.equal(hud(parts).Toast.Text, "Fell off the edge!")
+			end
+		)
+
+		it("lets a leaping player fall off the side at a gap, to their death", function()
+			local session, parts = startClient()
+			local tuning = shared(session).Tuning
+			local _, middle, half = firstLeftGap(session)
+			-- Leaping, then drifting off the side over the chasm: only just below the runway, still falling.
+			parts.root.Position = Vector3.new(0, 40, 30)
+			session:heartbeat(1 / 60)
+			parts.root.Position = inChasm(session, middle, half, tuning.FALL_OFF_DROP - 2)
+			session:heartbeat(1 / 60)
+			expect.equal(parts.humanoid.Health, 100, "still falling")
+			parts.root.Position = inChasm(session, middle, half, tuning.FALL_OFF_DROP + 1)
+			session:heartbeat(1 / 60)
+			expect.equal(parts.humanoid.Health, 0)
+		end)
+
+		it("lets a pet rider run off the edge at a gap: the pet goes on without them, and they die", function()
+			local session, parts = startClient()
+			local tuning = shared(session).Tuning
+			local _, middle, half = firstLeftGap(session)
+			session:fromServer("MountChanged", "p", 30)
+			parts.root.Position = inChasm(session, middle, half, tuning.FALL_OFF_DROP + 1)
+			session:heartbeat(1 / 60)
+			expect.equal(session:lastSent("RidePet", "server").args[1], "", "off the pet")
+			expect.equal(parts.humanoid.Health, 0)
+		end)
+
+		it("offers a revive to a player who falls off, and puts them back over the runway", function()
+			local session, parts = startClient()
+			local modules = shared(session)
+			local runway = modules.Runway
+			session:fromServer("PlayerStateUpdated", { revives = 1 })
+			local _, middle, half = firstLeftGap(session)
+			parts.root.Position = inChasm(session, middle, half, modules.Tuning.FALL_OFF_DROP + 1)
+			session:heartbeat(1 / 60)
+			session:renderFrame(1 / 60)
+			expect.equal(parts.humanoid.Health, 100)
+			expect.equal(parts.root.Anchored, true, "held where they fell")
+			expect.truthy(session:lastSent("MissedLeap", "server"), "asked the server")
+			expect.equal(hud(parts).Toast.Text, "Fell off the edge!")
+			-- No egg near: back in the air, over the runway beside where they went over.
+			session:fromServer("Revived", 0)
+			-- (The stand-in keeps Position and CFrame apart; Roblox keeps them in step.)
+			local position = parts.root.CFrame.Position
+			expect.truthy(math.abs(runway.lateralOf(position.X, position.Z)) < half, "over the runway")
+			expect.truthy(position.Y > runway.surfaceY(middle), "above it")
+			expect.equal(parts.humanoid.Health, 100)
+		end)
+
+		it("never counts a player beside a bank, or at the hub, as fallen off", function()
+			local session, parts = startClient()
+			local tuning = shared(session).Tuning
+			-- Below the hub's level, at the hub (as if in a dip): not the runway.
+			parts.root.Position = Vector3.new(0, -40, -100)
+			session:heartbeat(1 / 60)
+			expect.equal(parts.humanoid.Health, 100)
+			-- Leaping high over the runway near its edge: fine until they come down on it.
+			local _, middle, half = firstLeftGap(session)
+			parts.root.Position = Vector3.new(shared(session).Runway.worldX(half - 5, middle), 60, middle)
+			session:heartbeat(1 / 60)
+			expect.equal(parts.humanoid.Health, 100)
+			expect.truthy(tuning.FALL_OFF_DROP < tuning.FALL_KILL_DEPTH, "before the server's own catch")
 		end)
 	end)
 

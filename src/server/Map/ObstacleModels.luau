@@ -5,8 +5,8 @@
 -- Shared/Obstacles. What a rider can hit stays inside that footprint up to riding height; only things well above
 -- the riders (tree canopies) reach past it. The same builders dress the banks beside the runway with scenery.
 --
--- Obstacles that go off now and then (sand geysers, lava vents, giant clams and flytraps) carry the parts the client
--- animates (see the client's ObstacleController):
+-- Obstacles that go off now and then (sand geysers, lava vents, flytraps, and the shelved giant clams) carry the parts
+-- the client animates (see the client's ObstacleController):
 --     Burst   a column that shoots up while the obstacle is active (hidden otherwise), maybe with a PointLight
 --     Warn    a ParticleEmitter that puffs while it warns
 --     Lid     the clam's top shell (or the flytrap's upper jaw), hinged on the back edge of Shell; open when idle,
@@ -1576,8 +1576,8 @@ builders.TempleRuin = function(model, base, hx, hz, random)
 	)
 end
 
--- A shipwreck washed up across the boardwalk: a broken wooden hull lying on its side, a snapped mast with a torn
--- sail, and loose planks.
+-- A shipwreck lying on the seabed: a broken wooden hull on its side, a snapped mast with a torn sail, and loose
+-- planks (dressed with weed and barnacles further down, with the Ocean's other obstacles).
 builders.Wreck = function(model, base, hx, hz, random)
 	local plank = vary(random, { 132, 92, 58 }, 0.05)
 	local length = hx * 1.7
@@ -1812,6 +1812,370 @@ builders.Kelp = function(model, base, hx, hz, random)
 	end
 end
 
+-- The Ocean's stones, shipwrecks and anchor (decided 25 Nov 2026: "varying stones and maybe a couple different looking
+-- shipwrecks, maybe an anchor"), under the sea: barnacles and weed on everything.
+
+-- Stone colours, one picked for each rock so no two piles look alike: blue-grey, slate, sandstone, weedy teal.
+local SEA_STONES = {
+	{ { 86, 116, 146 }, { 72, 102, 132 } },
+	{ { 118, 126, 138 }, { 102, 110, 122 } },
+	{ { 160, 146, 120 }, { 140, 128, 104 } },
+	{ { 72, 122, 122 }, { 60, 106, 108 } },
+}
+local BARNACLE = { 236, 232, 220 }
+local SEAWEED = { 62, 150, 84 }
+local SEABED_SAND = { 206, 198, 162 }
+
+-- Barnacles dotted over something about `hx` by `hz` across and `height` tall.
+local function barnacles(
+	model: Model,
+	base: CFrame,
+	hx: number,
+	hz: number,
+	height: number,
+	count: number,
+	random: Random
+)
+	for _ = 1, count do
+		local angle = random() * math.pi * 2
+		ball(
+			model,
+			between(random, 0.5, 0.9),
+			(at(base, math.cos(angle) * hx * 0.75, between(random, 0.6, height * 0.85), math.sin(angle) * hz * 0.75)).Position,
+			BARNACLE,
+			{ collide = false }
+		)
+	end
+end
+
+-- A strand of seaweed standing up from the seabed (or a ledge) at `foot`.
+local function seaweed(model: Model, foot: CFrame, random: Random)
+	local tall = between(random, 3, 6)
+	block(
+		model,
+		Vector3.new(0.4, tall, 0.4),
+		foot * CFrame.Angles((random() - 0.5) * 0.4, 0, (random() - 0.5) * 0.4) * CFrame.new(0, tall / 2, 0),
+		vary(random, SEAWEED, 0.08),
+		{ collide = false }
+	)
+end
+
+-- A pile of sea stones: three to five chunky studded boulders of different sizes huddled together, each tumbled a
+-- little, all of one stone colour, with barnacles and weed on them.
+builders.SeaBoulders = function(model, base, hx, hz, random)
+	local colors = Build.pick(random, SEA_STONES)
+	local count = 3 + math.floor(random() * 2.99)
+	local tallest = 0
+	for index = 1, count do
+		local share = if index == 1 then 1 else between(random, 0.45, 0.75)
+		local w, d = hx * 1.15 * share, hz * 1.15 * share
+		local h = math.min(hx, hz) * between(random, 1.1, 1.5) * share
+		local angle = index / count * math.pi * 2 + random()
+		local out = if index == 1 then 0.1 else 0.5
+		local x = math.clamp(math.cos(angle) * hx * out, -hx + w / 2, hx - w / 2)
+		local z = math.clamp(math.sin(angle) * hz * out, -hz + d / 2, hz - d / 2)
+		block(
+			model,
+			Vector3.new(w, h, d),
+			at(base, x, h / 2 - 0.3, z) * tumble(random, 0.12, 0.8),
+			vary(random, colors[index % 2 + 1], 0.04),
+			STUDDED
+		)
+		tallest = math.max(tallest, h)
+	end
+	-- A small stone balanced on top of the biggest.
+	local top = math.min(hx, hz) * 0.45
+	block(
+		model,
+		Vector3.new(top, top * 0.8, top),
+		at(base, (random() - 0.5) * hx * 0.3, tallest - 0.2 + top * 0.3, 0) * tumble(random, 0.2, 1),
+		vary(random, colors[2], 0.05),
+		{ material = M.Plastic, studs = true, collide = false }
+	)
+	barnacles(model, base, hx, hz, tallest, 5, random)
+	for _ = 1, 2 do
+		seaweed(model, at(base, (random() - 0.5) * hx * 1.8, 0, -hz * 0.9), random)
+	end
+end
+
+-- A great sea rock: a broad studded mound of stone climbing to two or three craggy peaks, with coral on its ledges,
+-- weed, barnacles and a starfish.
+builders.ReefRock = function(model, base, hx, hz, random)
+	local colors = Build.pick(random, SEA_STONES)
+	local scale = math.max(1, hx / 11)
+	local baseHeight = between(random, 4, 5.5) * scale
+	block(
+		model,
+		Vector3.new(hx * 1.95, baseHeight, hz * 1.9),
+		at(base, 0, baseHeight / 2 - 0.4, 0) * CFrame.Angles(0, (random() - 0.5) * 0.08, 0),
+		vary(random, colors[1], 0.03),
+		STUDDED
+	)
+	local peaks = 2 + math.floor(random() * 1.99)
+	local highest = baseHeight
+	for peak = 1, peaks do
+		local px = (peak - (peaks + 1) / 2) * hx * 1.5 / peaks + (random() - 0.5) * hx * 0.15
+		local pz = (random() - 0.5) * hz * 0.5
+		local w = hx * 2 / peaks * between(random, 0.7, 0.85)
+		local d = hz * between(random, 1, 1.3)
+		local y = baseHeight - 0.4
+		for step = 1, 3 do
+			local h = between(random, 3.5, 5.5) * scale * (if peak == 1 then 1.25 else 1)
+			block(
+				model,
+				Vector3.new(w, h, d),
+				at(base, px, y + h / 2, pz) * CFrame.Angles(0, (random() - 0.5) * 0.3, (random() - 0.5) * 0.06),
+				vary(random, colors[(step + peak) % 2 + 1], 0.04),
+				STUDDED
+			)
+			y += h
+			w *= between(random, 0.6, 0.72)
+			d *= between(random, 0.6, 0.72)
+			px += (random() - 0.5) * w * 0.3
+		end
+		highest = math.max(highest, y)
+		-- Coral growing on the ledge in front of the peak.
+		for _ = 1, 3 do
+			local tall = between(random, 1.2, 2.6) * scale
+			local color = Build.pick(random, CORAL)
+			local spot = at(base, px + (random() - 0.5) * hx * 0.5, baseHeight - 0.4, -hz * between(random, 0.6, 0.85))
+			block(model, Vector3.new(0.9, tall, 0.9) * scale, spot * CFrame.new(0, tall / 2, 0), color, {
+				material = M.Pebble,
+				collide = false,
+			})
+			ball(model, 1.3 * scale, (spot * CFrame.new(0, tall, 0)).Position, shade(color, 0.12), { collide = false })
+		end
+	end
+	barnacles(model, base, hx, hz, highest, 8, random)
+	for _ = 1, 4 do
+		seaweed(model, at(base, (random() - 0.5) * hx * 1.8, baseHeight - 0.4, (random() - 0.5) * hz * 1.6), random)
+	end
+	starfish(model, at(base, hx * 0.5, baseHeight - 0.2, -hz * 0.5), 1.2 * scale)
+end
+
+-- An old iron anchor standing where it sank, leaning a little in a mound of sand: a tall shank with a ring at the
+-- top and a crossbar under it, two arms curving up from the crown to diamond flukes, patches of rust, and its chain
+-- trailing off across the seabed.
+local IRON = { 74, 78, 88 }
+local RUST = { 158, 90, 48 }
+builders.Anchor = function(model, base, hx, hz, random)
+	local iron = vary(random, IRON, 0.05)
+	local metal = { material = M.Metal }
+	local thick = math.max(0.8, hx * 0.24)
+	local height = hx * 2.6
+	-- The anchor's own frame: sunk a little into the sand, leaning and turned a little.
+	local frame = base
+		* CFrame.new(0, -0.4, 0)
+		* CFrame.Angles((random() - 0.5) * 0.12, (random() - 0.5) * 0.3, (random() - 0.5) * 0.24)
+	local function bar(a: Vector3, b: Vector3, size: number)
+		block(
+			model,
+			Vector3.new(size, size, (b - a).Magnitude + size * 0.6),
+			frame * CFrame.lookAt((a + b) / 2, b),
+			iron,
+			metal
+		)
+	end
+	-- The shank, with rust on it here and there.
+	block(model, Vector3.new(thick, height, thick), frame * CFrame.new(0, height / 2, 0), iron, metal)
+	for _ = 1, 3 do
+		block(
+			model,
+			Vector3.new(thick * 1.06, between(random, 0.8, 1.8), thick * 1.06),
+			frame * CFrame.new(0, between(random, 1.5, height - 2), 0),
+			vary(random, RUST, 0.08),
+			{ material = M.CorrodedMetal, collide = false }
+		)
+	end
+	-- The ring at the top: eight short bars round a circle.
+	local radius = thick * 1.4
+	local ringY = height + radius * 0.8
+	local piece = 2 * radius * math.tan(math.pi / 8) + thick * 0.5
+	for index = 0, 7 do
+		local angle = index * math.pi / 4
+		block(
+			model,
+			Vector3.new(thick * 0.5, piece, thick * 0.5),
+			frame * CFrame.new(0, ringY, 0) * CFrame.Angles(0, 0, angle) * CFrame.new(radius, 0, 0),
+			iron,
+			{ material = M.Metal, collide = false }
+		)
+	end
+	-- The crossbar under the ring, along the runway, with a knob at each end.
+	local stockY = height - thick * 0.9
+	block(model, Vector3.new(thick * 0.8, thick * 0.8, hz * 1.7), frame * CFrame.new(0, stockY, 0), iron, metal)
+	for _, side in { -1, 1 } do
+		ball(model, thick * 1.2, (frame * CFrame.new(0, stockY, side * hz * 0.85)).Position, iron, metal)
+	end
+	-- The crown, and an arm curving up from it on each side to a diamond fluke.
+	local crown = Vector3.new(0, thick * 1.2, 0)
+	block(model, Vector3.new(thick * 1.7, thick * 1.5, thick * 1.5), frame * CFrame.new(crown), iron, metal)
+	for _, side in { -1, 1 } do
+		local elbow = Vector3.new(side * hx * 0.55, thick * 1.2 + hx * 0.15, 0)
+		local tip = Vector3.new(side * hx * 0.82, hx * 0.95, 0)
+		bar(crown, elbow, thick * 0.9)
+		bar(elbow, tip, thick * 0.85)
+		local direction = tip - elbow
+		local angle = math.atan2(direction.Y, direction.X)
+		block(
+			model,
+			Vector3.new(thick * 1.9, thick * 1.9, thick * 0.6),
+			frame * CFrame.new(tip + direction.Unit * thick * 0.5) * CFrame.Angles(0, 0, angle + math.pi / 4),
+			iron,
+			metal
+		)
+	end
+	-- The mound of sand it is sunk in.
+	block(model, Vector3.new(hx * 1.5, 0.9, hz * 1.5), at(base, 0, 0.2, 0), SEABED_SAND, {
+		material = M.Plastic,
+		studs = true,
+		collide = false,
+	})
+	-- The chain: from the ring down to the seabed, then trailing off along it, its links turned alternately.
+	local side = if random() < 0.5 then -1 else 1
+	local points = {
+		(frame * CFrame.new(0, ringY - radius, 0)).Position,
+		(at(base, side * hx * 0.9, 0.35, -hz * 0.4)).Position,
+		(at(base, side * hx * 1.3, 0.35, -hz * 1.6)).Position,
+		(at(base, side * hx * 1.1, 0.35, -hz * 2.8)).Position,
+	}
+	local link = math.max(1, thick * 1.3)
+	local count = 0
+	for index = 1, #points - 1 do
+		local a, b = points[index], points[index + 1]
+		local steps = math.max(1, math.floor((b - a).Magnitude / link))
+		for step = 0, steps - 1 do
+			local position = a:Lerp(b, (step + 0.5) / steps)
+			count += 1
+			block(
+				model,
+				Vector3.new(thick * 0.35, thick * 0.8, link * 1.15),
+				CFrame.lookAt(position, b) * CFrame.Angles(0, 0, if count % 2 == 0 then math.pi / 2 else 0),
+				vary(random, if count % 3 == 0 then RUST else IRON, 0.05),
+				{ material = M.Metal, collide = false }
+			)
+		end
+	end
+	barnacles(model, frame, thick, thick, height, 4, random)
+end
+
+-- The bow of a sunken ship, nosed up out of the seabed: the front of a planked wooden hull rising at a slant to a
+-- pointed prow with a bowsprit, portholes down its sides, a broken rail along its top, the rest of it buried in a
+-- mound of sand, and weed and barnacles all over it.
+builders.SunkenBow = function(model, base, hx, hz, random)
+	local plank = Build.mix(vary(random, { 132, 92, 58 }, 0.05), { 84, 120, 104 }, 0.15)
+	local dark = shade(plank, -0.25)
+	-- Pointing either way across the runway.
+	local facing = if random() < 0.5 then base else base * CFrame.Angles(0, math.pi, 0)
+	local pitch = between(random, 0.4, 0.6)
+	local hullLength = hx * 1.2 / math.cos(pitch)
+	local prowLength = hx * 0.55 / math.cos(pitch)
+	local width = hz * 1.75
+	local hullHeight = hz * 1.5
+	-- The hull's own frame: its x axis along the hull, rising toward the prow; its tail buried in the sand.
+	local hull = facing * CFrame.new(-hx * 0.75, -1.5, 0) * CFrame.Angles(0, 0, pitch)
+	-- Three planked bands, the top one a little narrower, with a dark seam between each.
+	local band = hullHeight / 3
+	for index = 1, 3 do
+		local shrink = if index == 3 then 0.9 else 1
+		local y = -hullHeight / 2 + (index - 0.5) * band
+		block(
+			model,
+			Vector3.new(hullLength, band, width * shrink),
+			hull * CFrame.new(hullLength / 2, y, 0),
+			shade(plank, if index % 2 == 0 then -0.08 else 0.02),
+			{ material = M.WoodPlanks }
+		)
+		if index < 3 then
+			block(
+				model,
+				Vector3.new(hullLength * 0.98, 0.3, width + 0.2),
+				hull * CFrame.new(hullLength / 2, y + band / 2, 0),
+				dark,
+				{ material = M.Wood, collide = false }
+			)
+		end
+	end
+	-- The prow: a wedge on each side, closing the hull to a point (each wedge's slope is a side of the prow).
+	local prowAt = hull * CFrame.new(hullLength + prowLength / 2, 0, 0)
+	for _, side in { -1, 1 } do
+		local orient =
+			CFrame.fromMatrix(Vector3.zero, Vector3.new(0, -side, 0), Vector3.new(0, 0, side), Vector3.new(-1, 0, 0))
+		wedge(
+			model,
+			Vector3.new(hullHeight, width / 2, prowLength),
+			prowAt * CFrame.new(0, 0, side * width / 4) * orient,
+			shade(plank, -0.04),
+			{ material = M.WoodPlanks }
+		)
+	end
+	-- The stem up the front of the prow, and the bowsprit reaching out from it.
+	local stemTop = hull * CFrame.new(hullLength + prowLength, hullHeight / 2, 0)
+	block(model, Vector3.new(0.8, hullHeight, 0.8), stemTop * CFrame.new(-0.2, -hullHeight / 2, 0), dark, {
+		material = M.Wood,
+		collide = false,
+	})
+	local sprit = hx * 0.7
+	Build.log(
+		model,
+		0.8,
+		sprit,
+		stemTop * CFrame.Angles(0, 0, 0.2) * CFrame.new(sprit / 2 - 0.4, 0, 0),
+		{ 108, 76, 50 },
+		{ material = M.Wood, collide = false }
+	)
+	-- Portholes down both sides: dark glass in a brass rim.
+	for _, side in { -1, 1 } do
+		for index = 1, 2 do
+			local spot = hull
+				* CFrame.new(hullLength * (0.35 + 0.3 * index), hullHeight * 0.1, side * (width / 2 + 0.1))
+			block(model, Vector3.new(1.5, 1.5, 0.2), spot, { 196, 160, 74 }, { material = M.Metal, collide = false })
+			block(
+				model,
+				Vector3.new(1, 1, 0.3),
+				spot * CFrame.new(0, 0, side * 0.05),
+				{ 30, 52, 66 },
+				{ material = M.Glass, collide = false }
+			)
+		end
+	end
+	-- The rail along the top of each side, broken off part way, on a few posts.
+	for _, side in { -1, 1 } do
+		local length = hullLength * between(random, 0.45, 0.8)
+		local railAt = hull * CFrame.new(hullLength - length / 2, hullHeight / 2 + 1.2, side * width * 0.42)
+		block(model, Vector3.new(length, 0.5, 0.5), railAt, plank, { material = M.Wood, collide = false })
+		for post = 0, 2 do
+			block(
+				model,
+				Vector3.new(0.5, 1.2, 0.5),
+				railAt * CFrame.new(-length / 2 + 0.3 + post * (length - 0.6) / 2, -0.6, 0),
+				dark,
+				{ material = M.Wood, collide = false }
+			)
+		end
+	end
+	-- The mound of sand the rest of it is buried in.
+	block(model, Vector3.new(hx * 0.9, 1.4, hz * 2), facing * CFrame.new(-hx * 0.55, 0.3, 0), SEABED_SAND, {
+		material = M.Plastic,
+		studs = true,
+		collide = false,
+	})
+	barnacles(model, facing, hx, hz, hullHeight, 6, random)
+	for _ = 1, 3 do
+		seaweed(model, facing * CFrame.new((random() - 0.5) * hx * 1.4, 0, (random() - 0.5) * hz * 1.8), random)
+	end
+end
+
+-- The shipwreck lies on the seabed now: weed and barnacles on it too.
+local plainWreck = builders.Wreck
+builders.Wreck = function(model, base, hx, hz, random)
+	plainWreck(model, base, hx, hz, random)
+	barnacles(model, base, hx * 0.8, hz * 0.7, 6, 6, random)
+	for _ = 1, 3 do
+		seaweed(model, at(base, (random() - 0.5) * hx * 1.6, 0, (random() - 0.5) * hz * 1.6), random)
+	end
+end
+
 -- A lava cone: a stepped mound of dark rock with a glowing crater on top, lava spilling down its sides in steps and
 -- smoke rising from it.
 builders.LavaCone = function(model, base, hx, hz, random)
@@ -1885,6 +2249,109 @@ builders.GiantRock = function(model, base, hx, hz, random)
 	end
 	fern(model, at(base, -hx * 0.45, pieces[2][4] + 0.6, hz * 0.25), 3, random, 7)
 	fern(model, at(base, hx * 0.7, 0, hz * 0.7), 2.4, random, 6)
+end
+
+-- A giant prehistoric tree (decided 25 Nov 2026: "giant trees that can be wide and tall"): a massive trunk of stacked
+-- studded blocks, each a little narrower and turned, flaring at its foot into buttress roots out to the edge of its
+-- footprint, with moss on it and ferns round its foot; and far above the riders a great crown, thick branches
+-- reaching out to clumps of leaves under layer on layer of broad flat leaf slabs, like the zone's monkey-puzzle trees,
+-- vines hanging from them. Some are stout and some slender; the bigger the tree, the taller.
+builders.GiantTree = function(model, base, hx, hz, random)
+	local bark = vary(random, { 118, 86, 58 }, 0.05)
+	local barkDark = shade(bark, -0.16)
+	local greens = { { 58, 132, 56 }, { 72, 150, 64 }, { 50, 116, 50 } }
+	local trunkStyle = { material = M.Plastic, studs = true, studSides = true }
+	local leafStyle = { material = M.Plastic, studs = true, collide = false }
+	local reach = math.min(hx, hz)
+	local trunk = reach * between(random, 0.8, 1.2)
+	local height = 40 + reach * between(random, 2.5, 4.5)
+	-- The trunk: five stacked blocks, narrowing as they climb.
+	local pieces = 5
+	local piece = height / pieces
+	for index = 1, pieces do
+		local width = trunk * (1 - 0.08 * (index - 1))
+		block(
+			model,
+			Vector3.new(width, piece + 0.4, width),
+			at(base, 0, (index - 0.5) * piece, 0) * CFrame.Angles(0, (random() - 0.5) * 0.35, 0),
+			if index % 2 == 0 then barkDark else bark,
+			trunkStyle
+		)
+	end
+	-- Buttress roots: great fins flaring out from the trunk down to the edge of the footprint.
+	local roots = 4 + math.floor(random() * 2.99)
+	local out = math.max(1, reach - trunk / 2)
+	for index = 1, roots do
+		local angle = (index + random() * 0.4) / roots * math.pi * 2
+		local tall = trunk * between(random, 0.8, 1.3)
+		wedge(
+			model,
+			Vector3.new(trunk * 0.22, tall, out + 0.8),
+			base * CFrame.Angles(0, angle, 0) * CFrame.new(0, tall / 2 - 0.3, -(trunk / 2 + out / 2 - 0.4)),
+			barkDark,
+			{ material = M.Plastic }
+		)
+	end
+	-- Moss up the trunk here and there.
+	for _ = 1, 3 do
+		local angle = math.floor(random() * 4) * math.pi / 2
+		local y = between(random, height * 0.1, height * 0.6)
+		local size = trunk * between(random, 0.4, 0.7)
+		block(
+			model,
+			Vector3.new(size, size * 0.8, 0.6),
+			base * CFrame.Angles(0, angle, 0) * CFrame.new(0, y, -trunk * 0.45),
+			vary(random, { 92, 150, 60 }, 0.05),
+			{ material = M.Plastic, studs = true, collide = false }
+		)
+	end
+	-- The crown: thick branches reaching out and up to clumps of leaves...
+	local crownY = height * 0.78
+	local spread = reach * between(random, 2.2, 3)
+	local branches = 4 + math.floor(random() * 1.99)
+	for index = 1, branches do
+		local angle = (index + random() * 0.5) / branches * math.pi * 2
+		local length = spread * between(random, 0.8, 1)
+		local y = crownY + between(random, -0.08, 0.1) * height
+		local thick = math.max(1.2, trunk * 0.28)
+		local arm = base * CFrame.new(0, y, 0) * CFrame.Angles(0, angle, 0) * CFrame.Angles(0.3, 0, 0)
+		block(model, Vector3.new(thick, thick, length), arm * CFrame.new(0, 0, -length / 2), bark, {
+			material = M.Plastic,
+			collide = false,
+		})
+		local clump = reach * between(random, 1, 1.5)
+		local tip = arm * CFrame.new(0, 0, -length)
+		block(
+			model,
+			Vector3.new(clump * 1.6, clump * 0.8, clump * 1.6),
+			CFrame.new(tip.Position) * CFrame.Angles(0, random() * math.pi, 0),
+			vary(random, greens[index % 3 + 1], 0.03),
+			leafStyle
+		)
+		if index % 2 == 1 then
+			vine(model, CFrame.new(tip.Position - Vector3.new(0, clump * 0.4, 0)), between(random, 6, 14), random)
+		end
+	end
+	-- ...under layer on layer of broad flat leaf slabs.
+	local y = crownY + height * 0.08
+	local slab = spread * 2.1
+	for layer = 1, 4 do
+		block(
+			model,
+			Vector3.new(slab, reach * 0.4 + 1, slab * between(random, 0.85, 1)),
+			at(base, (random() - 0.5) * reach * 0.3, y, (random() - 0.5) * reach * 0.3)
+				* CFrame.Angles(0, layer * 0.45 + random() * 0.3, 0),
+			vary(random, greens[layer % 3 + 1], 0.03),
+			leafStyle
+		)
+		y += reach * 0.45 + 1.5
+		slab *= 0.7
+	end
+	-- Ferns round its foot, between the roots.
+	for _ = 1, 2 do
+		local angle = random() * math.pi * 2
+		fern(model, at(base, math.cos(angle) * reach * 0.8, 0, math.sin(angle) * reach * 0.8), reach * 0.35, random, 6)
+	end
 end
 
 ----------------------------------------------------------------------------------------------------------------

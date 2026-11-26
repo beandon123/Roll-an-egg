@@ -212,15 +212,27 @@ return function(harness)
 		it("knows which zone a position is in", function()
 			expect.equal(Runway.zoneAt(-1), nil)
 			expect.equal(Runway.zoneAt(0), 1)
-			expect.equal(Runway.zoneAt(1199.9), 1)
-			expect.equal(Runway.zoneAt(1200), 2)
+			expect.equal(Runway.zoneAt(799.9), 1)
+			expect.equal(Runway.zoneAt(800), 2)
 			expect.equal(Runway.zoneAt(Runway.zoneStartZ(7) - 1), 6)
 			expect.equal(Runway.zoneAt(Runway.zoneStartZ(7)), 7)
 			expect.equal(Runway.zoneAt(Runway.LENGTH - 1), 7)
 			-- The last zone never ends.
 			expect.equal(Runway.zoneAt(Runway.LENGTH), 7)
 			expect.equal(Runway.zoneAt(50000), 7)
-			expect.equal(Runway.zoneStartZ(3), 2940)
+			expect.equal(Runway.zoneStartZ(3), 2800)
+		end)
+
+		it("makes each zone as long as the owner asked, the last one looping", function()
+			-- Decided 25 Nov 2026: "zone 1 800 studs, zone 2 ... 2000 studs, every zone after should be this many
+			-- studs; 2200, 2400, 2600, 2800, and prehistoric loops" (3,000 for the Prehistoric zone carries the pattern
+			-- on, proposed).
+			expect.equal(table.concat(Runway.ZONE_LENGTHS, ","), "800,2000,2200,2400,2600,2800,3000")
+			expect.equal(Runway.LENGTH, 15800)
+			expect.equal(Runway.LOOP_LENGTH, 3000)
+			for zoneId = 1, Runway.ZONE_COUNT do
+				expect.equal(Runway.zoneLength(zoneId) % 20, 0, "a whole number of ground tiles")
+			end
 		end)
 
 		it("loops the last zone: anything reaching the end of the loop is carried back one loop", function()
@@ -264,7 +276,7 @@ return function(harness)
 			"fades the last zone's riderless eggs a quarter of the way into its first copy, before the loop ends",
 			function()
 				-- A quarter of the way into the Desert.
-				expect.equal(Runway.fadeZ(1), 1200 + 1740 / 4)
+				expect.equal(Runway.fadeZ(1), 800 + 2000 / 4)
 				local last = Runway.fadeZ(Runway.ZONE_COUNT)
 				expect.equal(last, Runway.LENGTH + Runway.zoneLength(Runway.ZONE_COUNT) / 4)
 				expect.truthy(last < Runway.LOOP_END)
@@ -774,13 +786,19 @@ return function(harness)
 			for zoneId = 1, Runway.ZONE_COUNT do
 				local startZ = Runway.zoneStartZ(zoneId)
 				local sides = {}
+				local wide = { [1] = 0, [-1] = 0 }
 				local lastEnd = { [1] = -math.huge, [-1] = -math.huge }
 				for _, gap in Runway.wallGaps(zoneId) do
 					expect.truthy(gap.side == 1 or gap.side == -1, "side")
 					sides[gap.side] = true
 					local length = gap.endZ - gap.startZ
 					expect.truthy(length >= Runway.GAP_MIN_LENGTH - 1e-9, "gap of " .. length)
-					expect.truthy(length <= Runway.GAP_MAX_LENGTH + 1e-9, "gap of " .. length)
+					-- An ordinary gap, or one of the very wide ones (decided 25 Nov 2026: "at least 3-4x larger").
+					if length > Runway.GAP_MAX_LENGTH + 1e-9 then
+						wide[gap.side] += 1
+						expect.truthy(length >= Runway.WIDE_GAP_MIN_LENGTH - 1e-9, "gap of " .. length)
+						expect.truthy(length <= Runway.WIDE_GAP_MAX_LENGTH + 1e-9, "gap of " .. length)
+					end
 					expect.truthy(
 						gap.startZ >= startZ + Runway.GAPLESS_START,
 						"clear of the gate and where eggs appear"
@@ -793,7 +811,12 @@ return function(harness)
 					lastEnd[gap.side] = gap.endZ
 				end
 				expect.truthy(sides[1] and sides[-1], "zone " .. zoneId .. " has gaps on both sides")
+				expect.truthy(wide[1] >= 1 and wide[-1] >= 1, `zone {zoneId} has a very wide gap on each side`)
 			end
+			-- The wide ones are 3 to 5 times an ordinary gap.
+			local ordinary = (Runway.GAP_MIN_LENGTH + Runway.GAP_MAX_LENGTH) / 2
+			expect.truthy(Runway.WIDE_GAP_MIN_LENGTH >= 3 * ordinary, "at least 3 times")
+			expect.truthy(Runway.WIDE_GAP_MAX_LENGTH >= 4 * ordinary, "up to 4 times or more")
 		end)
 
 		it("does not repeat the same pattern in neighbouring zones", function()
@@ -826,6 +849,19 @@ return function(harness)
 			-- The gate's stretch has no gaps.
 			expect.equal(Runway.wallAt(1, Runway.zoneStartZ(3) + 10, 3), true)
 			expect.equal(Runway.wallAt(-1, Runway.zoneStartZ(3) + 10, 3), true)
+		end)
+
+		it("says where the edge drops away at a gap, where an egg pressed against it goes over", function()
+			-- Decided 25 Nov 2026: no railings across the gaps.
+			local gap = Runway.wallGaps(2)[1]
+			expect.equal(Runway.overGap(gap.side, (gap.startZ + gap.endZ) / 2), true)
+			expect.equal(Runway.overGap(-gap.side, Runway.zoneStartZ(2) + 10), false, "the gate's stretch")
+			expect.equal(Runway.overGap(gap.side, gap.startZ - 5), false, "beside the bank")
+			expect.equal(Runway.overGap(gap.side, gap.startZ - 5, 6), true, "give or take")
+			-- The endless last zone's copies have its gaps.
+			local last = Runway.wallGaps(Runway.ZONE_COUNT)[1]
+			local middle = (last.startZ + last.endZ) / 2
+			expect.equal(Runway.overGap(last.side, middle + Runway.LOOP_LENGTH), true)
 		end)
 	end)
 
@@ -1028,6 +1064,14 @@ return function(harness)
 			expect.equal(select(2, ZoneMoods.at(x, Runway.BASE_Y + 12, toZ + ZoneMoods.WATER_BLEND)) > 0, false)
 			-- Above the surface (an admin flying), it is not.
 			expect.equal(ZoneMoods.at(x, Runway.BASE_Y + ZoneMoods.WATER_TOP + 10, middle), nil)
+			-- In the water or out of it, for showing the water's light from the side it is seen from: in once more
+			-- than halfway through a wall of water.
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + 12, middle), true)
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + 12, fromZ - 10), false)
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + 12, fromZ + 1), true)
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + 12, fromZ - 1), false)
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + ZoneMoods.WATER_TOP + 10, middle), false)
+			expect.equal(ZoneMoods.inWater(Runway.centerX(500), Runway.BASE_Y + 12, 500), false)
 			-- The sea is deep blue and close.
 			expect.truthy(ZoneMoods.UNDERWATER.fog[3] > ZoneMoods.UNDERWATER.fog[1] * 2, "blue")
 			expect.truthy(ZoneMoods.UNDERWATER.fogEnd < ZoneMoods.FOG_END / 2, "close")

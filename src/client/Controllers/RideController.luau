@@ -1,10 +1,16 @@
 -- The local player's side of riding: asking to jump onto eggs, steering, hopping off, being thrown off, and
 -- running into obstacles or the side of the runway (spotted here at once and reported; the server has the final say
--- and checks on its own). Nothing on the runway kills: a hit costs stamina and may slow the egg down, and the side
--- of the runway bounces the egg back.
+-- and checks on its own). An obstacle hit costs stamina and may slow the egg down, and a bank bounces the egg back.
+--
+-- The gaps in the banks have no railing (decided 25 Nov 2026: "player should be able to fall off and die, riding their
+-- pets, an egg, or just jumping off"). An egg steered into the edge there goes over it, and its rider is thrown out
+-- over the drop; anyone leaping, riding their pet or thrown off past the edge falls into the chasm. Once they have
+-- dropped Tuning.FALL_OFF_DROP studs below the runway beside it they have fallen off: a revive puts them back over the
+-- runway, and otherwise they go back to the hub, as with a missed leap.
 --
 -- While the player is in the air, a red circle shows the egg they are heading for, and once they get close to it they
--- are drawn onto it like a magnet, so landing never takes pixel-perfect timing (Shared/JumpAim).
+-- are drawn onto it like a magnet, so landing never takes pixel-perfect timing (Shared/JumpAim). Not while they are
+-- on their pet: they jump off it first.
 --
 -- The server decides everything that matters (whether a mount counts, stamina, claims). This controller only
 -- asks, steers, and makes the result feel immediate.
@@ -100,8 +106,12 @@ local MOUNT_PENDING_GRACE = 0.5
 local doomed = false
 -- This character missed its leap and is held where it fell while the player decides whether to use a revive.
 local downed = false
+-- This character was thrown out over the edge with its egg: falling, not leaping, and nothing to land on.
+local fallingOff = false
 -- How far past the runway's sides still counts as over the runway (falling off the side is not a leap).
 local RUNWAY_SLACK = 4
+-- A revive with no egg near puts a player who fell off the edge back over the runway, at least this far in from it.
+local REVIVE_EDGE_MARGIN = 12
 
 local function getCharacter(): (Humanoid?, BasePart?)
 	local character = localPlayer.Character
@@ -200,9 +210,10 @@ local function giveUp()
 	end
 end
 
-local function missedLeap(humanoid: Humanoid, root: BasePart)
+local function missedLeap(humanoid: Humanoid, root: BasePart, text: string?)
 	endLeap(root)
-	UiState.showToast("Missed the egg!", OUCH_COLOR)
+	fallingOff = false
+	UiState.showToast(text or "Missed the egg!", OUCH_COLOR)
 	if UiState.Fusion.peek(UiState.revives) > 0 then
 		-- Held where they fell while they choose (the server confirms they have a revive: Net.ReviveOffer).
 		downed = true
@@ -243,7 +254,12 @@ local function onRevived(revivesLeft: number?)
 		root.CFrame = CFrame.new(position) * facing
 		startLeap(humanoid, root, Vector3.new(target.vx or 0, 0, target.speed))
 	else
-		root.CFrame = CFrame.new(root.Position + Vector3.new(0, Tuning.REVIVE_LIFT, 0)) * facing
+		-- Above where they fell; or, if they fell off the edge, back above the runway beside where they went over.
+		local z = root.Position.Z
+		local inside = math.max(0, Runway.halfWidthAt(z) - REVIVE_EDGE_MARGIN)
+		local lateral = math.clamp(Runway.lateralOf(root.Position.X, z), -inside, inside)
+		local height = math.max(root.Position.Y, Runway.surfaceY(z)) + Tuning.REVIVE_LIFT
+		root.CFrame = CFrame.new(Runway.worldX(lateral, z), height, z) * facing
 		startLeap(humanoid, root, Vector3.new(0, Tuning.LEAP_UP_SPEED * 0.5, Tuning.LEAP_FORWARD_SPEED))
 	end
 	UiState.showToast("Revived! Land on an egg!", Color3.fromRGB(255, 150, 190))
@@ -273,9 +289,29 @@ local function isOverRunway(position: Vector3): boolean
 		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + RUNWAY_SLACK
 end
 
+-- Whether a character root at `position` has fallen off the side of the runway into the chasm at a gap in the banks
+-- (decided 25 Nov 2026): past the start, beyond the edge, and Tuning.FALL_OFF_DROP studs below the runway.
+local function hasFallenOff(position: Vector3): boolean
+	return position.Z >= 0
+		and math.abs(Runway.lateralOf(position.X, position.Z)) > Runway.halfWidthAt(position.Z)
+		and position.Y < Runway.surfaceY(position.Z) - Tuning.FALL_OFF_DROP
+end
+
+-- Fell off the edge: as with a missed leap, a revive (back over the runway) or back to the hub. A pet they were riding
+-- goes on without them, running on and fading where they left it.
+local function fellOff(humanoid: Humanoid, root: BasePart)
+	if onPet() then
+		UiState.actions.ridePet("")
+		UiState.riddenPet:set("")
+		MountController.LeaveLocally(root.AssemblyLinearVelocity, true)
+	end
+	clearAim()
+	missedLeap(humanoid, root, "Fell off the edge!")
+end
+
 -- Every frame while not riding an egg: start a leap when the player steps onto the runway on foot (or the pet
 -- carrying them there goes away), carry a leaping or pet-riding player back one loop at the end of the endless last
--- zone, and kill a leaping player if they touch the runway or run out of time.
+-- zone, kill a leaping player if they touch the runway or run out of time, and anyone who falls off the edge.
 local function updateLeap()
 	if downed then
 		-- Out of time to answer the revive offer.
@@ -295,6 +331,19 @@ local function updateLeap()
 	end
 
 	local position = root.Position
+	if hasFallenOff(position) and not isFlying() then
+		-- Off the edge at a gap in the banks, and well down into the chasm: leaping, on their pet, or thrown out over it
+		-- with their egg.
+		fellOff(humanoid, root)
+		return
+	end
+	if fallingOff and not isFlying() then
+		-- Thrown out over the edge with their egg: falling, not leaping. Coming down on the runway instead is no better.
+		if isOnRunway(position) then
+			fellOff(humanoid, root)
+		end
+		return
+	end
 	if not isOverRunway(position) or isFlying() then
 		-- Back over the hub, off the side (falling), or flying.
 		if leapEndsAt ~= nil then
@@ -376,6 +425,17 @@ local function release(reason: string)
 				humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 			end
 		end)
+	elseif reason == "FellOff" then
+		-- Over the edge with the egg (decided 25 Nov 2026): thrown out over the drop, tumbling, and falling, with no
+		-- floaty leap and nothing to land on (updateLeap sees them fall off).
+		fallingOff = true
+		clearAim()
+		RiderAnimationController.Tumble(localPlayer.UserId)
+		-- Out over the side the egg went over.
+		local over = if egg then (if egg.lateral >= 0 then 1 else -1) else side
+		root.AssemblyLinearVelocity =
+			Vector3.new(over * Tuning.FALL_OFF_OUT_SPEED, Tuning.FALL_OFF_UP_SPEED, eggSpeed * 0.5)
+		humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 	end
 end
 
@@ -491,9 +551,12 @@ local function onRideEnded(reason: string, info)
 		UiState.showToast("Out of stamina!", OUCH_COLOR)
 	end
 
-	-- A hop off was already handled on this device when the button was pressed.
+	-- A hop off (or going over the edge) was already handled on this device when it happened.
 	local ride = UiState.ride
 	if ride and ride.eggId == info.eggId then
+		if reason == "FellOff" then
+			UiState.showToast("Over the edge!", OUCH_COLOR)
+		end
 		release(reason)
 	end
 end
@@ -568,9 +631,11 @@ local function ignoredEgg(clock: number): number?
 end
 
 -- Every frame while in the air: pick the egg the player is heading for and circle it, and once they are close enough,
--- draw them onto it. (A flying admin is not pulled about.)
+-- draw them onto it. (A flying admin is not pulled about.) Not while they are on their pet, even when it is in the
+-- air (off the top of an obstacle): a pet rider gets onto an egg by jumping off their pet first. The magnet would
+-- otherwise hold them, pet and all, hovering over the egg at the height they sit on the pet, too high to get on it.
 local function aim()
-	if UiState.ride ~= nil or doomed or downed then
+	if UiState.ride ~= nil or doomed or downed or fallingOff or onPet() then
 		clearAim()
 		return
 	end
@@ -627,9 +692,9 @@ local function aim()
 	EggController.ShowTarget(targetEggId, magnetEggId ~= nil)
 end
 
--- While leaping next to an egg, ask the server to put us on it.
+-- While leaping next to an egg, ask the server to put us on it. Not from a pet: jumping off it comes first (aim).
 local function lookForEgg()
-	if UiState.ride ~= nil or downed then
+	if UiState.ride ~= nil or downed or fallingOff or onPet() then
 		return
 	end
 	local clock = os.clock()
@@ -681,10 +746,18 @@ local function steer(deltaTime: number)
 	egg.lateral = Runway.clampLateral(egg.lateral + readSteer() * agility * deltaTime, egg.spec.halfLength, z)
 	egg.targetLateral = egg.lateral
 
-	-- The side of the runway: the egg bounces back off it. Tell the server, and show it now.
-	if Runway.isAtEdge(egg.lateral, egg.spec.halfLength, z) and now - lastEdgeAt >= Tuning.WALL_BOUNCE_COOLDOWN then
-		Net.ReportEdge:FireServer()
-		onEdge(nil)
+	-- The side of the runway. At a gap in the banks the egg goes over the edge, rider and all; at a bank it bounces
+	-- back off it. Tell the server, and show it now.
+	if Runway.isAtEdge(egg.lateral, egg.spec.halfLength, z) then
+		if Runway.overGap(if egg.lateral >= 0 then 1 else -1, z) then
+			Net.ReportEdge:FireServer()
+			UiState.showToast("Over the edge!", OUCH_COLOR)
+			release("FellOff")
+			return
+		elseif now - lastEdgeAt >= Tuning.WALL_BOUNCE_COOLDOWN then
+			Net.ReportEdge:FireServer()
+			onEdge(nil)
+		end
 	end
 
 	-- Obstacles: report a hit straight away so the server can check it, and show it now.
@@ -717,6 +790,7 @@ local function onCharacterAdded(character: Model)
 	stunnedUntil = 0
 	mountPendingUntil = 0
 	doomed = false
+	fallingOff = false
 	closeReviveOffer()
 	leapForce = nil
 	endLeap(nil)

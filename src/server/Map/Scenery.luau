@@ -7,14 +7,15 @@
 --               there one tall cliff, there a low wall in front of a high one, so the walls never look the same for
 --               long. Each step is studded blocks checkered in the zone's two colours, capped with its grass (or snow,
 --               sand, rock) hanging over the edge, with the zone's plants and rocks on the ledges. Gaps in the banks
---               look out over a valley, with a low railing across
+--               drop away into a deep chasm, with nothing across them (decided 25 Nov 2026: the railings are gone,
+--               so anyone can fall off and die)
 --     Dressing  what makes each zone its own (Map/ZoneDressing): frozen ponds, grass patches, vines strung across
 --               the Jungle, the Ocean's walls of water, the Volcano's glowing cracks, the Prehistoric zone's footprints
 --     Backdrop  big blocky hills, mesas, mountains or volcanoes in the distance
 --     Gate      an arch over the start of the zone with its name and the stamina its eggs need
 --     Repeats   the last zone again past the end of the runway, which never ends (Shared/Runway)
 -- Nothing here affects play: eggs and obstacles are worked out from Shared/Runway and Shared/Obstacles. Invisible
--- walls along the banks and across their gaps keep everyone on the runway.
+-- walls along the banks keep leaps off them; the gaps are open.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -220,7 +221,8 @@ local PALETTES: { Palette } = {
 			{ kind = "Coral", weight = 5, size = 4.5 },
 			{ kind = "KelpBed", weight = 4, size = 3.4 },
 			{ kind = "SeaRock", weight = 3, size = 5 },
-			{ kind = "GiantClam", weight = 1, size = 4 },
+			-- Sea stones where the giant clams were (decided 25 Nov 2026: "i dont like the clams").
+			{ kind = "SeaBoulders", weight = 2, size = 3.6 },
 		},
 	},
 	{ -- Volcano, like the owner's reference: dark ground split by glowing cracks, dark cliffs with lava pouring down
@@ -279,7 +281,8 @@ local STUDDED_ALL = { material = M.Plastic, studs = true, studSides = true }
 -- Each row of the checkerboard is one slab of the zone's first colour, reaching one tile further than the runway is
 -- wide (half a tile past each edge, under the banks, so no gap shows where a bend moves the banks across a row),
 -- with thin squares of its second colour laid on every other tile. Each row is centred on the runway where it is,
--- so the checks follow the bends.
+-- so the checks follow the bends. Where a row reaches a gap in the banks it stops at the runway's edge on that side,
+-- and so does its square there: nothing juts out over the drop to stand on (decided 25 Nov 2026: no railings).
 local function buildGround(folder: Instance, zoneId: number, palette: Palette, nextPalette: Palette?, random: Random)
 	local ground = Instance.new("Folder")
 	ground.Name = "Ground"
@@ -288,6 +291,16 @@ local function buildGround(folder: Instance, zoneId: number, palette: Palette, n
 	local rows = Runway.zoneLength(zoneId) // TILE
 	local width = Runway.zoneWidth(zoneId)
 	local columns = width // TILE + 1
+	local gaps = { [-1] = Along.gaps(zoneId, -1), [1] = Along.gaps(zoneId, 1) }
+	-- Whether the stretch from z0 to z1 reaches a gap on one side.
+	local function atGap(side: number, z0: number, z1: number): boolean
+		for _, gap in gaps[side] do
+			if gap[1] < z1 and gap[2] > z0 then
+				return true
+			end
+		end
+		return false
+	end
 	for row = 0, rows - 1 do
 		-- The last few rows blend into the next zone's colours.
 		local blend = if nextPalette then math.clamp((row - (rows - 5)) / 5, 0, 1) else 0
@@ -300,14 +313,33 @@ local function buildGround(folder: Instance, zoneId: number, palette: Palette, n
 		end
 		local z = startZ + TILE * (row + 0.5)
 		local frame = CFrame.new(Runway.centerX(z), Runway.BASE_Y, z)
-		block(ground, Vector3.new(TILE * columns, SLAB, TILE), frame * CFrame.new(0, -SLAB / 2, 0), tone(1), STUDDED).Name =
+		-- How far the row reaches past the edge on each side: half a tile, or nothing at a gap.
+		local past = {
+			[-1] = if atGap(-1, z - TILE / 2, z + TILE / 2) then 0 else TILE / 2,
+			[1] = if atGap(1, z - TILE / 2, z + TILE / 2) then 0 else TILE / 2,
+		}
+		block(
+			ground,
+			Vector3.new(width + past[-1] + past[1], SLAB, TILE),
+			frame * CFrame.new((past[1] - past[-1]) / 2, -SLAB / 2, 0),
+			tone(1),
+			STUDDED
+		).Name =
 			"Row"
 		for col = 0, columns - 1 do
 			if (row + col) % 2 == 1 then
+				local x = TILE * (col - (columns - 1) / 2)
+				local size = TILE
+				-- The square on the edge, at a gap, stops at the edge.
+				local side = if col == 0 then -1 elseif col == columns - 1 then 1 else 0
+				if side ~= 0 and past[side] == 0 then
+					size = TILE / 2
+					x -= side * TILE / 4
+				end
 				block(
 					ground,
-					Vector3.new(TILE, 0.1, TILE),
-					frame * CFrame.new(TILE * (col - (columns - 1) / 2), 0.05, 0),
+					Vector3.new(size, 0.1, TILE),
+					frame * CFrame.new(x, 0.05, 0),
 					tone(2),
 					{ material = M.Plastic, studs = true, collide = false }
 				).Name =
@@ -316,9 +348,9 @@ local function buildGround(folder: Instance, zoneId: number, palette: Palette, n
 		end
 	end
 
-	-- A kerb along each edge, all the way down.
+	-- A kerb along each edge, beside the banks (none across the gaps, which drop away from the edge).
 	for _, side in { -1, 1 } do
-		for _, piece in piecesOf({ { startZ, startZ + Runway.zoneLength(zoneId) } }, LONG_SEGMENT) do
+		for _, piece in piecesOf(Along.stretches(zoneId, side), LONG_SEGMENT) do
 			local z, length = piece[1], piece[2]
 			block(
 				ground,
@@ -792,55 +824,36 @@ local function buildBanks(
 	return tops
 end
 
--- An invisible wall along the edge of the runway, the whole way down one side, so nobody leaves it: over the banks
--- ("EdgeWall", far above where a leap can carry anyone) and across each gap ("GapWall").
+-- An invisible wall along the edge of the runway beside the banks ("EdgeWall", far above where a leap can carry
+-- anyone), so no leap lands on them. The gaps are open (decided 25 Nov 2026: the railings and the invisible walls
+-- across them are gone, so anyone can fall off).
 local function buildEdgeWalls(folder: Instance, zoneId: number, side: number)
-	local function wall(name: string, from: number, to: number)
-		for _, piece in piecesOf({ { from, to } }, LONG_SEGMENT) do
-			local z, length = piece[1], piece[2]
-			block(
-				folder,
-				Vector3.new(1, EDGE_WALL_HEIGHT, segmentLength(z, length, 2)),
-				edgeFrame(zoneId, z, side) * CFrame.new(side * 1.2, EDGE_WALL_HEIGHT / 2, 0),
-				{ 255, 255, 255 },
-				{ transparency = 1 }
-			).Name =
-				name
-		end
-	end
-	for _, stretch in Along.stretches(zoneId, side) do
-		wall("EdgeWall", stretch[1], stretch[2])
-	end
-	for _, gap in Along.gaps(zoneId, side) do
-		wall("GapWall", gap[1], gap[2])
-	end
-end
-
--- The low railing across a gap in the banks: posts and two rails. The view opens out over the valley below.
-local function buildRailing(folder: Instance, zoneId: number, palette: Palette, side: number, from: number, to: number)
-	local post = shade(palette.kerb, -0.1)
-	for _, piece in piecesOf({ { from, to } }, LONG_SEGMENT) do
+	for _, piece in piecesOf(Along.stretches(zoneId, side), LONG_SEGMENT) do
 		local z, length = piece[1], piece[2]
-		local frame = edgeFrame(zoneId, z, side)
-		local segment = segmentLength(z, length, 2)
-		for _, height in { 1.6, 3 } do
-			block(
-				folder,
-				Vector3.new(0.5, 0.5, segment),
-				frame * CFrame.new(side * 1.2, height, 0),
-				palette.kerb,
-				{ collide = false }
-			).Name =
-				"Rail"
-		end
-		block(folder, Vector3.new(0.9, 3.8, 0.9), frame * CFrame.new(side * 1.2, 1.9, -length / 2 + 0.6), post, STUDDED).Name =
-			"Post"
+		block(
+			folder,
+			Vector3.new(1, EDGE_WALL_HEIGHT, segmentLength(z, length, 2)),
+			edgeFrame(zoneId, z, side) * CFrame.new(side * 1.2, EDGE_WALL_HEIGHT / 2, 0),
+			{ 255, 255, 255 },
+			{ transparency = 1 }
+		).Name =
+			"EdgeWall"
 	end
 end
 
--- What lies beyond a gap: a ledge at the runway's height, then big steps down into a valley, so the gap looks out
--- over open country. Returns the ledges, for the props.
-local function buildVista(
+-- What lies beyond a gap (decided 25 Nov 2026: no railing; anyone who goes over falls to their death): a sheer cliff
+-- straight down from the runway's edge into a deep chasm, its floor stepping down away from the runway, far deeper
+-- than anyone can fall and live (Tuning.FALL_KILL_DEPTH below the runway), and a rock wall closing it off under the
+-- banks at each end. Returns the chasm's floors, for the props.
+local CHASM = {
+	{ inner = 0, width = 40, top = -84 },
+	{ inner = 40, width = 50, top = -100 },
+	{ inner = 90, width = 70, top = -116 },
+}
+local CHASM_BOTTOM = -150
+-- How far under the runway the cliff below its edge reaches in.
+local CHASM_LIP = 8
+local function buildChasm(
 	folder: Instance,
 	zoneId: number,
 	palette: Palette,
@@ -850,18 +863,24 @@ local function buildVista(
 	random: Random
 ): { Top }
 	local tops: { Top } = {}
-	local layout = {
-		{ inner = 2, width = 8, top = 0 },
-		{ inner = 10, width = 18, top = -8 },
-		{ inner = 28, width = 22, top = -18 },
-		{ inner = 50, width = 90, top = -30 },
-	}
 	local thickness = palette.cap or 2
-	-- A little past the gap at each end, under the banks beside it, so its sides are closed.
-	for _, piece in piecesOf({ { from - 4, to + 4 } }, LONG_SEGMENT) do
+	for _, piece in piecesOf({ { from, to } }, LONG_SEGMENT) do
 		local z, length = piece[1], piece[2]
 		local frame = edgeFrame(zoneId, z, side)
-		for step, spec in layout do
+		-- The cliff under the runway's edge, straight down to the floor of the chasm.
+		cliffBlock(
+			folder,
+			frame,
+			side,
+			segmentLength(z, length, 0),
+			-CHASM_LIP,
+			CHASM_LIP,
+			CHASM_BOTTOM,
+			-SLAB,
+			shade(palette.cliff[1], -0.12)
+		).Name =
+			"ChasmFace"
+		for step, spec in CHASM do
 			local segment = segmentLength(z, length, spec.inner + spec.width)
 			cliffBlock(
 				folder,
@@ -870,21 +889,36 @@ local function buildVista(
 				segment,
 				spec.inner,
 				spec.width,
-				-44,
+				CHASM_BOTTOM,
 				spec.top - thickness,
-				shade(palette.cliff[step % 2 + 1], -0.04 * step)
+				shade(palette.cliff[step % 2 + 1], -0.1 - 0.05 * step)
 			)
-			capBlock(folder, frame, side, segment, spec.inner, spec.width, spec.top, palette, random)
-			if z > from and z < to and step > 1 then
-				table.insert(tops, {
-					from = spec.inner,
-					to = spec.inner + spec.width,
-					y = Runway.BASE_Y + spec.top,
-					z = z,
-					step = math.min(step - 1, 3),
-				})
-			end
+			capBlock(folder, frame, side, segment, spec.inner, spec.width, spec.top, palette, random).Name =
+				"ChasmFloor"
+			table.insert(tops, {
+				from = spec.inner,
+				to = spec.inner + spec.width,
+				y = Runway.BASE_Y + spec.top,
+				z = z,
+				step = step,
+			})
 		end
+	end
+	-- A rock wall across each end, under the bank beside the gap.
+	local reach = CHASM[#CHASM].inner + CHASM[#CHASM].width
+	for _, ends in { { from, -1 }, { to, 1 } } do
+		cliffBlock(
+			folder,
+			edgeFrame(zoneId, ends[1], side) * CFrame.new(0, 0, ends[2] * 6),
+			side,
+			12,
+			-CHASM_LIP,
+			reach + CHASM_LIP,
+			CHASM_BOTTOM,
+			-BURY,
+			shade(palette.cliff[2], -0.15)
+		).Name =
+			"ChasmEnd"
 	end
 	return tops
 end
@@ -1205,8 +1239,7 @@ function Scenery.buildZone(map: Instance, zoneId: number)
 			tops = buildBanks(banks, zoneId, palette, side, sections[side], random)
 			buildEdgeWalls(banks, zoneId, side)
 			for _, gap in Along.gaps(zoneId, side) do
-				buildRailing(banks, zoneId, palette, side, gap[1], gap[2])
-				for _, top in buildVista(banks, zoneId, palette, side, gap[1], gap[2], random) do
+				for _, top in buildChasm(banks, zoneId, palette, side, gap[1], gap[2], random) do
 					table.insert(tops, top)
 				end
 			end

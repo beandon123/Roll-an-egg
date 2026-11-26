@@ -52,10 +52,13 @@ Original theme, art, and creatures.
           the Ocean, the fifth zone, is about as wide as the snow in the owner's reference: 140, 180, 200, 260, 320,
           400 and 500 studs (it was 120 growing to 400); the walls step out at each gate, and the last zone stays at
           its width through its endless repeats (decided)
-    - [ ] The runway gets longer the further it goes (decided): zones of 1,200, 1,740, 2,280, 1,880, 2,240, 2,600
-          and 2,960 studs (the first three made half as long again, decided 24 Nov 2026; they were 800, 1,160 and
-          1,520); each zone's bends come round again every 650 studs or so, so the long zones wind as much as the
-          short ones (built)
+    - [ ] The runway gets longer the further it goes (decided): zones of 800, 2,000, 2,200, 2,400, 2,600 and 2,800
+          studs, and the Prehistoric zone, which loops, 3,000 (decided 25 Nov 2026: "zone 1 800 studs, zone 2 ... 2000
+          studs, every zone after should be this many studs; 2200, 2400, 2600, 2800, and prehistoric loops"; the
+          Prehistoric zone's 3,000 carries the pattern on, decided 26 Nov 2026: the length of one lap before it
+          repeats; built. They were 1,200, 1,740, 2,280, 1,880, 2,240,
+          2,600 and 2,960); each zone's bends come round again every 650 studs or so, so the long zones wind as much as
+          the short ones (built). Every zone still has a very wide gap on each side (in the short Forest, its first)
     - [x] The Ocean is under the sea, like the owner's reference (decided 23 Nov 2026, replacing "the Ocean stays a
           boardwalk"; built): a wall of water across the way in and the way out, which riders pass straight through
           (the water is purely visual, decided; no swimming or drowning), the surface overhead and water down both
@@ -77,9 +80,12 @@ Original theme, art, and creatures.
           the runway ahead fading into pale light; a soft blue at night. Pushed back to 260 studs, gone by 1,500,
           so the hub and its cliffs stay crisp like the owner's newer references (23 Nov 2026, built; the numbers
           are proposed. It was 80 and 900, thinned from 40 and 600 on 21 Nov 2026)
-    - [ ] Natural, fairly large gaps in the walls (decided), looking out over a valley with a low railing across
-          (built). Nothing on the runway kills (decided): steering an egg into a wall or a railing bounces it back,
-          costing stamina and slowing it for a moment (built)
+    - [ ] Natural, fairly large gaps in the walls (decided), now open over a deep chasm with no railing (decided 25
+          Nov 2026: falling off kills, see Death below; built; they looked out over a valley with a low railing
+          across). Steering an egg into a bank bounces it back, costing stamina and slowing it for a moment (built)
+        - [x] Some gaps much larger, "at least 3-4x larger than the current size" (decided 25 Nov 2026; built): about
+              a third of the gaps, and always one of the first two on each side of every zone, are 180-300 studs long
+              (ordinary ones stay 40-80) (amounts proposed)
     - [ ] Hub + all 8 plots at the start of the runway; players spawn at their plot (see Hub below)
     - [ ] Zone signposts show the stamina you'll want for that zone's eggs
 - [ ] Teleport pads at the hub, one per zone, bought with dollars (decided)
@@ -231,6 +237,20 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
               owner's second reference (24 Nov 2026; built): clear water you can see into, a net of thin light lines in
               cells kept within each face (rings had spilled over the edges), and the roof clear water too instead of
               a solid light blue layer
+        - [x] The underwater tint and fog look good (decided 25 Nov 2026)
+        - [x] No strange triangles on the water's roof, and no water "clipping over itself" (decided 25 Nov 2026;
+              built): the wave crests along the top of each wall are gone; the roof is flat tiles square to the world
+              that meet edge to edge (tiles turned to follow the bends had overlapped in triangles, the light doubled
+              over itself); the water down the sides meets end to end; and each device shows the light only on the
+              faces it is looking at from their own side of the water, so from outside you see the wall's net and not
+              the roof's through it, and from inside the roof's and the walls' inner faces
+        - [x] The Ocean's obstacles are stones, shipwrecks and an anchor, and no clams (decided 25 Nov 2026: "i dont
+              like the clams, it should really just be varying stones and maybe a couple different looking
+              shipwrecks, maybe an anchor"; built): stepped sea rock pillars, piles of sea stones and great sea rocks
+              (each in one of four stone colours), the old shipwreck on its side and a sunken ship's bow nosed up out
+              of the sand, and an old iron anchor with its chain, all with barnacles and weed. Coral, kelp and giant
+              clams are shelved as obstacles (coral and kelp still grow on the banks; sea stones replace the clams
+              there)
         - [x] Volcano like the fifth: dark grey studded ground split by glowing branching cracks, dark cliffs with lava
               pouring down them, trees of glowing orange leaves, lava cones, smoke, a warm haze in the air (built).
               Turned down, a bit too bright (24 Nov 2026): darker ground and rock, a darker smoky haze and the light
@@ -252,6 +272,19 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
               260 studs in every zone, each row there led by one of the zone's big obstacles at 1.3-1.9 times the
               biggest they get elsewhere (at most 60% of the runway's width), with extra room around those rows (amounts
               proposed)
+        - [x] Smaller obstacles in the first three zones, so riders can dodge them (decided 25 Nov 2026: "they take
+              up nearly the whole lane, players still need to be able to evade them, although large obstacles work
+              well in later zones, 4 and past"; built): in the Forest, Desert and Snow no colossal stretches, nothing
+              bigger than its kind's usual size range (0.8 to about 1.3 times), nothing wider than a fifth of the
+              runway, and every row leaves at least half the runway open in one gap (amounts proposed). The Jungle on
+              keeps the big and colossal ones
+        - [x] The Snow's and the Volcano's obstacles slightly bigger (decided 25 Nov 2026: "snow can use slightly
+              bigger obstacles, theres space, volcanos can be slightly bigger as well"; built): each 1.25 times the
+              size it would be elsewhere (`scale`, amount proposed), the Snow still within the small zones' limits
+        - [x] Giant trees in the Prehistoric zone, "wide and tall" (decided 25 Nov 2026; built): a massive studded
+              trunk on buttress roots, a crown of branches, leaf clumps and layered leaf slabs far overhead, vines and
+              ferns; about 16 to 42 studs across and 70 to 160 tall, the bigger the taller, and up to about 80 across
+              and over 250 tall in the zone's colossal stretches (sizes proposed)
 - [ ] Each station opens its panel from a prompt (tap on mobile, E on keyboard, X on gamepad); walking away closes it
       (built)
 - [ ] Final art for the stalls and fuse machine (built from parts: market booths with decks, carved posts, striped
@@ -403,6 +436,9 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           (decided); it follows where their jump is heading
     - [ ] No pixel-perfect landings (decided): once a jumping player gets close to that egg they are drawn onto it,
           like a magnet (no visible tether); the circle tightens when it has hold of them
+    - [x] Never while on a pet (bug fix, 25 Nov 2026; built): the owner got stuck hovering over an egg on their pet,
+          the magnet holding them there, pet and all, too high to get on it. The circle and the magnet now leave a
+          pet rider alone, even one in the air off the top of an obstacle; they jump off their pet first
     - [ ] The egg's stamina requirement is shown on it; below it, you'll fall off before claiming (decided)
 - [ ] Riding is steering only (decided): move left/right across the runway width to dodge obstacles; no taps while riding
     - [ ] Agility upgrade increases steering speed
@@ -419,11 +455,13 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           Desert: cacti, tumbleweeds, skulls (Bump), sandstone rocks, buttes, sand geysers (Crash);
           Snow: snowdrifts (Bump), frosted pines, ice crystals, walls of ice blocks (Crash);
           Jungle: giant leaves (Bump), jungle trees, heaps of purple rocks, giant flytraps (Crash), mud (Slow);
-          Ocean: coral, kelp (Bump), stepped sea rock pillars, shipwrecks, snapping giant clams (Crash);
+          Ocean: stepped sea rock pillars, piles of sea stones, great sea rocks, shipwrecks, sunken ships' bows,
+          old anchors (Crash; coral, kelp and snapping giant clams shelved, 25 Nov 2026);
           Volcano: basalt, smoking rocks, lava cones (Crash), lava pools, lava bursts (Slow); Prehistoric: giant
-          ferns, dinosaur skulls (Bump), giant ribcages, mossy boulders, giant rocks (Crash), tar pits (Slow)
+          ferns, dinosaur skulls (Bump), giant ribcages, mossy boulders, giant rocks, giant trees (Crash), tar pits
+          (Slow)
           (restyled to the owner's newer references, 23 Nov 2026; the rest shelved). Big obstacles like the owner's reference screenshots (decided, built).
-          Geysers, clams and lava vents go off now and then and warn first; still to come: rolling logs,
+          Geysers, flytraps and lava vents go off now and then and warn first; still to come: rolling logs,
           swinging vines, giant snowballs, ice patches, crashing waves, falling rocks, stampeding dino herds
 - [ ] Leaving an egg (decided)
     - [ ] Eggs only bounce and crack when the rider runs out of stamina ("loses their balance"); see Egg lifecycle
@@ -442,8 +480,16 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           (+1 for 19, +5 for 79, +15 for 199 Robux, proposed) and in the packs; kept until used
 - [ ] Thrown off (stamina at 0, losing a duel): ragdoll + 1.5 s stun, claim progress lost; they are leaping, so only
       a lucky landing on another egg saves them
-- [ ] Death (decided: missing an egg when leaping, resetting; walls, gaps and obstacles never kill): cartoon splat,
-      respawn at your plot; current ride lost; no dollars or items lost
+- [ ] Death (decided: missing an egg when leaping, resetting, and falling off the edge at a gap; walls and obstacles
+      never kill): cartoon splat, respawn at your plot; current ride lost; no dollars or items lost
+    - [x] Falling off the edge (decided 25 Nov 2026: "remove the fence on the sides of all zones, player should be
+          able to fall off and die, riding their pets, an egg, or just jumping off"; built): no railing or invisible
+          wall across the gaps; each gap drops away into a deep chasm. An egg steered into the edge there goes over it
+          (the egg falls and comes back later like a cracked one; a claimed one stays claimed) and its rider is thrown
+          out over the drop; anyone leaping, riding their pet (which goes on without them) or thrown off past the edge
+          falls in. Once 24 studs down they have fallen off ("Fell off the edge!"): a revive, if they have one, puts
+          them back over the runway (above the nearest egg if there is one), and otherwise back to the hub. Banks
+          still bounce eggs back (amounts proposed)
 - [ ] Egg-to-egg hopping: progress resets on the new egg; landing within 1 s of leaving the last one refunds 10% stamina
       and builds a hop-combo counter
 - [ ] Claim feedback: burst VFX, fanfare, "+1 RARE EGG" popup

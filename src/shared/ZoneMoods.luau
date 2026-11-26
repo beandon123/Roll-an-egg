@@ -131,4 +131,11 @@ function ZoneMoods.at(x: number, y: number, z: number): (Mood?, number)
 	return nil, 0
 end
 
+-- Whether a point (a camera's position) is in the Ocean's water: more than halfway through a wall of water, or down
+-- through its surface.
+function ZoneMoods.inWater(x: number, y: number, z: number): boolean
+	local mood, weight = ZoneMoods.at(x, y, z)
+	return mood == ZoneMoods.UNDERWATER and weight >= 0.5
+end
+
 return ZoneMoods

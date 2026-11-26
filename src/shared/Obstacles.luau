@@ -3,7 +3,7 @@
 --     * the layout: zone-themed obstacles in rows across the runway (kinds and sizes in Config/Obstacles)
 --     * paths: how an egg without a rider steers round them, so it never rolls through one
 --     * hits: whether a ridden egg, which goes wherever its rider steers, has run into one
---     * timing: when obstacles that go off now and then (geysers, lava vents, clams) are in the way
+--     * timing: when obstacles that go off now and then (geysers, lava vents, flytraps) are in the way
 -- The layout comes from a fixed seed per zone, so the server, every client and the map builder all get the same
 -- runway without sending it anywhere. Pure math (no Roblox APIs) so the test runner can load it outside Studio.
 
@@ -97,13 +97,14 @@ local function newBag(weights: { [string]: number }, random: () -> number): () -
 end
 
 -- Each zone's colossal stretches (Config.COLOSSAL_*), as { from z, to z }: one in each part of the zone, from a seed of
--- their own.
+-- their own. None in a zone kept small.
 local colossal: { [number]: { { number } } } = {}
 for zoneId = 1, Runway.ZONE_COUNT do
 	local random = newRandom(3571 * zoneId + 2903)
 	local first = Runway.zoneStartZ(zoneId) + Config.FIRST_ROW + 60
 	local room = Runway.zoneLength(zoneId) - Config.FIRST_ROW - 60 - Config.LAST_ROW - Config.COLOSSAL_LENGTH
-	local count = Config.COLOSSAL_STRETCHES
+	local mix = Config.Zones[zoneId]
+	local count = if mix and mix.small then 0 else Config.COLOSSAL_STRETCHES
 	local list = {}
 	for index = 1, count do
 		local from = first + (index - 1 + random() * 0.6) * room / count
@@ -167,6 +168,11 @@ local function layOutZone(zoneId: number)
 	local width = Runway.zoneWidth(zoneId)
 	-- Wider zones get more obstacles to a row, so they are no emptier than the first.
 	local crowd = width / Runway.START_WIDTH
+	-- A zone kept small: nothing wider than its share of the runway, and a wide way past in every row.
+	local small = mix.small == true
+	local zoneScale = mix.scale or 1
+	local widest = if small then width * Config.SMALL_MAX_SHARE / 2 else math.huge
+	local minGap = if small then math.max(Config.MIN_GAP, width * Config.SMALL_MIN_OPEN) else Config.MIN_GAP
 
 	while z <= zoneStart + Runway.zoneLength(zoneId) - Config.LAST_ROW do
 		-- A colossal row stands further from the rows either side, and reaches further along the runway.
@@ -187,12 +193,13 @@ local function layOutZone(zoneId: number)
 		for index = 1, count do
 			local kindName = if colossalRow and index == 1 and nextBig then nextBig() else nextKind()
 			local kind = Config.Kinds[kindName]
-			local grow = Config.sizeScale(kind, random())
+			local grow = math.min(Config.sizeScale(kind, random(), small) * zoneScale, widest / kind.hx)
 			if colossalRow and kind.hx >= Config.BIG_HX then
 				-- Colossal: bigger than any of its kind elsewhere, but never taking more than its share of the
 				-- runway's width.
 				grow = (kind.grow + Config.GROW_BONUS)
 					* (Config.COLOSSAL_MIN + (Config.COLOSSAL_MAX - Config.COLOSSAL_MIN) * random())
+					* zoneScale
 				grow = math.min(grow, (high - low) * Config.COLOSSAL_SHARE / 2 / kind.hx)
 			end
 			local hx, hz = kind.hx * grow, kind.hz * grow
@@ -212,7 +219,7 @@ local function layOutZone(zoneId: number)
 					continue
 				end
 				table.insert(placed, span)
-				if widestGap(placed, low, high) < Config.MIN_GAP then
+				if widestGap(placed, low, high) < minGap then
 					table.remove(placed)
 					continue
 				end

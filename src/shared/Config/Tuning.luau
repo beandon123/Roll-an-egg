@@ -143,6 +143,20 @@ Tuning.REVIVE_DROP_HEIGHT = 6
 Tuning.REVIVE_SEARCH_RANGE = 160
 Tuning.REVIVE_LIFT = 20
 
+-- Falling off the edge (decided 25 Nov 2026: "remove the fence on the sides of all zones, player should be able to
+-- fall off and die, riding their pets, an egg, or just jumping off"). The gaps in the banks have no railing: a rider
+-- who steers their egg into the edge there goes over it with the egg, and anyone who leaps, runs their pet or is
+-- thrown off past the edge falls into the chasm below. Once they have dropped FALL_OFF_DROP studs below the runway
+-- beside it, they have fallen off: just like a missed leap, they may use a revive (put back over the runway) or go
+-- back to the hub. The server offers a revive to a player up to FALL_OFF_REACH studs past the edge. (Amounts
+-- proposed.)
+Tuning.FALL_OFF_DROP = 24
+Tuning.FALL_OFF_REACH = 80
+-- How fast a rider whose egg goes over the edge is thrown out from it, and up, in studs a second: enough to clear the
+-- edge from the biggest egg.
+Tuning.FALL_OFF_OUT_SPEED = 36
+Tuning.FALL_OFF_UP_SPEED = 20
+
 -- Riding a pet (round the hub and down the runway) costs stamina every second, so the more Max Stamina a player has,
 -- the longer they can ride. When it runs out, the pet bucks them off. A Normal-sized Common pet costs PET_RIDE_DRAIN a
 -- second; rarer and bigger pets cost more (decided 23 Nov 2026; the numbers are proposed): PET_RIDE_RARITY_COST

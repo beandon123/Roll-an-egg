@@ -1,7 +1,7 @@
--- Animates the obstacles that go off now and then (sand geysers, lava vents, giant clams), in time with
--- Shared/Obstacles, so what a rider sees is exactly when the server counts a hit:
---     Warning  the vent puffs smoke or sand, or the clam's shell trembles: get out of the way
---     Active   the geyser or lava shoots up, or the clam snaps shut
+-- Animates the obstacles that go off now and then (sand geysers, lava vents, giant flytraps, and the shelved giant
+-- clams), in time with Shared/Obstacles, so what a rider sees is exactly when the server counts a hit:
+--     Warning  the vent puffs smoke or sand, or the flytrap's jaw trembles: get out of the way
+--     Active   the geyser or lava shoots up, or the flytrap snaps shut
 --     Idle     harmless
 -- The map is built by the server (MapService); each timed obstacle is a Model tagged with its ObstacleId, holding
 -- the parts named in Map/ObstacleModels. With streaming on, obstacles far away may not be loaded, so the list is
@@ -15,7 +15,7 @@ local Obstacles = Load.shared("Obstacles")
 
 local ObstacleController = {}
 
--- How the clam's lid sits: open when idle, shut when active.
+-- How the flytrap's (or clam's) lid sits: open when idle, shut when active.
 local LID_OPEN = math.rad(60)
 -- How long a burst takes to shoot up to full height, in seconds.
 local BURST_RISE = 0.18

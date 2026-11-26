@@ -5,9 +5,9 @@
 --     Cracks      glowing lava cracks branching across the Volcano's ground
 --     Vines       thick, leafy vines strung high across the Jungle from bank to bank, with strands hanging off
 --     Water       the Ocean is under the sea: a wall of water across each end of it (riders pass straight through),
---                 the surface overhead and water down the sides, all with light rippling over them (the client's
---                 WaterController keeps it moving) and wave crests bobbing along the top of each wall, light rippling
---                 across the seabed, bubbles rising, and a string of flags across the way in
+--                 the surface overhead and water down the sides, with light rippling over the walls and the surface
+--                 (the client's WaterController keeps it moving, and shows each device only the side it is looking at),
+--                 light rippling across the seabed, bubbles rising, and a string of flags across the way in
 --     Footprints  great footprints tramping across the Prehistoric zone's ground (the giant dinosaurs that stood
 --                 behind its banks were removed, 24 Nov 2026)
 
@@ -257,8 +257,8 @@ end
 
 -- Where the water is (its surface, its walls of water at the zone's ends and how far it reaches past the runway's
 -- edges) is set in Shared/ZoneMoods, so each device can tell when its camera is under it. Its walls reach this far
--- below the runway, past the valleys beyond the gaps.
-local WATER_BOTTOM = -46
+-- below the runway, past the floors of the chasms beyond the gaps (Map/Scenery).
+local WATER_BOTTOM = -160
 local WATER = { 64, 182, 236 }
 local WATER_LIGHT = { 176, 234, 255 }
 -- The surface overhead and the walls of water are clear water you can see into, like the owner's reference (decided
@@ -268,12 +268,14 @@ local GLASSY = { material = M.Glass, transparency = 0.35, collide = false }
 local WALL_OF_WATER = { material = M.Glass, transparency = 0.38, collide = false }
 -- The deep water down the sides, beyond the banks.
 local DEEP = { 44, 126, 186 }
--- How big the cells of the net of light on the walls of water and on the surface overhead are, and how far apart the
--- wave crests along the top of each wall are, in studs.
+-- How big the cells of the net of light on the walls of water and on the surface overhead are, in studs.
 local WALL_NET = 26
 local SURFACE_NET = 46
 local SURFACE_TOP_NET = 70
-local CREST_GAP = 12
+-- The surface overhead is flat tiles about this long, square to the world so neighbours meet edge to edge (decided
+-- 25 Nov 2026: tiles turned to follow the runway's bends overlapped in wedges, which showed from below as strange
+-- triangles with the light doubled over itself).
+local SURFACE_TILE = 280
 local FLAG_COLORS =
 	{ { 236, 64, 70 }, { 250, 170, 40 }, { 250, 226, 70 }, { 80, 196, 90 }, { 64, 150, 236 }, { 170, 100, 230 } }
 
@@ -370,12 +372,21 @@ end
 -- The water's own texture, like the owner's reference (decided 24 Nov 2026): drawn on a face of a part of it, a net
 -- of thin pale lines, like light rippling through water, in cells about `spacing` studs across, over broad faint bands
 -- of light, all kept within the face. The client's WaterController drifts the net ("Net") and sways the bands
--- ("Bands") so the water moves.
+-- ("Bands") so the water moves. `seen` says whether the face is looked at from inside the water or from outside it:
+-- the client shows a face only to a camera on that side of the water, and in front of the face, so nobody sees one net
+-- through another (decided 25 Nov 2026: from outside, the surface's net showed through the wall's, "clipping over
+-- itself").
 local NET_LIGHT = Color3.fromRGB(214, 248, 255)
 local PIXELS_PER_STUD = 2
 -- How far (pixels) the net reaches past each edge of the face: more than WaterController ever drifts it.
 local NET_MARGIN = 24
-local function waterPattern(part: BasePart, face: Enum.NormalId, spacing: number, random: Random)
+local function waterPattern(
+	part: BasePart,
+	face: Enum.NormalId,
+	seen: "Inside" | "Outside",
+	spacing: number,
+	random: Random
+)
 	local size = part.Size
 	local across, up = size.X, size.Y
 	if face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
@@ -390,6 +401,7 @@ local function waterPattern(part: BasePart, face: Enum.NormalId, spacing: number
 	gui.PixelsPerStud = PIXELS_PER_STUD
 	gui.LightInfluence = 0.25
 	gui.MaxDistance = 1000
+	gui:SetAttribute("Seen", seen)
 	gui.Parent = part
 	-- Everything is drawn inside this, which cuts off whatever reaches past the face's edges.
 	local clip = Instance.new("Frame")
@@ -481,16 +493,21 @@ local function underwater(folder: Instance, zoneId: number, random: Random)
 	water.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	water.Parent = folder
 
-	-- The walls of water at each end, the light rippling over both their faces, a bright line along the surface at the
-	-- top with wave crests bobbing along it, and a line of white foam where the water meets the runway.
+	-- The walls of water at each end, the light rippling over both their faces (the face looking out of the water is
+	-- seen from outside it, the other from inside), a bright line along the surface at the top, and a line of white
+	-- foam where the water meets the runway. (The wave crests that lined the top of each wall are gone, decided 25 Nov
+	-- 2026: from below they looked like "strange triangle shapes".)
+	local middleZ = (startZ + endZ) / 2
 	for _, z in { startZ, endZ } do
 		local frame = Along.centerFrame(z)
 		local wall = ghost(
 			block(water, Vector3.new(half * 2, height, 2), frame * CFrame.new(0, middle, 0), WATER, WALL_OF_WATER)
 		)
 		wall.Name = "WaterWall"
-		waterPattern(wall, Enum.NormalId.Front, WALL_NET, random)
-		waterPattern(wall, Enum.NormalId.Back, WALL_NET, random)
+		-- The front face looks along the frame's look vector.
+		local frontLooksIn = frame.LookVector.Z * (middleZ - z) > 0
+		waterPattern(wall, Enum.NormalId.Front, if frontLooksIn then "Inside" else "Outside", WALL_NET, random)
+		waterPattern(wall, Enum.NormalId.Back, if frontLooksIn then "Outside" else "Inside", WALL_NET, random)
 		ghost(
 			block(
 				water,
@@ -501,21 +518,6 @@ local function underwater(folder: Instance, zoneId: number, random: Random)
 			)
 		).Name =
 			"WaterLine"
-		local x = -half + CREST_GAP / 2
-		while x < half do
-			local size = between(random, 5, 8)
-			ghost(
-				block(
-					water,
-					Vector3.new(size, size, 2.2),
-					frame * CFrame.new(x, top - size * 0.2, 0) * CFrame.Angles(0, 0, math.pi / 4),
-					WATER_LIGHT,
-					{ material = M.Glass, transparency = 0.15, collide = false }
-				)
-			).Name =
-				"Crest"
-			x += CREST_GAP * between(random, 0.8, 1.2)
-		end
 		ghost(
 			block(
 				folder,
@@ -528,20 +530,49 @@ local function underwater(folder: Instance, zoneId: number, random: Random)
 			"Foam"
 	end
 
-	-- The surface overhead and the water down both sides, in long pieces that follow the runway's bends: the surface
-	-- clear, with light rippling over it seen from below and above.
+	-- The surface overhead: clear, with light rippling over it seen from below (inside) and above (outside), in flat
+	-- tiles square to the world that meet edge to edge, each reaching across the water wherever the runway bends under
+	-- it, so nowhere is the surface two layers thick.
+	local tiles = math.ceil((endZ - startZ) / SURFACE_TILE)
+	local tileLength = (endZ - startZ) / tiles
+	local surfaceY = Runway.BASE_Y + top
+	for tile = 0, tiles - 1 do
+		local z0 = startZ + tile * tileLength
+		local z1 = z0 + tileLength
+		local low, high = math.huge, -math.huge
+		for step = 0, 32 do
+			local z = z0 + (z1 - z0) * step / 32
+			low = math.min(low, Runway.worldX(-half, z))
+			high = math.max(high, Runway.worldX(half, z))
+		end
+		local surface = ghost(
+			block(
+				water,
+				Vector3.new(high - low + 2, 1, z1 - z0),
+				CFrame.new((low + high) / 2, surfaceY, (z0 + z1) / 2),
+				WATER,
+				GLASSY
+			)
+		)
+		surface.Name = "WaterSurface"
+		waterPattern(surface, Enum.NormalId.Bottom, "Inside", SURFACE_NET, random)
+		waterPattern(surface, Enum.NormalId.Top, "Outside", SURFACE_TOP_NET, random)
+	end
+	-- The deep water down both sides, past the banks: straight pieces from one point on the water's edge to the next,
+	-- end to end, so they follow the bends without overlapping.
 	for _, piece in Along.pieces({ { startZ, endZ } }, 160) do
 		local z, length = piece[1], piece[2]
-		local frame = Along.centerFrame(z)
-		local segment = Along.segmentLength(z, length, half)
-		local surface =
-			ghost(block(water, Vector3.new(half * 2, 1, segment), frame * CFrame.new(0, top, 0), WATER, GLASSY))
-		surface.Name = "WaterSurface"
-		waterPattern(surface, Enum.NormalId.Bottom, SURFACE_NET, random)
-		waterPattern(surface, Enum.NormalId.Top, SURFACE_TOP_NET, random)
 		for _, side in { -1, 1 } do
+			local from = Vector3.new(Runway.worldX(side * half, z - length / 2), Runway.BASE_Y + middle, z - length / 2)
+			local to = Vector3.new(Runway.worldX(side * half, z + length / 2), Runway.BASE_Y + middle, z + length / 2)
 			ghost(
-				block(water, Vector3.new(2, height, segment), frame * CFrame.new(side * half, middle, 0), DEEP, LOOSE)
+				block(
+					water,
+					Vector3.new(2, height, (to - from).Magnitude),
+					CFrame.lookAt((from + to) / 2, to),
+					DEEP,
+					LOOSE
+				)
 			).Name =
 				"WaterSide"
 		end

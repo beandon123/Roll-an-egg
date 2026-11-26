@@ -16,8 +16,12 @@
 -- What can happen to an egg while it rolls:
 --   * Its rider runs out of stamina: they lose their balance, and the egg makes one small bounce and cracks open.
 --     The same egg comes back at the start of its zone EGG_RESPAWN_DELAY later.
---   * Its rider steers it into the side of the runway (a bank, or the railing across a gap): it bounces back off
---     it, which costs the rider stamina and slows the egg for a moment. Nothing on the runway kills anyone.
+--   * Its rider steers it into a bank: it bounces back off it, which costs the rider stamina and slows the egg for a
+--     moment.
+--   * Its rider steers it into the edge at a gap in the banks, where nothing stops it (decided 25 Nov 2026: the
+--     railings are gone): it goes over the edge with them. The ride ends ("FellOff"; the rider falls to their death
+--     on their own device, the client's RideController), and the egg is gone ("Fell"); an unclaimed one comes back at
+--     the start of its zone like a cracked egg.
 --   * Its rider jumps off, or dies: it rolls on without them, free for anyone.
 --   * Its claim meter fills: it goes into the rider's inventory at once. The rider keeps rolling on it for as long
 --     as they like; when they get off, it disappears (a lineup egg comes back on its next lap).
@@ -133,10 +137,11 @@ export type Rider = {
 	petEmptyAt: number,
 }
 
--- Why a ride ended. (ThrownOff: ran out of stamina. Nothing on the runway ends a ride any other way.)
-export type RideEndReason = "Dismount" | "ThrownOff" | "Died" | "Left"
--- Why an egg left the runway. "Claimed" is a claimed egg disappearing when its owner gets off.
-export type EggRemoveReason = "Faded" | "Cracked" | "Claimed" | "Closure"
+-- Why a ride ended. (ThrownOff: ran out of stamina. FellOff: steered over the edge at a gap.)
+export type RideEndReason = "Dismount" | "ThrownOff" | "FellOff" | "Died" | "Left"
+-- Why an egg left the runway. "Claimed" is a claimed egg disappearing when its owner gets off; "Fell", one that
+-- went over the edge with its rider.
+export type EggRemoveReason = "Faded" | "Cracked" | "Claimed" | "Closure" | "Fell"
 
 export type SerializedEgg = {
 	id: number,
@@ -605,6 +610,14 @@ end
 
 -- An egg has just lost its rider, for `reason`.
 function RunwaySim._leaveEgg(self: RunwaySim, egg: Egg, now: number, reason: RideEndReason)
+	if reason == "FellOff" then
+		-- Over the edge with its rider: gone. One nobody had claimed comes back like a cracked egg.
+		self:_removeEgg(egg, "Fell", egg.ownerId)
+		if egg.ownerId == nil then
+			self:_respawnSoon(egg, now)
+		end
+		return
+	end
 	if egg.ownerId ~= nil then
 		-- Already in the owner's inventory; it was only on the runway for them to ride.
 		self:_removeEgg(egg, "Claimed", egg.ownerId)
@@ -834,8 +847,7 @@ function RunwaySim._payForHit(self: RunwaySim, rider: Rider, egg: Egg, effectNam
 	self:_slowEgg(egg, now, effect.slow)
 end
 
--- The egg is pressed against the side of the runway (a bank, or the railing across a gap): it bounces back toward
--- the middle, which costs its rider. Nothing at the edge kills anyone.
+-- The egg is pressed against a bank: it bounces back toward the middle, which costs its rider.
 function RunwaySim._bounceOffEdge(self: RunwaySim, rider: Rider, egg: Egg, now: number)
 	local ride = rider.ride
 	if ride == nil or now - ride.lastEdgeAt < Tuning.WALL_BOUNCE_COOLDOWN then
@@ -850,8 +862,26 @@ function RunwaySim._bounceOffEdge(self: RunwaySim, rider: Rider, egg: Egg, now: 
 	self:_payForHit(rider, egg, "Wall", now)
 end
 
+-- The egg is pressed against the edge where a gap in the banks is: nothing stops it, so it goes over with its rider
+-- (decided 25 Nov 2026). The ride ends; the egg is gone (see _leaveEgg).
+function RunwaySim._fallOffEdge(self: RunwaySim, rider: Rider, _egg: Egg, now: number)
+	self:_endRide(rider, now, "FellOff")
+end
+
+-- The egg is pressed against the side of the runway: over the edge at a gap, `slack` studs either way; otherwise it
+-- bounces off the bank.
+function RunwaySim._reachEdge(self: RunwaySim, rider: Rider, egg: Egg, now: number, slack: number)
+	local side = if egg.lateral >= 0 then 1 else -1
+	if Runway.overGap(side, self:_eggZ(egg, now), slack) then
+		self:_fallOffEdge(rider, egg, now)
+	else
+		self:_bounceOffEdge(rider, egg, now)
+	end
+end
+
 -- The rider's device says their egg hit the side of the runway. It is believed if the egg was near the side about
--- then (the report has crossed the network). Returns whether it counted.
+-- then (the report has crossed the network): it goes over the edge if there was a gap there about then, and bounces
+-- off the bank otherwise. Returns whether it counted.
 function RunwaySim.reportEdge(self: RunwaySim, riderId: number, now: number): boolean
 	local rider = self.riders[riderId]
 	local ride = rider and rider.ride
@@ -864,7 +894,7 @@ function RunwaySim.reportEdge(self: RunwaySim, riderId: number, now: number): bo
 	if math.abs(egg.lateral) < Runway.maxLateral(egg.spec.halfLength, self:_eggZ(egg, now), side) - reach then
 		return false
 	end
-	self:_bounceOffEdge(rider, egg, now)
+	self:_reachEdge(rider, egg, now, egg.spec.rollSpeed * Tuning.HIT_REPORT_SLACK)
 	return true
 end
 
@@ -1211,7 +1241,7 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 end
 
 -- Advances the rules to `now`: sends out eggs, checks obstacles, finishes claims, throws off exhausted riders,
--- bounces eggs steered into the side, and cracks and fades eggs.
+-- bounces eggs steered into a bank (or sends them over the edge at a gap), and cracks and fades eggs.
 function RunwaySim.step(self: RunwaySim, now: number)
 	if self.phase ~= "Closed" then
 		self:_launchEggs(now)
@@ -1244,7 +1274,7 @@ function RunwaySim.step(self: RunwaySim, now: number)
 			end
 		end
 		if Runway.isAtEdge(egg.lateral, egg.spec.halfLength, self:_eggZ(egg, now)) then
-			self:_bounceOffEdge(rider, egg, now)
+			self:_reachEdge(rider, egg, now, 0)
 		end
 	end
 

@@ -10,7 +10,7 @@ local RunService = game:GetService("RunService")
 local EVENTS = {
 	-- Server -> everyone
 	"EggSpawned", -- (egg, announce): with announce, show the message for a Secret or rarer egg
-	"EggRemoved", -- (eggId, reason, byUserId?)
+	"EggRemoved", -- (eggId, reason, byUserId?): Faded, Cracked, Claimed, Closure, Fell (over the edge)
 	"EggMounted", -- (eggId, userId, time)
 	"EggLeft", -- (eggId, time, lateral, cracking): rider gone; if cracking, the egg bounces once then cracks
 	"EggClaimed", -- (eggId, userId, rarity, kind): in that player's inventory now; they may still be riding it
@@ -19,7 +19,7 @@ local EVENTS = {
 	"LuckChanged", -- (boosts): see LuckBoost
 	-- Server -> one player
 	"RideStarted", -- (eggId, { startTime, startStamina, drain, claimTime, combo })
-	"RideEnded", -- (reason, { eggId, zone, rarity, kind }): Dismount, ThrownOff, Died, Left
+	"RideEnded", -- (reason, { eggId, zone, rarity, kind }): Dismount, ThrownOff, FellOff (over the edge), Died, Left
 	"StaminaChanged", -- (value, time, rate, max): see StaminaMath
 	"ObstacleHit", -- (obstacleId, tier, lateral): the rider's egg hit an obstacle (Shared/Obstacles)
 	"EdgeHit", -- (lateral): the rider's egg bounced off the side of the runway, back to `lateral`
@@ -44,7 +44,7 @@ local EVENTS = {
 	"RequestMount", -- (eggId)
 	"RequestDismount", -- ()
 	"ReportHit", -- (obstacleId): the rider's device saw their egg hit an obstacle
-	"ReportEdge", -- (): the rider's device saw their egg hit the side of the runway
+	"ReportEdge", -- (): the rider's device saw their egg hit the side of the runway (or go over it at a gap)
 	"PlaceEgg", -- (eggUid, x, z): put an egg from the inventory down at that spot in the player's pen
 	"SetInPen", -- (petUid, inPen): put a pet in the pen or take it out
 	"EquipBest", -- (): fill the pen with the player's best pets

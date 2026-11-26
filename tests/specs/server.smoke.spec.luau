@@ -180,8 +180,16 @@ return function(harness)
 					if part.Name == "Row" then
 						rows += 1
 						expect.near(position.Y + part.Size.Y / 2, runway.BASE_Y, 1e-6)
-						expect.near(part.Size.X, columns * 20, 1e-6)
-						expect.near(runway.lateralOf(position.X, position.Z), 0, 1e-3)
+						-- Half a square past each edge (under the banks), or just to the edge where a gap drops away.
+						local offset = runway.lateralOf(position.X, position.Z)
+						for _, side in { -1, 1 } do
+							local past = side * offset + part.Size.X / 2 - runway.zoneWidth(zoneId) / 2
+							expect.truthy(
+								math.abs(past - 10) < 1e-3 or math.abs(past) < 1e-3,
+								`{zoneName} row past {past}`
+							)
+						end
+						expect.truthy(part.Size.X <= columns * 20 + 1e-6, "no wider than the runway and a square")
 						expect.equal(part.Material, roblox.Enum.Material.Plastic)
 						expect.equal(part.TopSurface, roblox.Enum.SurfaceType.Studs)
 					elseif part.Name == "Square" then
@@ -213,8 +221,17 @@ return function(harness)
 				if obstacle.kind == "SandGeyser" or obstacle.kind == "LavaVent" then
 					expect.truthy(model:FindFirstChild("Burst"), obstacle.kind .. " burst")
 					expect.truthy(model.Vent.WarnPoint.Warn:IsA("ParticleEmitter"), obstacle.kind .. " warning")
-				elseif obstacle.kind == "GiantClam" then
-					expect.truthy(model:FindFirstChild("Lid") and model:FindFirstChild("Shell"), "clam")
+				elseif obstacle.kind == "Flytrap" then
+					expect.truthy(model:FindFirstChild("Lid") and model:FindFirstChild("Shell"), "flytrap")
+				elseif obstacle.kind == "GiantTree" then
+					-- Giant trees are tall (decided 25 Nov 2026: "giant trees that can be wide and tall").
+					local top = 0
+					for _, part in model:GetDescendants() do
+						if part:IsA("BasePart") then
+							top = math.max(top, part.CFrame.Position.Y + part.Size.Y / 2 - runway.BASE_Y)
+						end
+					end
+					expect.truthy(top >= 60, `a giant tree {top} studs tall`)
 				end
 			end
 			-- The hub: bright studded grass, checkered in squares lined up with the world grid, none of them hidden
@@ -661,17 +678,27 @@ return function(harness)
 			expect.truthy(runwayService(session).IsRiding(player), "still riding")
 		end)
 
-		it("bounces a rider's egg off the railing across a gap: nobody goes over the edge", function()
+		it("sends a rider's egg over the edge at a gap: the ride ends, and everyone sees the egg fall", function()
+			-- Decided 25 Nov 2026: no railings; "player should be able to fall off and die". (The rider's own device
+			-- throws them out over the drop: see the client's tests.)
 			local session = startServer()
-			local player, humanoid, root = session:addPlayer(1, "Tester")
+			local player, _, root = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
+			-- The widest gap on that side, so the egg reaches the edge before it is past it.
 			local happened = steerIntoSide(session, player, root, function(runway, side)
-				return firstGapStart(runway, side)
+				local widest
+				for _, gap in runway.wallGaps(1) do
+					if gap.side == side and (widest == nil or gap.endZ - gap.startZ > widest.endZ - widest.startZ) then
+						widest = gap
+					end
+				end
+				return widest.startZ
 			end)
-			expect.truthy(happened == "Edge" or happened == "Obstacle", happened)
-			task.wait(0.5)
-			expect.equal(humanoid.Health, 100)
-			expect.truthy(runwayService(session).IsRiding(player), "still riding")
+			expect.truthy(happened == "FellOff" or happened == "Obstacle", happened)
+			if happened == "FellOff" then
+				expect.equal(session:lastSent("EggRemoved", "all").args[2], "Fell")
+				expect.falsy(runwayService(session).IsRiding(player), "off the egg")
+			end
 		end)
 
 		it("checks the side-of-the-runway hits a rider's device reports", function()
@@ -810,6 +837,41 @@ return function(harness)
 			expect.equal(humanoid.Health, 0)
 			session:fromClient("UseRevive", player)
 			expect.equal(dataOf(session, 1).Revives, 1, "too late")
+		end)
+
+		it("offers a revive to a player who fell off the edge into the chasm at a gap", function()
+			-- Decided 25 Nov 2026: anyone can fall off the edge at a gap; it is like a missed leap.
+			local session = startServer()
+			local runway = shared(session).Runway
+			local tuning = shared(session).Tuning
+			local player, humanoid, root = session:addPlayer(1, "Faller")
+			session:heartbeat(1 / 60)
+			dataOf(session, 1).Revives = 1
+			local gap = runway.wallGaps(1)[1]
+			local z = (gap.startZ + gap.endZ) / 2
+			local lateral = gap.side * (runway.zoneWidth(1) / 2 + 20)
+			root.Position = roblox.Vector3.new(runway.worldX(lateral, z), runway.BASE_Y - tuning.FALL_OFF_DROP - 1, z)
+			session:fromClient("MissedLeap", player)
+			expect.equal(typeof(session:lastSent("ReviveOffer", player).args[1]), "number", "offered")
+			session:fromClient("UseRevive", player)
+			expect.equal(dataOf(session, 1).Revives, 0)
+			expect.equal(humanoid.Health, 100)
+		end)
+
+		it("sends a player who falls into a chasm back to the hub, if their own device has not", function()
+			local session = startServer()
+			local runway = shared(session).Runway
+			local tuning = shared(session).Tuning
+			local _, humanoid, root = session:addPlayer(1, "Faller")
+			session:heartbeat(1 / 60)
+			local gap = runway.wallGaps(1)[1]
+			local z = (gap.startZ + gap.endZ) / 2
+			local lateral = gap.side * (runway.zoneWidth(1) / 2 + 20)
+			root.Position = roblox.Vector3.new(runway.worldX(lateral, z), runway.BASE_Y - tuning.FALL_KILL_DEPTH - 5, z)
+			-- MapService looks every quarter of a second (of real time, in the stand-in).
+			task.wait(0.6)
+			session:heartbeat(1 / 60)
+			expect.equal(humanoid.Health, 0)
 		end)
 
 		it("offers nothing to a player in the hub", function()
@@ -2269,67 +2331,119 @@ return function(harness)
 
 	describe("Server: map", function()
 		it(
-			"follows the winding runway with kerbs, closes every gap with a railing, and paints the start zone",
+			"follows the winding runway with kerbs, leaves every gap open over a deep chasm, and paints the start zone",
 			function()
 				local session = startServer()
 				local map = session:service("Workspace").Map
 				local runway = shared(session).Runway
+				local tuning = shared(session).Tuning
 				for zoneId, zone in shared(session).Zones.List do
 					local folder = map[zone.key]
-					-- A kerb down each edge the whole way, just outside the runway wherever its bends take it.
-					local kerbLength = 0
+					local half = runway.zoneWidth(zoneId) / 2
+					-- The length of the gaps on each side.
+					local gapLength = { [-1] = 0, [1] = 0 }
+					for _, gap in runway.wallGaps(zoneId) do
+						gapLength[gap.side] += gap.endZ - gap.startZ
+					end
+					-- A kerb down each edge beside the banks, just outside the runway wherever its bends take it; none
+					-- across the gaps (decided 25 Nov 2026: they drop away from the edge).
+					local kerbLength = { [-1] = 0, [1] = 0 }
 					for _, part in folder.Ground:GetChildren() do
 						local side = if part.Name == "KerbLeft" then 1 elseif part.Name == "KerbRight" then -1 else nil
 						if side then
 							local position = part.CFrame.Position
-							kerbLength += part.Size.Z * math.cos(runway.heading(position.Z))
+							kerbLength[side] += part.Size.Z * math.cos(runway.heading(position.Z))
 							local across = side * runway.lateralOf(position.X, position.Z)
-							local half = runway.zoneWidth(zoneId) / 2
 							expect.truthy(across > half, `{zone.key} {part.Name} side`)
 							expect.truthy(across < half + 4, `{zone.key} {part.Name} beside the runway`)
-						end
-						expect.truthy(part.Name ~= "GapWarning", "no warning strips: the gaps are safe")
-					end
-					expect.truthy(kerbLength >= 2 * runway.zoneLength(zoneId) - 1e-3, zone.key .. " kerbs")
-					-- An invisible wall across every gap in the banks ("GapWall"), and along the banks themselves
-					-- ("EdgeWall", high above where a leap can carry anyone), so the whole way down both sides.
-					for _, gap in runway.wallGaps(zoneId) do
-						local covered = 0
-						for _, part in folder.Banks:GetChildren() do
-							local position = if part:IsA("BasePart") then part.CFrame.Position else roblox.Vector3.zero
-							local across = gap.side * runway.lateralOf(position.X, position.Z)
-							if
-								part.Name == "GapWall"
-								and position.Z > gap.startZ
-								and position.Z < gap.endZ
-								and across > 0
-							then
-								expect.truthy(
-									across > runway.zoneWidth(zoneId) / 2 and across < runway.zoneWidth(zoneId) / 2 + 3,
-									"at the edge"
-								)
-								expect.truthy(part.CanCollide, "solid")
-								covered += part.Size.Z * math.cos(runway.heading(position.Z))
+							-- (Two studs in from each end of the gap: on a bend, the last sliver of kerb before it is
+							-- turned with the runway, so its middle can be a fraction of a stud past the gap's start.)
+							expect.falsy(runway.overGap(side, position.Z, -2), `{zone.key} no kerb across a gap`)
+						elseif part.Name == "Row" then
+							-- The ground stops at the edge at a gap: nothing juts out over the drop to stand on.
+							local position = part.CFrame.Position
+							for _, rowSide in { -1, 1 } do
+								local reach = rowSide * (runway.lateralOf(position.X, position.Z)) + part.Size.X / 2
+								if runway.overGap(rowSide, position.Z) then
+									expect.near(reach, half, 1e-3, `{zone.key} row stops at the edge over a gap`)
+								end
 							end
 						end
-						expect.truthy(covered >= gap.endZ - gap.startZ - 1e-3, `{zone.key} gap at {gap.startZ} closed`)
+					end
+					for _, side in { -1, 1 } do
+						expect.truthy(
+							kerbLength[side] >= runway.zoneLength(zoneId) - gapLength[side] - 1e-3,
+							`{zone.key} kerbs`
+						)
+					end
+					-- No railing or invisible wall across any gap (decided 25 Nov 2026: "remove the fence on the sides of
+					-- all zones, player should be able to fall off and die"), but an invisible wall along the banks
+					-- ("EdgeWall", high above where a leap can carry anyone), so no leap lands on them.
+					for _, part in folder.Banks:GetDescendants() do
+						expect.truthy(
+							part.Name ~= "GapWall" and part.Name ~= "Rail" and part.Name ~= "Post",
+							`{zone.key} {part.Name}: the gaps are open`
+						)
 					end
 					for _, side in { -1, 1 } do
 						local walled = 0
 						for _, part in folder.Banks:GetChildren() do
-							if part.Name == "EdgeWall" or part.Name == "GapWall" then
+							if part.Name == "EdgeWall" then
 								local position = part.CFrame.Position
 								local across = side * runway.lateralOf(position.X, position.Z)
 								if across > 0 then
-									expect.truthy(across < runway.zoneWidth(zoneId) / 2 + 3, "at the edge")
+									expect.truthy(across < half + 3, "at the edge")
 									expect.equal(part.Transparency, 1)
 									expect.truthy(part.CanCollide, "solid")
 									expect.truthy(part.Size.Y >= 60, "high")
+									-- (Two studs in from each end of the gap, as for the kerbs.)
+									expect.falsy(runway.overGap(side, position.Z, -2), "not across a gap")
 									walled += part.Size.Z * math.cos(runway.heading(position.Z))
 								end
 							end
 						end
-						expect.truthy(walled >= runway.zoneLength(zoneId) - 1e-3, `{zone.key} walled in on side {side}`)
+						expect.truthy(
+							walled >= runway.zoneLength(zoneId) - gapLength[side] - 1e-3,
+							`{zone.key} banks walled on side {side}`
+						)
+					end
+					-- Beyond each gap, a sheer cliff straight down from the edge into a chasm whose floor is far deeper
+					-- than anyone can fall and live.
+					for _, gap in runway.wallGaps(zoneId) do
+						local face, deepest = 0, math.huge
+						for _, part in folder.Banks:GetChildren() do
+							if part:IsA("BasePart") then
+								local position = part.CFrame.Position
+								local inGap = position.Z > gap.startZ and position.Z < gap.endZ
+								local across = gap.side * runway.lateralOf(position.X, position.Z)
+								if inGap and across > 0 and part.Name == "ChasmFace" then
+									expect.truthy(across < half, "under the runway's edge")
+									face += part.Size.Z * math.cos(runway.heading(position.Z))
+								elseif inGap and across > half and part.Name == "ChasmFloor" then
+									deepest = math.min(deepest, position.Y + part.Size.Y / 2 - runway.BASE_Y)
+									expect.truthy(
+										position.Y + part.Size.Y / 2 < runway.BASE_Y - tuning.FALL_KILL_DEPTH - 20,
+										"far below"
+									)
+								elseif
+									position.Z > gap.startZ + 20
+									and position.Z < gap.endZ - 20
+									and across > half
+									and across < half + 30
+									and part.CanCollide
+								then
+									-- Nothing solid near the runway's height beyond the edge to land on. (Well inside
+									-- the gap: on a bend, a bank block just past its end is turned with the runway, so
+									-- its middle can be a few studs inside the gap's range.)
+									expect.truthy(
+										position.Y + part.Size.Y / 2 < runway.BASE_Y - tuning.FALL_KILL_DEPTH,
+										`{zone.key} {part.Name} at {position.Y} beyond the edge`
+									)
+								end
+							end
+						end
+						expect.truthy(face >= gap.endZ - gap.startZ - 1e-3, `{zone.key} gap at {gap.startZ} drops away`)
+						expect.truthy(deepest < -80, `{zone.key} chasm floor at {deepest}`)
 					end
 				end
 
@@ -2997,7 +3111,7 @@ return function(harness)
 			local fromZ, toZ = moods.waterSpan()
 			local walls = {}
 			local surface = 0
-			local crests = 0
+			local tiles = {}
 			for _, part in dressing:GetDescendants() do
 				if part.Name == "WaterWall" then
 					table.insert(walls, part)
@@ -3012,30 +3126,61 @@ return function(harness)
 					)
 				elseif part.Name == "WaterSurface" then
 					surface += part.Size.Z
+					table.insert(tiles, part)
 					expect.near(part.CFrame.Position.Y, runway.BASE_Y + moods.WATER_TOP, 1e-3)
 					expect.equal(part.CanCollide, false)
-					expect.truthy(part:FindFirstChild("WaterPattern"), "light rippling over the surface")
-				elseif part.Name == "Crest" then
-					crests += 1
+					-- Light rippling over it: seen from below inside the water, from above outside it.
+					local seen = {}
+					for _, gui in part:GetChildren() do
+						if gui.Name == "WaterPattern" then
+							seen[gui.Face.Name] = gui:GetAttribute("Seen")
+						end
+					end
+					expect.equal(seen.Bottom, "Inside")
+					expect.equal(seen.Top, "Outside")
 				end
+				-- No wave crests along the tops of the walls (decided 25 Nov 2026: "strange triangle shapes").
+				expect.truthy(part.Name ~= "Crest", "no wave crests")
 				expect.equal(part:IsA("BasePart") and part.CanCollide, false, part.Name .. " is only for show")
 			end
 			expect.equal(#walls, 2, "a wall of water at each end")
+			-- The surface is flat tiles square to the world, meeting edge to edge: nowhere two layers thick (decided
+			-- 25 Nov 2026: tiles turned to follow the bends overlapped in triangles).
+			table.sort(tiles, function(a, b)
+				return a.CFrame.Position.Z < b.CFrame.Position.Z
+			end)
+			for index, tile in tiles do
+				local look = tile.CFrame.LookVector
+				expect.near(look.Z, -1, 1e-9, "square to the world")
+				if index > 1 then
+					local before = tiles[index - 1]
+					-- (Positions this far out are kept to about a thousandth of a stud.)
+					expect.near(
+						before.CFrame.Position.Z + before.Size.Z / 2,
+						tile.CFrame.Position.Z - tile.Size.Z / 2,
+						0.01,
+						"edge to edge"
+					)
+				end
+			end
 			-- The water moves (decided 24 Nov 2026: plain, it looked like "just a blue wall"): light rippling over both
-			-- faces of each wall, drifted by the client's WaterController, and wave crests bobbing along their tops.
+			-- faces of each wall, drifted by the client's WaterController. The face looking out of the water is marked
+			-- to be seen from outside it, the other from inside (decided 25 Nov 2026: one net showed through another).
 			for _, wall in walls do
 				local faces = {}
+				local looksIn = wall.CFrame.Position.Z < (fromZ + toZ) / 2
 				for _, gui in wall:GetChildren() do
 					if gui.Name == "WaterPattern" then
-						faces[gui.Face.Name] = true
+						faces[gui.Face.Name] = gui:GetAttribute("Seen")
 						expect.truthy(gui.Clip.Net and #gui.Clip.Net:GetChildren() > 50, "a net of light")
 						expect.truthy(gui.Clip.ClipsDescendants, "kept within the face")
 						expect.truthy(gui.Clip.Bands:FindFirstChildOfClass("UIGradient"), "bands of light")
 					end
 				end
-				expect.truthy(faces.Front and faces.Back, "both faces")
+				-- At the start of the zone the back face (+z) looks into the water; at its end, the front face.
+				expect.equal(faces.Back, if looksIn then "Inside" else "Outside")
+				expect.equal(faces.Front, if looksIn then "Outside" else "Inside")
 			end
-			expect.truthy(crests > 40, `wave crests ({crests})`)
 			-- The walls of water and the surface rise above the tallest banks.
 			for _, part in map.Ocean.Banks:GetChildren() do
 				if part.Name == "Cap" then
@@ -3047,7 +3192,8 @@ return function(harness)
 			end)
 			expect.near(walls[1].CFrame.Position.Z, fromZ, 1e-3)
 			expect.near(walls[2].CFrame.Position.Z, toZ, 1e-3)
-			expect.truthy(surface >= toZ - fromZ, "the surface overhead all the way")
+			-- (Part sizes are kept to about seven digits, so allow a hundredth of a stud.)
+			expect.truthy(surface >= toZ - fromZ - 0.01, "the surface overhead all the way")
 			-- The other zones are not underwater.
 			for _, zone in shared(session).Zones.List do
 				if zone.key ~= "Ocean" then
