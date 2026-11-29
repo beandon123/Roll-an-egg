@@ -43,7 +43,7 @@ local list: { ZoneInfo } = {
 			{ egg = "Toadstool", rarity = "Rare", pet = "Owl" },
 			{ egg = "Bear", rarity = "Epic", pet = "Bear" },
 			{ egg = "MossStag", rarity = "Legendary", pet = "MossStag" },
-			{ egg = "Treant", rarity = "Mythic", pet = "Treant" },
+			{ egg = "ToadstoolKing", rarity = "Mythic", pet = "ToadstoolKing" },
 		},
 		stamina = { Common = 50, Uncommon = 80, Rare = 120, Epic = 200, Legendary = 350, Mythic = 450 },
 		weights = { Common = 55, Uncommon = 27, Rare = 12, Epic = 5, Legendary = 1, Mythic = 0.2 },
@@ -61,8 +61,8 @@ local list: { ZoneInfo } = {
 			{ egg = "Caravan", rarity = "Rare", pet = "Camel" },
 			{ egg = "Scorpion", rarity = "Epic", pet = "GiantScorpion" },
 			{ egg = "PharaohJackal", rarity = "Legendary", pet = "PharaohJackal" },
-			{ egg = "Sphinx", rarity = "Mythic", pet = "Sphinx" },
 			{ egg = "Scarab", rarity = "Mythic", pet = "GoldenScarab" },
+			{ egg = "Sphinx", rarity = "Mythic", pet = "Sphinx" },
 		},
 		stamina = { Common = 500, Uncommon = 650, Rare = 850, Epic = 1100, Legendary = 1400, Mythic = 1800 },
 		weights = { Common = 52, Uncommon = 27, Rare = 13, Epic = 6, Legendary = 1.7, Mythic = 0.3 },
@@ -94,8 +94,8 @@ local list: { ZoneInfo } = {
 		weights = { Uncommon = 27, Rare = 14, Epic = 6.5, Legendary = 2, Mythic = 0.45 },
 	},
 	{
-		-- Dense jungle: jungle animals, giant insects and fantasy giants. The Mythic, Secret and Eternal candidates
-		-- are all here for now, side by side, until the owner picks which stay.
+		-- Dense jungle: jungle animals, giant insects and fantasy giants. The Eclipse Jaguar took the Jade Temple
+		-- Guardian's place when the golems moved to the Golem Egg (decided 26 Nov 2026).
 		id = 4,
 		key = "Jungle",
 		name = "Jungle",
@@ -109,7 +109,7 @@ local list: { ZoneInfo } = {
 			{ egg = "Anaconda", rarity = "Mythic", pet = "TitanAnaconda" },
 			{ egg = "Mantis", rarity = "Secret", pet = "MantisEmpress" },
 			{ egg = "VineHydra", rarity = "Eternal", pet = "VineHydra" },
-			{ egg = "JadeGuardian", rarity = "Eternal", pet = "JadeTempleGuardian" },
+			{ egg = "EclipseJaguar", rarity = "Eternal", pet = "EclipseJaguar" },
 		},
 		stamina = {
 			Uncommon = 9000,
@@ -156,11 +156,11 @@ local list: { ZoneInfo } = {
 		accent = { 235, 95, 40 },
 		eggs = {
 			{ egg = "Obsidian", rarity = "Rare", pet = "ObsidianGoat" },
-			{ egg = "CinderBoar", rarity = "Epic", pet = "CinderBoar" },
+			{ egg = "BlazeStallion", rarity = "Epic", pet = "BlazeStallion" },
 			{ egg = "VolcanoTortoise", rarity = "Legendary", pet = "VolcanoTortoise" },
 			{ egg = "Salamander", rarity = "Legendary", pet = "FireSalamander" },
 			{ egg = "Chimera", rarity = "Mythic", pet = "Chimera" },
-			{ egg = "LavaGolem", rarity = "Mythic", pet = "LavaGolem" },
+			{ egg = "MoltenRhino", rarity = "Mythic", pet = "MoltenRhino" },
 			{ egg = "Cerberus", rarity = "Secret", pet = "Cerberus" },
 			{ egg = "LavaDragon", rarity = "Eternal", pet = "LavaDragon" },
 		},

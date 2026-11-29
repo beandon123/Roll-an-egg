@@ -10,6 +10,9 @@
 -- rules keep everyone's stamina: RunwayService), so the more Max Stamina a player has, the longer they can ride. When
 -- it runs out, the pet bucks them off. A player who is too tired cannot get on.
 --
+-- A pet running into an obstacle costs its rider stamina and is slowed for a moment, like an egg (decided 26 Nov
+-- 2026; RunwayService checks, the rider's device slows it). Obstacles are solid to nobody, so a pet never climbs one.
+--
 -- A pet carries its rider onto the runway and down it (decided 23 Nov 2026); jumping off it there leaps for an egg
 -- (the client's RideController). A pet is only ever called out at the hub, so it cannot catch a player who missed a
 -- leap or fell off the edge. Getting on an egg sends the pet away, and it stays away until they call it again. A pet
@@ -36,8 +39,8 @@ local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 local Hatchery = require(script.Parent.Parent.Logic.Hatchery)
 
--- How far above the pet's seat the rider's root part sits.
-local SEAT_RISE = 1.5
+-- How far above the pet's seat the rider's root part sits: in its saddle (Shared/PetRig).
+local SEAT_RISE = 1.5 + PetRig.SADDLE_HEIGHT
 local TIRED_COLOR = { 255, 190, 90 }
 -- A pet left going slower than this (studs per second, across the ground) was standing still.
 local STANDING_SPEED = 2
@@ -178,7 +181,8 @@ local function summon(player: Player)
 		Net.Notice:FireClient(player, "Call your pet at the hub, then ride it onto the runway!", TIRED_COLOR)
 		return
 	end
-	local model = PetRig.build(pet.kind, pet.variant)
+	-- Drawn at its weight's size (Shared/Weight).
+	local model = PetRig.build(pet.kind, pet.variant, pet.kg)
 	if model == nil then
 		return
 	end
@@ -189,6 +193,8 @@ local function summon(player: Player)
 		Net.Notice:FireClient(player, "Too tired to ride! Rest a moment first.", TIRED_COLOR)
 		return
 	end
+	-- A saddle on its back for the rider, moving with the limb they sit on (Shared/PetRig).
+	PetRig.addSaddle(model)
 	local petRoot = model.PrimaryPart :: BasePart
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -245,6 +251,13 @@ end
 -- Whether the player is on their pet right now.
 function MountService.IsMounted(player: Player): boolean
 	return stateOf(player).model ~= nil
+end
+
+-- The root part of the pet the player is riding (the size of the whole pet, facing the way it runs), if they are on
+-- one. RunwayService checks it against the obstacles.
+function MountService.GetPetRoot(player: Player): BasePart?
+	local model = stateOf(player).model
+	return if model and model:GetAttribute("Rider") ~= nil then model.PrimaryPart else nil
 end
 
 -- After the player's pets change (one was sold): sends away a pet they no longer have.

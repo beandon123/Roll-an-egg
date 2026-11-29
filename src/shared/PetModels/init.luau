@@ -11,6 +11,7 @@
 -- PetRig turns the pet round to face -Z, the way Roblox models face.
 
 local Designs = require(script.Designs)
+local GolemEgg = require(script.Parent.Config.GolemEgg)
 local Rarities = require(script.Parent.Config.Rarities)
 local Zones = require(script.Parent.Config.Zones)
 
@@ -55,12 +56,15 @@ export type Aura = { color: Color, accent: Color }
 export type Model = {
 	kind: string,
 	name: string,
-	-- The zone and rarity of the egg it hatches from (zone 0 if no egg hatches it yet).
+	-- The zone and rarity of the egg it hatches from: zone 0 for the Golem Egg's pets (their rarity in it) and for
+	-- shelved pets (the rarity they last had).
 	zone: number,
 	rarity: string,
 	skeleton: string,
 	-- How it moves: "Walk", "Hop", "Waddle", "Stomp", "Swim" or "Crawl".
 	gait: string,
+	-- The move it plays running flat out, if its design picks one (PetAnimations.runFor).
+	run: string?,
 	-- How high it floats above the ground, in voxels (0 for pets that stand on it). Designs are drawn standing
 	-- on y = 0; a floating pet is raised by this much when placed.
 	hover: number,
@@ -69,8 +73,10 @@ export type Model = {
 	-- For winged pets: how far each wing turns out to be spread for flight (see PetAnimations).
 	wingSpread: number,
 	limbs: { Limb },
-	-- Where a rider sits, in voxels.
+	-- Where a rider sits, in voxels, and the limb they sit on (the one under the seat, or as the design says): the
+	-- rider and their saddle move with it (PetRig, PetAnimationController).
 	seat: { number },
+	seatLimb: string,
 	-- The size of the whole pet in voxels, and the centre of that box.
 	size: { number },
 	center: { number },
@@ -333,6 +339,7 @@ export type PetBuilder = typeof(setmetatable(
 		limbs: { LimbBuild },
 		byName: { [string]: LimbBuild },
 		seatPoint: { number }?,
+		seatLimbName: string?,
 		lightInfo: Light?,
 		particleInfo: Particles?,
 		auraInfo: Aura?,
@@ -341,10 +348,15 @@ export type PetBuilder = typeof(setmetatable(
 ))
 
 local function newPet(): PetBuilder
-	return setmetatable(
-		{ limbs = {}, byName = {}, seatPoint = nil, lightInfo = nil, particleInfo = nil, auraInfo = nil },
-		PetBuilder
-	)
+	return setmetatable({
+		limbs = {},
+		byName = {},
+		seatPoint = nil,
+		seatLimbName = nil,
+		lightInfo = nil,
+		particleInfo = nil,
+		auraInfo = nil,
+	}, PetBuilder)
 end
 
 -- Starts a limb that turns around `pivot` (x, y, z in voxels; halves are fine). `parent` defaults to Body.
@@ -398,9 +410,11 @@ function PetBuilder.limbPair(
 	end
 end
 
--- Where a rider sits on the pet's back, in voxels.
-function PetBuilder.seat(self: PetBuilder, x: number, y: number, z: number)
+-- Where a rider sits on the pet's back, in voxels, and (if it is not the limb the seat is on) which limb carries
+-- them, so they move with it.
+function PetBuilder.seat(self: PetBuilder, x: number, y: number, z: number, limb: string?)
 	self.seatPoint = { x, y, z }
+	self.seatLimbName = limb
 end
 
 function PetBuilder.light(self: PetBuilder, color: Color, brightness: number?, range: number?)
@@ -472,15 +486,40 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Public
 
--- Which egg each pet hatches from: kind -> { zone, rarity }.
+-- Which egg each pet hatches from: kind -> { zone, rarity }. The Golem Egg's pets are zone 0; a pet in a zone's egg
+-- counts as that zone's, even if the Golem Egg lists it too.
 local function hatchPlaces(): { [string]: { zone: number, rarity: string } }
 	local map = {}
+	for _, entry in GolemEgg.pets do
+		map[entry.pet] = { zone = 0, rarity = entry.rarity }
+	end
 	for zoneId, zone in Zones.List do
 		for _, entry in zone.eggs do
 			map[entry.pet] = { zone = zoneId, rarity = entry.rarity }
 		end
 	end
 	return map
+end
+
+-- The limb a rider sits on: the one with the block nearest the seat, and of blocks the seat is on or in, the one
+-- whose top is nearest it (the back it sits on, not a part deep inside under it).
+local function seatLimbOf(limbs: { Limb }, seat: { number }): string
+	local best, bestScore = "Body", math.huge
+	for _, limb in limbs do
+		for _, box in limb.boxes do
+			local low, high = PetModels.extent(box)
+			local outside = 0
+			for axis = 1, 3 do
+				local away = math.max(low[axis] - seat[axis], 0, seat[axis] - high[axis])
+				outside += away * away
+			end
+			local score = math.sqrt(outside) * 10 + math.abs(high[2] - seat[2])
+			if score < bestScore then
+				best, bestScore = limb.name, score
+			end
+		end
+	end
+	return best
 end
 
 -- Secret's rarity colour is nearly black, which would make a dark light and invisible sparkles.
@@ -498,8 +537,10 @@ function PetModels.get(kind: string): Model?
 	if design == nil then
 		return nil
 	end
-	local place = hatchPlaces()[kind]
-	local rarity = if place then place.rarity else "Common"
+	local places = hatchPlaces()
+	local place = places[kind]
+	local original = if design.alternateOf then places[design.alternateOf] else nil
+	local rarity = if place then place.rarity elseif original then original.rarity else (design.shelved or "Common")
 
 	local pet = newPet()
 	design.draw(pet)
@@ -559,6 +600,7 @@ function PetModels.get(kind: string): Model?
 		table.insert(limbs, { name = build.name, parent = build.parent, pivot = build.pivot, boxes = build.boxes })
 	end
 
+	local seat = pet.seatPoint or { 0, high[2], 0 }
 	local model: Model = {
 		kind = kind,
 		name = design.name,
@@ -566,11 +608,13 @@ function PetModels.get(kind: string): Model?
 		rarity = rarity,
 		skeleton = design.skeleton,
 		gait = design.gait or "Walk",
+		run = design.run,
 		hover = (design.hover or 0) + gap,
 		scale = design.scale or PetModels.VOXEL,
 		wingSpread = design.wingSpread or 0,
 		limbs = limbs,
-		seat = pet.seatPoint or { 0, high[2], 0 },
+		seat = seat,
+		seatLimb = pet.seatLimbName or seatLimbOf(limbs, seat),
 		size = { high[1] - low[1], high[2] - low[2], high[3] - low[3] },
 		center = { (high[1] + low[1]) / 2, (high[2] + low[2]) / 2, (high[3] + low[3]) / 2 },
 		light = pet.lightInfo,
@@ -597,7 +641,7 @@ function PetModels.extent(box: Box): ({ number }, { number })
 	return low, high
 end
 
--- Every pet that has a model, in the order their eggs appear in the zones.
+-- Every pet that has a model, in the order their eggs appear in the zones, then the Golem Egg's.
 function PetModels.all(): { string }
 	local list = {}
 	for _, zone in Zones.List do
@@ -607,6 +651,39 @@ function PetModels.all(): { string }
 			end
 		end
 	end
+	for _, entry in GolemEgg.pets do
+		if Designs[entry.pet] and not table.find(list, entry.pet) then
+			table.insert(list, entry.pet)
+		end
+	end
+	return list
+end
+
+-- The new looks drawn for pets in the game, to compare with them until the owner picks one, by name.
+function PetModels.alternates(): { string }
+	local list = {}
+	for kind, design in Designs do
+		if design.alternateOf then
+			table.insert(list, kind)
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+-- The pets taken out of the game for now (no egg hatches them, but players keep theirs), by name.
+function PetModels.shelved(): { string }
+	local hatched = {}
+	for _, kind in PetModels.all() do
+		hatched[kind] = true
+	end
+	local list = {}
+	for kind, design in Designs do
+		if design.shelved and not hatched[kind] then
+			table.insert(list, kind)
+		end
+	end
+	table.sort(list)
 	return list
 end
 

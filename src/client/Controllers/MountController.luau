@@ -1,6 +1,8 @@
 -- Riding pets, on this device: every ridden pet (the server welds them under their riders, in Workspace.Mounts)
--- walks while its rider is moving and stands still when they stop, and the local player sits on theirs, using the
--- sitting pose from Roblox's own character animations. PetAnimationController plays the pets' moves.
+-- runs flat out (or flies low) while its rider is moving and stands still when they stop (decided 27 Nov 2026: the
+-- owner asked for every pet to look like it is "flying or running fast" out of its pen; PetAnimations.runFor), and
+-- the local player sits on theirs, using the sitting pose from Roblox's own character animations, in the pet's saddle
+-- (Shared/PetRig). PetAnimationController plays the pets' moves, and moves each rider with the limb they sit on.
 --
 -- Riding costs stamina; when it runs out the server takes the pet away (MountService.Buck) and this device tosses
 -- the player off it, staggering, and says why.
@@ -33,8 +35,8 @@ local MountController = {}
 -- Faster than this (studs per second, across the ground) counts as moving.
 local MOVING_SPEED = 2
 
--- Each ridden pet's walking and standing moves.
-local moves: { [Model]: { walk: string, idle: string } } = {}
+-- Each ridden pet's walking, running and standing moves.
+local moves: { [Model]: { walk: string, run: string, idle: string } } = {}
 local sitTrack: AnimationTrack? = nil
 
 -- Pets their riders have left: its root part, where and how it was left (`start`, at `startTime`, server time) and
@@ -77,7 +79,11 @@ local function movesOf(model: Model)
 		end
 		local walk = PetAnimations.defaultMove(design.skeleton, design.gait)
 		local available = PetAnimations.movesOf(design.skeleton)
-		cached = { walk = walk, idle = if table.find(available, "Idle") then "Idle" else walk }
+		cached = {
+			walk = walk,
+			run = PetAnimations.runFor(design.skeleton, design.gait, design.run),
+			idle = if table.find(available, "Idle") then "Idle" else walk,
+		}
 		moves[model] = cached
 	end
 	return cached
@@ -151,7 +157,9 @@ local function stepLeft(model: Model, left: Left, now: number)
 	end
 	local pair = movesOf(model)
 	if pair then
-		setMove(model, if walking then pair.walk else pair.idle)
+		-- Walking home to its pen, or running on down the runway.
+		local going = if left.plot then pair.walk else pair.run
+		setMove(model, if walking then going else pair.idle)
 	end
 
 	if fade <= 0 then
@@ -251,7 +259,7 @@ local function update()
 			if pair and root and root:IsA("BasePart") then
 				local velocity = root.AssemblyLinearVelocity
 				local moving = Vector3.new(velocity.X, 0, velocity.Z).Magnitude > MOVING_SPEED
-				setMove(model, if moving then pair.walk else pair.idle)
+				setMove(model, if moving then pair.run else pair.idle)
 			end
 			if riderId == localPlayer.UserId then
 				mine = true
@@ -294,6 +302,21 @@ end
 
 ----------------------------------------------------------------------------------------------------------------
 -- For other controllers
+
+-- The root part of the pet the local player is riding (the size of the whole pet, facing the way it runs), if the
+-- server has put one under them (RideController checks it against the obstacles).
+function MountController.MyPetRoot(): BasePart?
+	local folder = Workspace:FindFirstChild("Mounts")
+	if folder == nil then
+		return nil
+	end
+	for _, model in folder:GetChildren() do
+		if model:IsA("Model") and model:GetAttribute("Rider") == localPlayer.UserId and leftPets[model] == nil then
+			return model.PrimaryPart
+		end
+	end
+	return nil
+end
 
 -- The local player has just jumped off their pet, going at `velocity` (before the jump): it lets go of them here at
 -- once, rather than jumping with them until the server's word arrives (RideController). Over the runway it runs on

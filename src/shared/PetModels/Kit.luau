@@ -17,12 +17,21 @@ export type Design = {
 	skeleton: string,
 	-- How it moves: "Walk" (default), "Hop", "Waddle", "Stomp", "Swim" or "Crawl".
 	gait: string?,
+	-- The move it plays running flat out (ridden), when it isn't its skeleton's usual one for its gait: a move of its
+	-- skeleton whose name ends in "Run" (see PetAnimations.runFor).
+	run: string?,
 	-- How high it floats, in voxels, for pets that swim through the air.
 	hover: number?,
 	-- Studs per voxel; bigger pets are drawn with more voxels, small ones get a bigger scale to be rideable.
 	scale: number?,
 	-- For winged pets: how far (radians) each wing turns out from how it is drawn to be spread for flight.
 	wingSpread: number?,
+	-- Set on pets taken out of the game for now: the rarity they last hatched as. No egg hatches a shelved pet, but
+	-- players who have one keep it, so it is still drawn.
+	shelved: string?,
+	-- Set on a new look drawn for another pet (that pet's name), to be compared with it in the admin panel until the
+	-- owner picks one. No egg hatches it; it has the rarity of the pet it is a look for.
+	alternateOf: string?,
 	draw: (Pet) -> (),
 }
 

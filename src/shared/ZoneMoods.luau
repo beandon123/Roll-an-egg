@@ -8,7 +8,8 @@
 --                     blinding (decided 24 Nov 2026: it looked "far too bright").
 --     Haze            through the Volcano zone a warm, smoky haze hangs in the air.
 -- The zones' own moods fade in and out over the first and last stretch of the zone. Everywhere else the light is the
--- plain day and night, with the fog set here (MapService sets it on the server).
+-- plain day and night, with the fog set here (baseFog; MapService sets the hub's on the server): light at the hub so
+-- its cliffs stay crisp, closer out on the runway so it fades ahead into a milky haze.
 -- Pure math (no Roblox APIs) so the test runner can load it outside Studio.
 
 local Runway = require(script.Parent.Runway)
@@ -29,9 +30,16 @@ export type Mood = {
 	exposure: number,
 }
 
--- The fog everywhere else: the hub crisp and clear, the runway far ahead fading into pale light.
+-- The fog at the hub: its cliffs crisp and clear (decided 23 Nov 2026: starting at 80 studs, it greyed them out).
 ZoneMoods.FOG_START = 260
 ZoneMoods.FOG_END = 1500
+-- The fog out on the runway, closer in, so what lies ahead fades into a milky haze (decided 26 Nov 2026: the owner
+-- found the fog "has either been reduced or isnt active anymore"; the hub's reaches past what a device loads, 1024
+-- studs, and is only a third thick 700 studs away, so on the winding runway it hardly showed; distances proposed). A
+-- camera going from the hub onto the runway changes from one to the other over RUNWAY_FOG_BLEND studs.
+ZoneMoods.RUNWAY_FOG_START = 120
+ZoneMoods.RUNWAY_FOG_END = 650
+ZoneMoods.RUNWAY_FOG_BLEND = 160
 
 -- The Ocean's water: how high its surface is above the runway (above its towering banks), how far inside the zone's
 -- ends its walls of water stand, and how far past the runway's edges it reaches on each side.
@@ -50,11 +58,13 @@ ZoneMoods.UNDERWATER = {
 	exposure = 0,
 } :: Mood
 
+-- The Snow's and the Volcano's fog are at least as close as the rest of the runway's (26 Nov 2026; they were 240-1400
+-- and 140-1000, set beside the old, lighter fog).
 ZoneMoods.SNOW = {
 	name = "Snow",
 	fog = { 210, 224, 240 },
-	fogStart = 240,
-	fogEnd = 1400,
+	fogStart = 120,
+	fogEnd = 650,
 	tint = { 234, 240, 255 },
 	exposure = -0.45,
 } :: Mood
@@ -64,8 +74,8 @@ ZoneMoods.SNOW = {
 ZoneMoods.HAZE = {
 	name = "Haze",
 	fog = { 148, 104, 92 },
-	fogStart = 140,
-	fogEnd = 1000,
+	fogStart = 90,
+	fogEnd = 560,
 	tint = { 255, 226, 210 },
 	exposure = -0.5,
 } :: Mood
@@ -93,6 +103,14 @@ local BY_ZONE = {
 local function ramp(distance: number, width: number): number
 	local t = math.clamp(distance / width, 0, 1)
 	return t * t * (3 - 2 * t)
+end
+
+-- Where the fog starts and ends, in studs from a camera `z` down the runway, before any zone's mood: the hub's
+-- (FOG_*) behind the start of the runway, the runway's (RUNWAY_FOG_*) once RUNWAY_FOG_BLEND studs down it.
+function ZoneMoods.baseFog(z: number): (number, number)
+	local weight = ramp(z, ZoneMoods.RUNWAY_FOG_BLEND)
+	return ZoneMoods.FOG_START + (ZoneMoods.RUNWAY_FOG_START - ZoneMoods.FOG_START) * weight,
+		ZoneMoods.FOG_END + (ZoneMoods.RUNWAY_FOG_END - ZoneMoods.FOG_END) * weight
 end
 
 -- Where the Ocean's water is: from `startZ` to `endZ` down the runway (between its walls of water).

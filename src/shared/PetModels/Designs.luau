@@ -8,7 +8,8 @@
 -- Every pet in the game is drawn in the chunky style of the big glowing showpieces of other Roblox games: chunky
 -- blocks turned to follow curves rather than voxels, with segmented necks and tails, belly plates, glowing fins,
 -- bands and trims (the toolkit is PetModels/Segmented, what the creatures share is in PetModels/Common). One file a
--- zone beside this one (Forest, Desert, Snow, Jungle, Ocean, Volcano and Prehistoric .luau), merged in below.
+-- zone beside this one (Forest, Desert, Snow, Jungle, Ocean, Volcano and Prehistoric .luau), and the Golem Egg's own
+-- golems in Golems.luau, merged in below.
 
 local Kit = require(script.Parent.Kit)
 
@@ -23,6 +24,7 @@ for _, zone in
 		require(script.Parent.Ocean),
 		require(script.Parent.Volcano),
 		require(script.Parent.Prehistoric),
+		require(script.Parent.Golems),
 	} :: { { [string]: Kit.Design } }
 do
 	for kind, design in zone do

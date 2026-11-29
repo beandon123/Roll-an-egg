@@ -80,6 +80,11 @@ Original theme, art, and creatures.
           the runway ahead fading into pale light; a soft blue at night. Pushed back to 260 studs, gone by 1,500,
           so the hub and its cliffs stay crisp like the owner's newer references (23 Nov 2026, built; the numbers
           are proposed. It was 80 and 900, thinned from 40 and 600 on 21 Nov 2026)
+        - [x] The fog shows again on the runway (decided 26 Nov 2026: the owner found it "has either been reduced or
+              isnt active anymore"; it was on, but from 260 to 1,500 studs it hardly showed on the winding runway, and
+              ended past the 1,024 studs a device loads). The hub keeps its light fog; out on the runway it closes in,
+              from 120 studs, lost in it by 650, changing over the first 160 studs past the start. The Snow's fog
+              matches the runway's and the Volcano's haze is closer still (90 to 560). Built; distances proposed
     - [ ] Natural, fairly large gaps in the walls (decided), now open over a deep chasm with no railing (decided 25
           Nov 2026: falling off kills, see Death below; built; they looked out over a valley with a low railing
           across). Steering an egg into a bank bounces it back, costing stamina and slowing it for a moment (built)
@@ -97,6 +102,12 @@ Original theme, art, and creatures.
     - [ ] Eggs appear on the ground at the start of their zone (no drop from above), roll straight down the strip,
           and leave a thick dust cloud behind them (decided: thicker and more obvious, built); they never leave the
           ground, except for one small bounce before cracking (decided)
+    - [x] The cloud follows each zone's theme, is a bit more visible, and scales with the egg's size (decided 27 Nov
+          2026: "dust and bubbles for ocean, white snow dust for snow area etc."; built, `Shared/EggDust`). A cloud
+          and bits for each zone: earth and leaves (Forest), sand and grains (Desert), white powder and snow clumps
+          (Snow), sand and fluttering leaves (Jungle), silt and rising bubbles (Ocean), grey ash and glowing embers
+          (Volcano), dirt and pebbles (Prehistoric). The looks, how solid the cloud is, the particle caps (110 and 60
+          a second), the radius-2 floor for tiny eggs and how far off it shows are proposed
 - [ ] 8 eggs per zone, one per pet (decided). Deeper zones start at a higher rarity (decided):
     - [ ] Forest: 2 Common, 2 Uncommon, Rare, Epic, Legendary, Mythic
     - [ ] Desert: Common, 2 Uncommon, Rare, Epic, Legendary, 2 Mythic
@@ -135,7 +146,8 @@ Original theme, art, and creatures.
               luck counts as x1.5 and x4 as x2.5 (decided 22 Nov 2026). A test keeps every rare rarity, even at the
               strongest luck, rarer than the one before it at normal luck
         - [ ] Divine: the numbers are in the config, waiting for the rarity and its eggs (exceptionally rare)
-    - [ ] Rolling eggs leave a thick cloud of dust in their wake (decided)
+    - [ ] Rolling eggs leave a thick cloud of dust in their wake (decided), themed for each zone and as big as the
+          egg (decided 27 Nov 2026, built; see above)
 - [ ] Egg lifecycle
     - [ ] Never jumped on: fades out a quarter of the way into the next zone (decided); a ridden egg rolls on past
           that line and fades once its rider leaves it
@@ -148,7 +160,9 @@ Original theme, art, and creatures.
           every riderless egg does the same before the runway closes; slowly at first (3 blinks a second), faster and
           faster to 9. Only eggs within 500 studs of the camera flicker; further off they just fade (proposed)
 - [ ] Rarities: Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret, Eternal (decided) + Titan Egg (event) + Robux egg
-    - [ ] Rarer eggs are bigger and need more stamina (decided)
+    - [x] Rarer eggs are bigger and need more stamina (decided). An egg's size comes from its weight, and rarer eggs
+          are a bit bigger on top of that (decided 27 Nov 2026: "rarer eggs should be a bit bigger on top of weight";
+          built: x1 Common up to x1.4 Eternal, proposed). See Weights below
     - [ ] Readable from a distance: zone-themed shell + rarity color/glow/particles + size; icon/shape for colorblind players
     - [ ] Secret and Eternal pets show as "???" in the collection book until hatched (proposed)
     - [ ] On-screen message for every player when a Secret or Eternal egg spawns, saying what and where: just
@@ -157,7 +171,8 @@ Original theme, art, and creatures.
           the screen, up for 5 s, each new one on a line beneath any still up (decided, built: the time it spawned is
           no longer shown), with a sparkle sound so the whole server notices (decided, built)
 
-First-pass egg tuning by rarity (same in every zone; adjust in playtests):
+First-pass egg tuning by rarity (same in every zone; adjust in playtests). The Size column is no longer used: an
+egg's size comes from its weight since 26 Nov 2026 (see Weights):
 
     Rarity     Size   Claim time  Roll speed  Pet speed (Forest -> Prehistoric)  Duel (beats @ tempo)
     Common     1.0x   5 s         44 st/s     48 -> 85 st/s                      6 @ 90 bpm
@@ -377,7 +392,8 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [ ] The egg always hatches that species (decided), with the rolled variant and size; it takes that rarity's
           hatch time and its result stays hidden ("?") until it hatches (proposed)
     - [ ] Not switched on yet: the rules are in `Logic/Fuse` (tested) and the machine's panel explains them; fusing
-          needs pet sizes first (below)
+          needs pet sizes first (below). Pets now have sizes: their weights' names (built 26 Nov 2026, see Weights).
+          How a fused pet's weight is worked out (for example, a weight within the size it grows to) is not decided
 
 ### Training Stick (decided; built)
 - [ ] Every player has a training stick in front of their plot, like the owner's reference "machine" (decided): they
@@ -449,6 +465,19 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
 - [ ] Obstacle tiers (decided: no hazard on the runway kills, they only slow you or drain stamina): Bump (lose a
       little stamina + wobble) / Crash (lose more stamina, and the egg slows for a moment) / Slow (lava and tar: the
       egg slows for longer, a little stamina lost; players riding a pet wade through slowly) (built)
+    - [x] Running into an obstacle slows anyone and costs stamina, on an egg or on a pet, and the obstacle shakes and
+          then disappears (decided 26 Nov 2026: "they temporarily should slow anyone and take a hit to the players
+          stamina that run into them, they should also shake and then disappear after being hit, regardless whether
+          on an egg or riding a pet"; built). Every tier slows now, a Bump too (0.6 s, proposed). The egg rolls on
+          through it, slowed, instead of being knocked aside
+    - [x] Mud, lava and tar pools shake and disappear when hit too, like every other obstacle (decided 26 Nov 2026:
+          "Pools vanish too"; built)
+    - [x] A knocked obstacle shakes for 0.45 s, sinks into the ground in a puff of dust as it fades over 0.35 s, is gone
+          for everyone, and rises back 30 s after the hit (built; the times proposed). Out of everyone's way from the
+          hit until it is back
+    - [x] Obstacles are solid to nobody, so a pet never climbs onto one or is launched into the air off one (the
+          owner saw pets "go right over them, sometimes even being launched in the air", 26 Nov 2026; built). The
+          rules spot every hit instead
     - [ ] Zone-themed obstacles fitting each zone's terrain (decided), in rows across the runway, every row
           leaving a gap for the biggest egg; eggs without a rider steer round them on their own. Built so far:
           Forest: fallen logs, stumps, bushes, toadstools (Bump), boulders, trees, giant stumps, rock outcrops (Crash);
@@ -514,31 +543,90 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
       tutorial eggs and players still in the tutorial can't be challenged
 - [ ] Server announcements: "Alex stole a Legendary egg from Sam!"
 
+### Weights (decided 26 Nov 2026; built)
+
+The owner: "Create pet sizes, make it so pets can range from 100 kg to 999,000,000 kg ... The Largest of eggs,
+Titanic eggs, would only spawn during the titanic egg event ... from 50 million kg up to the max of 99 million kg".
+Numbers in `Config/Weights.luau`, worked out by `Shared/Weight.luau`.
+
+- [x] Every egg weighs something, and the pet that hatches from it keeps that weight (decided; built)
+- [x] Heaviest: 99 million kg (decided 27 Nov 2026: "Keep max weight 99 million"; built)
+- [x] Runway eggs weigh 100 kg to 49,999,999 kg (decided; built); Titanic ones (50 million to 99 million kg) only
+      come from the Titanic egg event (decided; the event is not built)
+- [x] Very small and very large eggs much rarer than the average egg, which is 10,000 kg to 1 million kg, and 1 million
+      rarer than 10,000 (decided; built). Odds (proposed): Tiny (100-999 kg) 3%, Small (1K-9.9K) 17%, Normal
+      (10K-99.9K) 45%, Big (100K-999K) 28%, Huge (1M-4.9M) 5.5%, Giant (5M-19.9M) 1.2%, Colossal (20M-49.9M) 0.3%;
+      within each, any weight as likely as any other along the scale. Half of all eggs are under 50,000 kg, the
+      typical weight, where an egg and its pet are as they were before weights
+- [x] Eggs from about half the size of a player at the smallest to many times the size of a player (decided; built):
+      1.3 studs radius at 100 kg (2.6 across) to 17 at 50 million kg (34 across, about 7 players) and 24 for the
+      heaviest Titanic egg (48 across, about 10 players), for a Common egg (sizes proposed). Rarer eggs a bit bigger on
+      top (decided 27 Nov 2026; built): x1.05 Uncommon, x1.1 Rare, x1.15 Epic, x1.2 Legendary, x1.25 Mythic, x1.3
+      Secret, x1.4 Eternal (proposed; `size` in `Config/Rarities`)
+- [x] The heavier the egg, the more stamina it needs to ride and claim it, within the zone's stamina range (decided;
+      built): its rarity's requirement times x0.5 at 100 kg, x1 at 50,000 kg, x1.4 at 1 million and x2.2 at 50
+      million (proposed), never less than the zone's easiest egg needs nor more than the next zone's easiest
+      (proposed reading of "within the zone's stamina range"; the last zone: 1.5 times its hardest). Riding drains it
+      faster to match, and it sells for half its requirement, so heavier eggs sell for more
+- [x] Very large eggs trample obstacles instead of steering round them or being slowed (decided; built): from 5
+      million kg, Giant and up (proposed). They roll straight through obstacles, knocking each flat, ridden or not;
+      their rider is not slowed and loses no stamina. (Pets that heavy trampled too, until 27 Nov 2026: see below)
+- [x] Pets trample obstacles around their size or smaller (decided 27 Nov 2026: "Make it so pets can trample any
+      obstacle that is around their size or smaller, any obstacles bigger, would have the normal effect it would on
+      pets, so this means the largest of obstacles, such as the giant trees in prehistoric, would not have any pets
+      large enough to trample them"; built). Size is bulk (cube root of width x length x height), measured from every
+      obstacle kind's model and every pet's drawn size; "around" is up to 1.2 times the pet's bulk (proposed). A
+      trampled obstacle is knocked flat, the pet not slowed, no stamina lost. Giant trees are never trampled. This
+      replaced pets trampling everything from 5 million kg
+- [x] Pets drawn at their weight's size, a slide on a scale (decided; built): the Lunar Dragon about the size of a
+      player at 100 kg (5 studs tall, 14 long) and as large or larger than a fully upgraded pen at the top. The
+      biggest pets at least 50% larger than first built (decided 27 Nov 2026: "the largest of pets at 99million kg
+      should be at least 50% larger at max"; built: 217 studs long at 99 million kg, was 144; the pen is 140 by 84). Every pet follows the same slide, keeping a little of its
+      own build so dragons stay bigger than bunnies of the same weight (proposed: `PET_BULK`, `PET_OWN_BUILD`). So a
+      typical (50,000 kg) Bunny is drawn bigger than before (15 studs tall, was 6) and a typical Lunar Dragon smaller
+      (48 studs long, was 94)
+- [x] Pets grow evenly from the lightest to the heaviest (decided 28 Nov 2026: after the top was made bigger, the
+      sizes below it were "too small now, scale them up to match the size progression up to their max sizes, to make
+      it look more cohesive"; built): one even curve from 100 kg (unchanged, about a player) to 99 million kg
+      (unchanged, 217 studs long for the Lunar Dragon), each tenfold weight drawing a pet about 58% bigger. An average
+      pet's bulk: 4.2 at 100 kg, 14.5 at 50,000, 26 at 1 million, 58 at 50 million, 66 at 99 million (was 4.2, 9, 14,
+      34, 66)
+- [x] Heavier pets earn more dollars a second (decided; built): x0.5 at 100 kg, x1 at 50,000 kg, x2 at 1 million, x6
+      at 50 million, x10 at 99 million (proposed)
+- [x] Heavier pets cost more stamina to ride: x0.5 at 100 kg up to x5 at 99 million (proposed; built), as the sizes did
+- [x] Where it shows (built; proposed): on each runway egg's label (orange for an egg that tramples), the Eggs and Pets
+      tabs, the pen's hatching countdowns, the "hatched!" message; eggs hatching in a pen drawn bigger or smaller
+      with their weight but never too big for their bed; the Sell stall sells the lightest first; holding an egg
+      puts down the heaviest of that kind first; pack pets weigh 1 million kg
+- [x] Saves from before weights: each egg and pet is given a weight rolled like a runway egg's from its id (proposed;
+      built)
+- [x] Admin panel: a Weight picker on the Eggs and Pets tabs (Random, 100 kg, 10K, 1M, 10M, 50M, 99M) for dropping,
+      giving and spawning (built)
+
 ### Pets
 - [ ] Each pet: species, zone, rarity, mutation (called a variant in the code), size, Income/sec, Mount Speed
     - [x] Mutations (decided 21 Nov 2026; built): a hatching pet may come out Gold (8%, x1.5), Diamond (4%, x3) or
           Rainbow (1%, x10), each a little faster to ride; Rainbow runs through every colour from tail to head like
           the owner's reference (teal, blue, purple, red, green head). Odds and worth decided too. Silver was removed
           (decided 21 Nov 2026): saved Silver pets turn Gold
-    - [x] Pack-only mutations (built 21 Nov 2026; proposed): Molten (black obsidian, its pale markings glowing like
-          lava, shedding embers) and Crystal (see-through cyan glass, sparkling), each x10 and the fastest to ride;
+    - [x] Pack-only mutations (built 21 Nov 2026; proposed): Molten and Crystal, each x10 and the fastest to ride;
           they never hatch, they only come with the shop's packs
-    - [ ] Sizes, smallest first (decided): Tiny, Small, Normal, Big, Huge, Giant, Colossal, Titanic
-    - [ ] Every hatch rolls a size; the bigger the size, the lower its chance (decided); first-pass odds (proposed;
-          in `Config/PetTraits`, not rolled on hatch yet):
-
-          Size       Runway egg   Titan Egg
-          Tiny       40%          30%
-          Small      28%          25%
-          Normal     18%          20%
-          Big        8%           12%
-          Huge       4%           7%
-          Giant      1.5%         3.5%
-          Colossal   0.5%         1.5%
-          Titanic    -            1%
-
-    - [ ] Titanic pets come only from Titan Eggs and the fuse machine (decided)
-    - [ ] Bigger pets are drawn bigger and earn more (proposed; multipliers set during economy tuning)
+        - [x] Crystal shelved (decided 27 Nov 2026: "Shelve crystal mutation, focus on molten mutation"; built):
+              nothing gives it, the admin panel leaves it out, a pet that has it keeps it and is still drawn as
+              see-through cyan glass. The Super Pack's Mantis Empress is Molten in its place (decided 27 Nov 2026)
+        - [x] Molten redrawn after the owner's reference pictures of another game's molten triceratops beside its
+              normal one (decided 27 Nov 2026; built): the same pet with its hide jet black, its darker stripes and
+              bands glowing hot red, its other details (horns, claws, frill, spikes, trim, toes) glowing orange to
+              gold, what already glowed burning brightest gold-yellow, embers rising off it and its aura turned to
+              fire, and no light of its own so the black stays black (its halo is the glow blooming). Worked out for
+              every pet from its colours (`PetVariants.plan`); how much of each turns black (three quarters by
+              volume) is proposed
+    - [x] Sizes, smallest first (decided): Tiny, Small, Normal, Big, Huge, Giant, Colossal, Titanic. Now the names of
+          weights (built 26 Nov 2026): see Weights below. The old per-size hatch odds (40% Tiny ... 1% Titanic) are
+          replaced by the weight rolls
+    - [ ] Titanic pets come only from Titan Eggs and the fuse machine (decided); Titanic weights (50M to 99M kg) only
+          from the Titanic egg event (decided 26 Nov 2026)
+    - [x] Bigger (heavier) pets are drawn bigger and earn more (decided 26 Nov 2026; built): see Weights below
     - [ ] Each zone's pets out-earn the zone before it (a new zone's Commons roughly match the previous zone's best)
 - [ ] Mounts: equip one pet as your active mount; summon/unsummon from the HUD (built: Ride on a pet's card, then a
       RIDE button under the tabs). Getting off is done with the jump button (decided 23 Nov 2026; built: no Get Off
@@ -547,10 +635,27 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [ ] Riding a pet costs stamina (decided): stamina decides how long you can ride, and the pet bucks you off when
           it runs out
         - [x] The cost scales with the pet's rarity and size (decided 23 Nov 2026; built; numbers proposed): 5 a
-              second for a Normal-sized Common, times 1 / 1.5 / 2 / 3 / 4 / 6 / 8 / 10 from Common to Eternal, times
-              0.5 / 0.75 / 1 / 1.5 / 2 / 3 / 4 / 5 from Tiny to Titanic (an Eternal Titanic: 250 a second). Pets do
-              not have sizes yet, so every pet counts as Normal for now. Too tired to get on with less than 2 seconds'
-              riding left (10 stamina for a Common). The pet's card shows what it costs
+              second for a Common of a typical weight (50,000 kg), times 1 / 1.5 / 2 / 3 / 4 / 6 / 8 / 10 from Common to
+              Eternal, times x0.5 at 100 kg up to x5 at 99 million kg for its weight (built 26 Nov 2026, replacing
+              x0.5 to x5 from Tiny to Titanic; an Eternal of 99 million kg: 250 a second). Too tired to get on with
+              less than 2 seconds' riding left (10 stamina for a typical Common). The pet's card shows what it costs
+    - [x] Riders sit in a saddle and move with their pet (decided 27 Nov 2026; built): the owner found riders
+          clipping under a big Leviathan or Kraken and not following the Kraken's head, and asked for every pet to be
+          ridden "with a sort of saddle". A ridden pet wears one (a blanket in its rarity's colour, trimmed in gold, a
+          leather seat with a high back and a horn; proposed look), welded to the limb its rider sits on, and the rider's
+          body moves and turns with that limb every frame
+    - [x] Every pet runs flat out (or flies low) out of its pen, ridden or running on down the runway (decided 27 Nov
+          2026, the owner: "akin to flying or running fast"; built: a Run for every skeleton, a HopRun for hoppers and
+          a CrawlRun for the centipede; winged pets and dragons fly low with their rider)
+    - [x] Some pets run their own way (decided 28 Nov 2026, the owner, after looking through every pet's run: the
+          Brachiosaurus "runs with its legs too much, should be more of a stomp", the same for the Molten Rhino and
+          Woolly Mammoth; the Obsidian Goat and Blaze Stallion "should be more of a gallop"; the Lunar Dragon "should
+          fly gracefully and nimbly, not just hover"; the Leviathan "hardly looks like it's swimming"). Built: a design
+          picks its run (`run`); the three heavy pets stomp along in a hurry (HeavyRun), the stallion and goat gallop
+          with their feet landing one after another and a gathered leap (GallopRun), the Lunar Dragon flies with a wave
+          rippling down its body as it swoops, swerves and banks (FlyRun), and the serpents' Run (now only the
+          Leviathan's) sweeps and rolls its coils much harder. The owner approved all six on the pet moves page (28 Nov
+          2026: "looks good"); not yet checked in a Studio play test
     - [x] Pets ride onto the runway (decided 23 Nov 2026, replacing "pets stay off the runway"; built): see
           Riding & Claiming. A pet only comes out off the runway (proposed: so it cannot catch a player who missed a
           leap, which is what revives are for), and getting on an egg sends it away until you ride it again
@@ -563,17 +668,22 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           when it bucks them off at the hub, or they get on their training stick
     - [x] Each device moves a left pet on from when, where and how it was left (Shared/LeftPet); the rider's own
           device lets go of it the moment they jump
-    - [ ] Pets running into obstacles (decided 23 Nov 2026; not built, waiting for the owner's obstacle redesign):
-          the obstacle hit fades out slowly, and the rider loses stamina and is slowed down for a moment. For now
-          pets pass obstacles with nothing happening: only eggs check for hits, and a big pet holds its rider up
-          above most of them (the owner noticed it on the Lava Dragon)
+    - [x] Pets running into obstacles (decided 23 Nov 2026, confirmed 26 Nov 2026; built): the rider loses stamina and
+          is slowed down for a moment, and the obstacle shakes and goes. The pet is slowed to 40% for the tier's time,
+          and a hit costs the tier's share of 12 seconds of riding that pet (proposed: a Crash is 2.4 seconds' worth, 12
+          stamina on a Common pet); with none left, the pet bucks its rider off. The pet hits with its body (60% of
+          its size each way, proposed)
     - [x] Mythic pets run 50% faster, Secret 75% and Eternal 100% (decided 23 Nov 2026; built): on top of the 20%
           over an egg of their rarity, so 108, 137 and 168 studs a second
     - [ ] The mounted pet keeps earning while you ride it (decided)
 - [ ] Starter pet (a Forest Common) given during the tutorial so new players learn mounting early
 - [ ] 8 pets per zone (decided), one per egg, themed to their zone, more fantastic deeper down -> 40 core pets at
       launch; more zones and pets added later (decided)
-- [ ] 1 Robux egg with 5 unique pets on top of the core set (decided) -> 45 pets at launch; event pets later
+- [ ] 1 Robux egg on top of the core set (decided), event pets later. It is the **Golem Egg** (decided 26 Nov 2026):
+      golems only, 6 pets in it (decided: was 5): 1 Legendary, 1 Mythic, 2 Secret, 1 Eternal and 1 Divine. The golems
+      left the zones for it (the Lava Golem and the Jade Temple Guardian, then the Treant on 27 Nov 2026) and the
+      zones got new pets in their places (below). Its candidates are in
+      `src/shared/Config/GolemEgg.luau` until the owner picks the six (see the roster below)
 - [ ] All pets rideable, built on ~7 shared skeletons (four-legged, two-legged, winged, low-slung, many-legged,
       floating/swimming for Ocean pets, special) so animations are reused
 - [ ] Sell pets for dollars (built)
@@ -586,22 +696,114 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 `src/shared/Config/Zones.luau`:
 
     1 Forest:   Common: Squirrel, Bunny | Uncommon: Hedgehog, Fox | Rare: Owl | Epic: Bear
-                Legendary: Moss Stag | Mythic: Treant
+                Legendary: Moss Stag | Mythic: Toadstool King (decided 27 Nov 2026, built: in the Treant's place)
     2 Desert:   Common: Fennec Fox | Uncommon: Armadillo, Horned Lizard | Rare: Camel | Epic: Giant Scorpion
-                Legendary: Pharaoh Jackal | Mythic: Sphinx, Golden Scarab
+                Legendary: Pharaoh Jackal | Mythic: Golden Scarab, Sphinx (decided 26 Nov 2026: in that order, the
+                Sphinx the last, top egg; both still Mythic, equally likely)
     3 Snow:     Uncommon: Snow Hare, Arctic Fox | Rare: Reindeer | Epic: Frost Wolf | Legendary: Sabertooth Cat
                 Mythic: Aurora Owl, Woolly Mammoth | Secret: Yeti
-    4 Ocean:    Rare: Sea Turtle, Dolphin | Epic: Manta Ray, Great Shark | Legendary: Narwhal | Mythic: Hippocampus
-                Secret: Kraken, Leviathan
-    5 Volcano:  Rare: Obsidian Goat | Epic: Cinder Boar | Legendary: Volcano Tortoise, Fire Salamander
-                Mythic: Chimera, Lava Golem | Secret: Cerberus | Eternal: Lava Dragon
-    6 Prehistoric: Epic: Velociraptor, Pteranodon | Legendary: Triceratops, Stegosaurus
+    4 Jungle:   Uncommon: Poison Dart Frog | Rare: Giant Leafcutter Ant | Epic: Giant Centipede
+                Legendary: Hercules Beetle | Mythic: Titan Anaconda | Secret: Mantis Empress
+                Eternal: Vine Hydra, Eclipse Jaguar (decided 26 Nov 2026, built: in the Jade Temple Guardian's place)
+    5 Ocean:    Rare: Sea Turtle, Dolphin | Epic: Manta Ray, Great Shark | Legendary: Narwhal | Mythic: Hippocampus
+                Secret: Kraken, Leviathan (decided 27 Nov 2026: keep its design, but it was too like the Lunar
+                Dragon, so add to it as a sea creature of the abyss; a redraw as an anglerfish-eel was turned down.
+                Built: a glowing anglerfish's lure over its snout, glowing gill slits on its neck, glowing dots along
+                its belly, and barnacles, coral and kelp on its coils; the additions are proposed. Then (decided 28 Nov
+                2026) its violet side lights turned sea green, and its aura's violet sparks too)
+    6 Volcano:  Rare: Obsidian Goat | Epic: Blaze Stallion | Legendary: Volcano Tortoise, Fire Salamander
+                Mythic: Chimera, Molten Rhino | Secret: Cerberus | Eternal: Lava Dragon (decided 26 Nov 2026, built:
+                the Molten Rhino in the Lava Golem's place, the Blaze Stallion in the Cinder Boar's; the owner said
+                the Stallion could replace "either the boar or goat", and the Boar went as the Rhino is a horned
+                charger like it, proposed)
+    7 Prehistoric: Epic: Velociraptor, Pteranodon | Legendary: Triceratops, Stegosaurus
                 Mythic: Brachiosaurus (decided) | Secret: T-Rex (decided) | Eternal: Mosasaurus, Lunar Dragon (decided)
 
     Shelved for now (designed, out of the game): Frost Dragon and Magma Dragon (decided), plus the Hermit Crab,
     Fire Salamander (old Common egg), and Magma Toad eggs, whose rarities those zones no longer drop, and the
     King Crab egg (replaced by the Great Shark). The Eternal Phoenix egg (replaced by the Lava Dragon) was shelved
-    too, until it was deleted with its pet (23 Nov 2026).
+    too, until it was deleted with its pet (23 Nov 2026). Shelved 26 Nov 2026: the Cinder Boar and its egg, and the
+    Lava Golem's and Jade Guardian's eggs (their pets are the Golem Egg's). Shelved 27 Nov 2026: the Treant's egg
+    (its pet is the Golem Egg's, and the Toadstool King took its place). Players keep pets they already hatched; an
+    unhatched egg of one of the four becomes the egg that took its place (built).
+
+    Golem Egg (Robux only; `Config/GolemEgg.luau`): the candidates, each at its proposed rarity, side by side until
+    the owner picks six (1 Legendary, 1 Mythic, 2 Secret, 1 Eternal, 1 Divine, decided). All built 26 Nov 2026 except
+    as noted; the eight new ones were the owner's picks from ideas offered, built in `PetModels/Golems.luau`:
+                Legendary: Sandstone Golem | Mythic: Clockwork Golem, Coral Golem, Lava Golem
+                Secret: Glacier Golem, Storm Golem | Eternal: Fortress Golem, Jade Temple Guardian, Moon Golem
+                Divine (meant to be): Celestial Golem, Eternal until the game has a Divine rarity
+                The Treant joins once the Forest has another Mythic (decided: it stays in the Forest till then; the
+                Toadstool King took its place on 27 Nov 2026)
+    Buying and hatching the Golem Egg, its odds and its own egg model are not built yet; for now the admin panel's
+    Pets tab can spawn the golems and stand them in rows (Golem Egg button).
+    Redesigned the same day (decided 26 Nov 2026): the owner asked for golems "more stylized and unique", sent
+    reference pictures of golems, and said they "do not have to follow the lava golem's build". The Glacier, Storm,
+    Moon, Coral and Celestial Golems and the Jade Temple Guardian were remade, each with a shape of its own (built: a
+    crown of ice shards; one great boulder of a head with a mouth of lightning; rough piled moon rocks; a knuckle-walker
+    carrying a reef; crescent blades rising from its back; a pagoda roof with boulder flails). The Fortress, Sandstone
+    and Clockwork Golems were kept ("do this well"), and the Lava Golem and Treant were to stay as they were. Then
+    (decided 26 Nov 2026): "remake fortress, sandstone, and clockwork, make an alternate treant and lava golem as
+    well". Built: the Sandstone with a face carved in its chest and great horns on its shoulders; the Fortress a castle
+    whose keep is its face (arrow-slit eyes, a gate for a mouth); the Clockwork with a clock face in its chest and a
+    huge cog behind its shoulders; and new looks for the Treant (a squat ancient tree with a leafy crown round its
+    rider) and the Lava Golem (obsidian, an erupting volcano on its back), drawn beside the originals to compare in
+    the admin panel. The owner picks one look for each (open).
+    Then (decided 26-27 Nov 2026): "remove the new treant golem, jade temple guardian, celestial golem, redo glacier
+    golem to look like its entirely ice rather than just crystals on its back, add more to the coral golem to make it
+    more obvious its ocean related, make sandstone golem into a sand golem, and make the gears on the back of the
+    clockwork golem less clunky and more detailed". Built: the Treant's new look deleted (the Treant keeps its own);
+    the Jade Temple Guardian and Celestial Golem taken out of the Golem Egg and shelved, not deleted (players who had a
+    Jade Temple Guardian keep it; proposed); the Glacier Golem made all of ice; the Coral Golem given sea-green stone,
+    scallop-shell shoulders, seaweed, urchins, a crab, a starfish, a ring of water with fish and dripping water; the
+    Sandstone Golem replaced by a Sand Golem of heaped sand pouring from its fists and mouth; the Clockwork's back gears
+    redrawn open and finely detailed, three of them meshing. The egg now has 8 candidates and none meant to be the
+    Divine one (open: the owner to say which golem, new or existing, should be Divine).
+    Then (decided 27 Nov 2026): "use the new lava golem design as the actual lava golem, and reuse the old lava golem
+    design for a different type of golem". Built: the new look (obsidian, an erupting volcano on its back) is now the
+    Lava Golem (`LavaGolem`; players who have one see it drawn the new way). Its old shape was first made an Amethyst
+    Golem; the owner asked for another kind and, offered a Rune, Toxic, Gold or Mossy Ruins Golem, said "try both rune
+    and mossy ruins golem" (decided 27 Nov 2026). Built: both on the old shape (`slabGolem`), the Amethyst Golem
+    dropped. The Rune Golem: grey-blue stone, blue light, runestones with glowing runes, a ring of light round a
+    rune-stone heart, a belt of light. The Mossy Ruins Golem: weathered temple stone, moss on top, a soft green glow,
+    carved columns in its chest, a frieze, vines, ferns, flowers and mushrooms, a carved face. Open: whether to keep
+    both or one. Their rarities (both Legendary for now) are proposed: the owner said every golem's rarity will likely
+    change and it doesn't matter yet. The egg had 10 candidates then.
+    The six (decided 27 Nov 2026): "keep the mossy ruins golem, remove sand, rune, moon, storm, and glacier. Turn
+    fortress into divine, clockwork into eternal, mossy ruins and lava golem into secrets, and coral and treant into
+    mythics". Built:
+                Mythic: Coral Golem, Treant | Secret: Mossy Ruins Golem, Lava Golem | Eternal: Clockwork Golem
+                Divine: Fortress Golem
+    So the egg is two Mythic, two Secret, one Eternal and one Divine, no Legendary (it was to be one Legendary and one
+    Mythic). The game has no Divine rarity yet: the Fortress Golem is Eternal until it does (`meant = "Divine"` in
+    `Config/GolemEgg.luau`). The Treant is in the egg; the Forest hatched it too until it had another Mythic to take
+    its place (decided 26 Nov 2026). The Sand, Rune, Moon, Storm and Glacier Golems are shelved, not deleted (proposed:
+    the project keeps retired pets; nobody can own one yet, so they could be deleted outright if the owner prefers).
+    The Forest's new Mythic (decided 27 Nov 2026): offered a Glade Unicorn, Grove Dragon, Toadstool King, Bloom Lion
+    and Moonwing Moth, the owner picked the **Toadstool King**. Built: a huge, round, warty olive toad (the low-slung
+    skeleton, hopping like the Poison Dart Frog) with a cream belly, a wide grin, glowing golden eyes under sleepy lids,
+    a crown of golden toadstools set with glowing jewels round a glowing toadstool, and toadstools of every size all
+    over it (red spotted white on its back, haunches and rump, little glowing teal ones down its flanks, bracket fungus
+    and moss between them); its rider sits on the broad spotted cap of a great toadstool in the middle of its back. Its
+    egg is a toad face with golden eyes, a grin and a little crown. So the Treant is only the Golem Egg's now (its
+    drawing moved to `PetModels/Golems.luau`), its egg is shelved, players keep their Treants, and an unhatched Treant
+    egg becomes a Toadstool King egg. Then (decided 27 Nov 2026) the owner found its first skin, tiles of olive with
+    dark seams, looked like plates, and asked for bumpy skin that looks like skin: it is now smooth and rounded all
+    over (body, head, haunches, rump and legs), mottled with darker blotches and covered in raised warts, each darker
+    or tan at its base with a pale tip, and its rider's toadstool cap is smooth too. The owner also asked to rename
+    both eggs, the Owl's Toadstool Egg and the Toadstool King Egg, whose names were too close: they are the
+    **Mushroom Egg** and the **Crowned Toad Egg** (proposed names; the eggs' kinds stay `Toadstool` and
+    `ToadstoolKing`, so saves keep them). Then (decided 28 Nov 2026) the owner still did not like it and asked for "a
+    large brownish greenish toad without all the warts and mushrooms", to "scale those back hard", keep a crown and
+    "make it look cool". Built: the same smooth shape in olive-brown, darker brown over its back, a few dark blotches
+    and a sprinkling of low bumps; fierce glowing golden eyes under heavy brows (the sleepy lids gone), softly glowing
+    glands behind them; its crown kept as it was, a gold chain with a glowing medallion on its chest and gold cuffs on
+    its wrists; only a small red toadstool on each haunch is left of the toadstools (the great toadstool seat, the
+    clusters, the bracket fungus and the moss are gone), and its rider sits in the saddle on its back. Then the owner
+    asked for it to "closely resemble the style of all current pets" (decided 28 Nov 2026): it is drawn in chunky
+    blocks like them (a chain of blocks with a darker top and cream belly plates, a block head, block brows, a row of
+    knobs down each side of its spine), the same colours and features, its chest chain now a gold collar. Its egg is
+    unchanged so far (green, with little toadstools on it; proposed: it could match the new colours).
 
 ### Plot & Pen
 - [ ] 8 plots around the hub; assigned on join, released on leave; plots can't be raided (built: four fenced pens
@@ -708,6 +910,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
     - [ ] Everyone still on at 100% gets a Titan egg that can only hatch pets from that zone,
           with odds tilted toward the zone's rarer pets (decided)
     - [ ] Titan eggs are the only eggs that can hatch Titanic-size pets (decided; see Pets)
+    - [ ] Called the Titanic egg event by the owner (26 Nov 2026): its eggs weigh 50 million to 99 million kg
+          (decided), the heaviest the rarest (proposed; `Weight.rollTitanic` is ready for it, see Weights)
 - [ ] Egg Avalanche: once an hour, one full cycle with 2x eggs in every zone (decided)
 
 ### Social
@@ -716,7 +920,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - [ ] Trading: not planned (decided)
 
 ### Monetization
-- [ ] Robux egg (decided): 1 premium egg with 5 unique pets, bought in the shop, goes straight to inventory
+- [ ] Robux egg (decided): 1 premium egg, the Golem Egg with 6 golems (decided 26 Nov 2026; see the roster), bought
+      in the shop, goes straight to inventory
     - [ ] It never appears on the runway, so a paid egg can't be stolen or cracked
     - [ ] Odds shown before purchase; hidden where PolicyService reports paid random items are restricted
 - [ ] Game passes: VIP (tag + x1.5 dollars), x2 Dollars, +2 egg spots, Auto-Collect, Faster Hatch, Lucky (better Golden/Rainbow
@@ -743,7 +948,9 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 
           Pack         Robux  Pet (own mutation)             Dollars  Max Stamina      Trail    Revives  Luck
           Epic Pack    149    Molten Sabertooth Cat ($6.5K/s) +$250K  x8, forever      Molten   +2       -
-          Super Pack   299    Crystal Mantis Empress ($160K/s) +$1M   x16, forever     Crystal  +3       x2, 15 min
+          Super Pack   299    Molten Mantis Empress ($160K/s)  +$1M   x16, forever     Crystal  +3       x2, 15 min
+
+          (The Super Pack's pet was Crystal until Crystal was shelved, 27 Nov 2026; its Crystal Trail stays.)
 
     - [ ] "Worth" crossed out on each card is what the parts cost in this shop on their own (dollars at the best dollar
           pack's rate, the stamina doublings, revives one at a time, the luck boost; the pet and trail come on top):
@@ -1019,6 +1226,38 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
   timing; duel win rates and grade spread; falls from low stamina; deaths and knock-offs by zone and obstacle
 
 ## Other Notes
+- [ ] Game page art (proposed; drafts built 27 Nov 2026 from the owner's reference screenshots of other games'
+      thumbnails): a square icon and 16:9 thumbnails in the bright, outlined look of popular Roblox thumbnails (a
+      blocky player front and centre with a big expression, a giant subject, sunburst skies), drawn from the
+      game's own eggs and pets by `tools/thumbnails`, in `thumbnails/`
+    - [x] No text in any of them (decided 28 Nov 2026; built): the titles ("ROLL AN EGG!" and the rest) are gone
+    - [x] Made for every size Roblox shows them (decided 28 Nov 2026; built): before you click, the icon shrunk to
+          about 150 × 150 and the thumbnail on a small Home page tile; after, the thumbnail large on the game page.
+          Icons 512 × 512, thumbnails 1920 × 1080 under 3 MB, the main figures in the middle and nothing that matters
+          along the bottom edge, where the player count can sit (Roblox's own guides)
+        - [x] The rider drawn bigger in the main icon and thumbnail, 2.3 times a player's size, so his face reads on
+              small Home page tiles (decided 28 Nov 2026; built)
+    - [x] The main icon and main thumbnail are the player running on top of a huge rolling egg (decided 27 Nov 2026;
+          built), the egg and rider taking up most of the picture (decided; built), with one of the game's coolest
+          pets behind them so it isn't plain (decided; built): a giant T-Rex roaring at the rider from behind the egg
+          (decided 27 Nov 2026, over a Lava Dragon flying behind)
+        - [x] Set in the Prehistoric zone (decided 27 Nov 2026; built): its warm-stone cliffs with fossil bones in
+              them, monkey-puzzle trees, tree ferns and cycads, olive studded ground with dirt patches and the
+              T-Rex's giant footprints, great bones and more eggs rolling in the wide thumbnail
+        - [x] A cooler egg than the Toadstool Egg (decided 27 Nov 2026; built): the Lunar Dragon Egg, the
+              Prehistoric zone's Eternal egg (decided, over the Molten Rhino Egg), turned so its glowing crescent
+              moon lies across the front and its white horns curl out to the left, clear of the T-Rex
+        - [x] No other egg crosses the T-Rex: the square icon has no eggs behind, and in the wide thumbnail they roll
+              in the open ground on the left (built)
+    - [x] The player is the classic Roblox "bacon" avatar that fronts most Roblox thumbnails, not an original
+          character (decided 27 Nov 2026; built): Roblox's own Pal Hair, real mesh and texture, on the classic head,
+          dressed as in the owner's references: a black jacket over a blue shirt, dark green trousers and white shoes
+          (decided; built), with pale skin and a small dark logo on the shirt as the references show (proposed)
+        - [x] A mischievous expression (decided 27 Nov 2026; built): a half-lidded sideways glance, one eyebrow
+              cocked and a lopsided toothy grin, worn in every picture but running from the T-Rex Egg (scared) and
+              the Secret egg (amazed) (proposed: those two)
+    - [ ] The other designs, kept as extras: icons running from a giant T-Rex Egg, a glowing Kraken Egg and riding
+          a Lava Dragon; thumbnails riding a Lava Dragon and the Kraken Egg (proposed)
 - IP: same genre and mechanics as similar Roblox games; all names, art, creatures, map, and UI are original;
   no dinosaurs in the launch roster, so the game stands apart
 - Under-13 compliance: TextService filtering on any player text (e.g., pet nicknames); PolicyService checks;

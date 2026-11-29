@@ -9,7 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 
-local Economy = require(Shared.Config.Economy)
+local EggSpec = require(Shared.EggSpec)
 local Trails = require(Shared.Config.Trails)
 
 local Hatchery = require(script.Parent.Hatchery)
@@ -93,30 +93,48 @@ function Stalls.ownedTrails(data): { string }
 	return owned
 end
 
--- Dollars one egg of this kind sells for (see Config/Economy), or nil if it is not an egg any zone drops.
-function Stalls.eggValue(item: { zone: number, rarity: string }): number?
-	return Economy.eggSellValue(item.zone, item.rarity)
+-- Dollars one egg sells for (half its stamina requirement, so heavier eggs fetch more: Shared/EggSpec.sellValue), or
+-- nil if it is not an egg any zone drops.
+function Stalls.eggValue(item: { zone: number, rarity: string, kg: number? }): number?
+	return EggSpec.sellValue(item.zone, item.rarity, item.kg)
 end
 
--- Sells up to `count` of the player's eggs of one kind (an egg kind from Config/Zones, such as "Acorn"). Eggs
--- already put down in the pen are not for sale. Returns how many were sold and the dollars they made.
+-- Sells up to `count` of the player's eggs of one kind (an egg kind from Config/Zones, such as "Acorn"): the lightest
+-- (cheapest) first, and the newest first among eggs of the same worth. Eggs already put down in the pen are not for
+-- sale. Returns how many were sold and the dollars they made.
 function Stalls.sellEggs(data, kind: string, count: number): (number, number)
 	if count < 1 then
 		return 0, 0
 	end
+	local candidates = {}
+	for index, egg in data.Eggs do
+		local value = Stalls.eggValue(egg)
+		if value and Hatchery.eggKindOf(egg) == kind then
+			table.insert(candidates, { index = index, value = value })
+		end
+	end
+	table.sort(candidates, function(a, b)
+		if a.value ~= b.value then
+			return a.value < b.value
+		end
+		return a.index > b.index
+	end)
+	local chosen = {}
 	local sold, dollars = 0, 0
-	-- Newest first; eggs of one kind are all alike.
-	for index = #data.Eggs, 1, -1 do
+	for _, candidate in candidates do
 		if sold >= count then
 			break
 		end
-		local egg = data.Eggs[index]
-		local value = Stalls.eggValue(egg)
-		if value and Hatchery.eggKindOf(egg) == kind then
-			table.remove(data.Eggs, index)
-			sold += 1
-			dollars += value
-		end
+		table.insert(chosen, candidate.index)
+		sold += 1
+		dollars += candidate.value
+	end
+	-- Taken out from the back, so the places of the rest do not move.
+	table.sort(chosen, function(a, b)
+		return a > b
+	end)
+	for _, index in chosen do
+		table.remove(data.Eggs, index)
 	end
 	data.Dollars += dollars
 	data.Stats.EggsSold = (data.Stats.EggsSold or 0) + sold

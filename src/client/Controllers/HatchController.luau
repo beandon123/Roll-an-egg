@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Load = require(script.Parent.Parent.Load)
 local HatchMath = Load.shared("HatchMath")
 local NumberFormat = Load.shared("NumberFormat")
+local Weight = Load.shared("Weight")
 
 local Panels = require(script.Parent.Parent.Ui.Panels)
 
@@ -85,7 +86,9 @@ local function updateEgg(egg: Model, now: number)
 	local rarity = (egg:GetAttribute("Rarity") or "Common") :: string
 	local placedAt = (egg:GetAttribute("PlacedAt") or now) :: number
 	local bonus = (egg:GetAttribute("Bonus") or 0) :: number
-	title.Text = (egg:GetAttribute("EggName") or "Egg") :: string
+	local name = (egg:GetAttribute("EggName") or "Egg") :: string
+	local kg = egg:GetAttribute("Kg")
+	title.Text = if typeof(kg) == "number" then `{name} ({Weight.format(kg)})` else name
 	title.TextColor3 = Panels.rarityColor(rarity)
 	fill.BackgroundColor3 = Panels.rarityColor(rarity)
 	fill.Size = UDim2.fromScale(HatchMath.progress(placedAt, bonus, rarity, now), 1)

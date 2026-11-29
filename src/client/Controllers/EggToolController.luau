@@ -121,14 +121,16 @@ local function canPlaceAt(spot: Vector3?): (boolean, string?)
 	return true, nil
 end
 
--- One of the player's eggs of a kind (its uid), to put down.
+-- One of the player's eggs of a kind (its uid), to put down: the heaviest (Shared/Weight), whose pet is the biggest.
 local function eggOfKind(kind: string): string?
+	local best, bestKg = nil, -math.huge
 	for _, egg in peek(UiState.eggs) do
-		if egg.kind == kind then
-			return egg.uid
+		local kg = egg.kg or 0
+		if egg.kind == kind and kg > bestKg then
+			best, bestKg = egg.uid, kg
 		end
 	end
-	return nil
+	return best
 end
 
 local function clearGhost()

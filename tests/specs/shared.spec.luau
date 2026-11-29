@@ -1103,5 +1103,27 @@ return function(harness)
 				expect.equal(weight, 0)
 			end
 		end)
+
+		it("keeps the hub's fog light and closes it in out on the runway", function()
+			-- Decided 26 Nov 2026: the owner found the fog "has either been reduced or isnt active anymore". The hub
+			-- stays crisp (decided 23 Nov 2026), and the runway fades ahead into a haze.
+			local hubStart, hubEnd = ZoneMoods.baseFog(-100)
+			expect.equal(hubStart, ZoneMoods.FOG_START)
+			expect.equal(hubEnd, ZoneMoods.FOG_END)
+			local start, finish = ZoneMoods.baseFog(Runway.zoneStartZ(2))
+			expect.equal(start, ZoneMoods.RUNWAY_FOG_START)
+			expect.equal(finish, ZoneMoods.RUNWAY_FOG_END)
+			expect.truthy(finish < hubEnd / 2, "much closer on the runway")
+			-- Thick before the edge of what a device loads (its streaming radius, 1024 studs), so the runway fades
+			-- away rather than stopping short.
+			expect.truthy(finish < 1024, "gone before the map stops loading")
+			-- Changing smoothly from one to the other just past the start.
+			local _, between = ZoneMoods.baseFog(ZoneMoods.RUNWAY_FOG_BLEND / 2)
+			expect.truthy(between < hubEnd and between > finish, "in between")
+			-- The Snow and the Volcano are no clearer than the rest of the runway.
+			for _, mood in { ZoneMoods.SNOW, ZoneMoods.HAZE } do
+				expect.truthy(mood.fogEnd <= finish, `{mood.name} at least as thick`)
+			end
+		end)
 	end)
 end

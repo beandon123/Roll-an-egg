@@ -14,10 +14,12 @@ local AdminTools = require(Shared.Config.AdminTools)
 local CycleClock = require(Shared.CycleClock)
 local EggModels = require(Shared.EggModels)
 local Net = require(Shared.Net)
+local Obstacles = require(Shared.Obstacles)
 local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
 local StaminaMath = require(Shared.StaminaMath)
 local Tuning = require(Shared.Config.Tuning)
+local Weight = require(Shared.Weight)
 local Zones = require(Shared.Config.Zones)
 
 local DataService = require(script.Parent.DataService)
@@ -33,9 +35,16 @@ local MIN_LATERAL_INTERVAL = 1 / 30
 local RunwayService = {}
 
 local rng = Random.new()
-local sim = RunwaySim.new(function()
-	return rng:NextNumber()
-end)
+-- Every egg is rolled a weight as it drops (Shared/Weight): 100 kg to 49,999,999 kg, most of them 10K to 1M kg.
+local sim = RunwaySim.new(
+	function()
+		return rng:NextNumber()
+	end,
+	nil,
+	function()
+		return Weight.rollEgg(rng:NextNumber())
+	end
+)
 
 -- Players whose data has loaded, by UserId (the rules know riders only by that number).
 local playersByUserId: { [number]: Player } = {}
@@ -157,11 +166,17 @@ local function dispatch(events)
 		elseif kind == "LineupRolled" then
 			announceLineup(event.eggs)
 		elseif kind == "ObstacleHit" then
-			Net.EggLateral:FireAllClients(event.id, event.lateral)
 			local player = playersByUserId[event.rider]
 			if player then
-				Net.ObstacleHit:FireClient(player, event.obstacle, event.tier, event.lateral)
+				Net.ObstacleHit:FireClient(player, event.obstacle, event.tier)
 			end
+		elseif kind == "PetHit" then
+			local player = playersByUserId[event.rider]
+			if player then
+				Net.PetHit:FireClient(player, event.obstacle, event.tier)
+			end
+		elseif kind == "ObstacleKnocked" then
+			Net.ObstacleKnocked:FireAllClients(event.obstacle, event.time)
 		elseif kind == "EdgeHit" then
 			Net.EggLateral:FireAllClients(event.id, event.lateral)
 			local player = playersByUserId[event.rider]
@@ -216,7 +231,7 @@ local function dispatch(events)
 			-- Into the inventory now; the rider keeps rolling on the egg until they get off.
 			local player = playersByUserId[event.rider]
 			if player then
-				InventoryService.AddEgg(player, event.zone, event.rarity, event.kind)
+				InventoryService.AddEgg(player, event.zone, event.rarity, event.kind, nil, event.kg)
 			end
 			Net.EggClaimed:FireAllClients(event.id, event.rider, event.rarity, event.kind)
 		end
@@ -260,11 +275,57 @@ local function onRequestDismount(player: Player)
 	sim:requestDismount(player.UserId, now())
 end
 
+-- Where the player's pet is, as the server sees it, if they are riding one over the runway (RunwaySim.PetSpot). All
+-- of it is worked out here from the server's own copy of the pet; nothing comes from the player.
+local function petSpot(player: Player): RunwaySim.PetSpot?
+	local petRoot = MountService.GetPetRoot(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if petRoot == nil or humanoid == nil or humanoid.Health <= 0 then
+		return nil
+	end
+	local cframe = petRoot.CFrame
+	local position = cframe.Position
+	if position.Z < 0 then
+		return nil
+	end
+	local look = cframe.LookVector
+	local size = petRoot.Size
+	local reachX, reachZ = Obstacles.petReach(size.X, size.Z, look.X, look.Z)
+	return {
+		lateral = Runway.lateralOf(position.X, position.Z),
+		z = position.Z,
+		reachX = reachX,
+		reachZ = reachZ,
+		speed = humanoid.WalkSpeed,
+		-- How big it is drawn (its weight sets that): it tramples obstacles around its size or smaller.
+		bulk = Obstacles.petBulk(size.X, size.Y, size.Z),
+	}
+end
+
+-- The player's device saw their egg, or the pet they ride, run into an obstacle.
 local function onReportHit(player: Player, obstacleId: unknown)
 	if typeof(obstacleId) ~= "number" or obstacleId ~= obstacleId then
 		return
 	end
-	sim:reportHit(player.UserId, obstacleId, now())
+	if RunwayService.IsRiding(player) then
+		sim:reportHit(player.UserId, obstacleId, now())
+		return
+	end
+	local spot = petSpot(player)
+	if spot then
+		sim:reportPetHit(player.UserId, obstacleId, spot, now())
+	end
+end
+
+-- The server's own check on everyone riding a pet down the runway.
+local function checkPets(time: number)
+	for _, player in playersByUserId do
+		local spot = petSpot(player)
+		if spot then
+			sim:checkPet(player.UserId, spot, time)
+		end
+	end
 end
 
 local function onReportEdge(player: Player)
@@ -346,6 +407,8 @@ local function onGetSnapshot(player: Player)
 	local data = DataService.GetData(player)
 	return {
 		eggs = sim:snapshot(),
+		-- Obstacles someone ran into that are not back yet: { obstacle = original id, time }.
+		knocked = sim:knockedObstacles(time),
 		stamina = if rider
 			then {
 				value = rider.staminaValue,
@@ -479,9 +542,16 @@ end
 
 -- Drops an egg of a chosen rarity in a zone, if that rarity can drop there. Returns whether it did.
 -- `kind` picks one particular egg of the zone (its rarity then comes from the zone's lineup). `placement`
--- ({ z, lateral }) drops it somewhere on the runway other than the zone's chute.
-function RunwayService.DropEgg(zoneId: number, rarity: string?, kind: string?, placement: RunwaySim.Placement?): boolean
-	return sim:spawnEgg(zoneId, now(), rarity, kind, placement) ~= nil
+-- ({ z, lateral }) drops it somewhere on the runway other than the zone's chute. `kg` gives it that weight instead of a
+-- rolled one.
+function RunwayService.DropEgg(
+	zoneId: number,
+	rarity: string?,
+	kind: string?,
+	placement: RunwaySim.Placement?,
+	kg: number?
+): boolean
+	return sim:spawnEgg(zoneId, now(), rarity, kind, placement, kg) ~= nil
 end
 
 -- Removes every egg nobody is riding, as a closure does. Returns how many went.
@@ -532,7 +602,8 @@ function RunwayService.Init()
 	DataService.OnLoaded(onDataLoaded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 
-	-- Riding a pet costs stamina (more for rarer and bigger pets), and a player too tired cannot get on.
+	-- Riding a pet costs stamina (more for rarer and heavier pets), and a player too tired cannot get on. A pet heavy
+	-- enough tramples obstacles.
 	MountService.OnRidingChanged(function(player, onPet, drain)
 		return sim:setOnPet(player.UserId, onPet, now(), drain)
 	end)
@@ -543,6 +614,7 @@ function RunwayService.Start()
 		local time = now()
 		sim:setPhase(CycleClock.getState(time).phase)
 		sim:step(time)
+		checkPets(time)
 		dispatch(sim:takeEvents())
 		updateFocusParts(time)
 		checkLeaps(time)

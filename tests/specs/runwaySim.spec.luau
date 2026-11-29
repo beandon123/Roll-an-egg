@@ -10,6 +10,7 @@ return function(harness)
 	local Obstacles = harness.load("src/shared/Obstacles")
 	local Runway = harness.load("src/shared/Runway")
 	local Tuning = harness.load("src/shared/Config/Tuning")
+	local Weight = harness.load("src/shared/Weight")
 	local Zones = harness.load("src/shared/Config/Zones")
 
 	local ALICE, BOB = 101, 202
@@ -497,7 +498,7 @@ return function(harness)
 		it("drops an egg somewhere else when told to, keeping its own zone's numbers", function()
 			local sim = newSim()
 			-- A Volcano egg dropped in the Forest, off to one side.
-			local egg = sim:spawnEgg(6, 10, nil, "LavaGolem", { z = 300, lateral = 12 })
+			local egg = sim:spawnEgg(6, 10, nil, "MoltenRhino", { z = 300, lateral = 12 })
 			expect.equal(egg.zone, 6)
 			expect.equal(egg.spec.requirement, 250000)
 			local x, _, z = sim:eggCenter(egg, 10)
@@ -1071,16 +1072,18 @@ return function(harness)
 			error(`no {tier} obstacle in zone {zoneId}`)
 		end
 
-		-- Alice rides an egg of the zone and steers it onto the obstacle. Returns the egg and when it gets there.
-		local function rideInto(sim, obstacle, rarity, spawnTime)
-			sim:addRider(ALICE, 1e7, 1000, 0)
+		-- Alice (or `rider`) rides an egg of the zone and steers it onto the obstacle. Returns the egg and when it gets
+		-- there.
+		local function rideInto(sim, obstacle, rarity, spawnTime, rider)
+			local who = rider or ALICE
+			sim:addRider(who, 1e7, 1000, spawnTime or 0)
 			local egg = sim:spawnEgg(obstacle.zone, spawnTime or 0, rarity)
 			local arrive = (spawnTime or 0) + (obstacle.z - egg.startZ) / egg.spec.rollSpeed
 			-- Gets on up to 2 s before (the first rows are under 2 s from the start for the faster eggs), steers on
 			-- halfway between.
 			local mountAt = math.max(spawnTime or 0, arrive - 2)
-			sim:requestMount(ALICE, egg.id, mountAt, true)
-			sim:setLateral(ALICE, obstacle.x, (mountAt + arrive) / 2)
+			sim:requestMount(who, egg.id, mountAt, true)
+			sim:setLateral(who, obstacle.x, (mountAt + arrive) / 2)
 			sim:takeEvents()
 			return egg, arrive
 		end
@@ -1203,21 +1206,139 @@ return function(harness)
 			end
 		end)
 
-		it("charges stamina for a Bump and knocks the egg clear", function()
+		it("charges stamina for a Bump, slows the egg a little, and knocks the obstacle down", function()
+			-- Decided 26 Nov 2026: obstacles "temporarily should slow anyone and take a hit to the players stamina that
+			-- run into them, they should also shake and then disappear after being hit".
 			local sim = quiet(newSimWithObstacles())
 			local obstacle = findObstacle(1, "Bump", false)
 			local egg, arrive = rideInto(sim, obstacle, "Rare")
 			local before = sim:getStamina(ALICE, arrive)
 
 			expect.truthy(sim:reportHit(ALICE, obstacle.id, arrive))
-			local hit = firstOfType(sim:takeEvents(), "ObstacleHit")
+			local events = sim:takeEvents()
+			local hit = firstOfType(events, "ObstacleHit")
 			expect.equal(hit.obstacle, obstacle.id)
 			expect.equal(hit.tier, "Bump")
-			expect.equal(hit.lateral, egg.lateral)
 			expect.near(sim:getStamina(ALICE, arrive), before - egg.spec.requirement * Tuning.HIT_EFFECTS.Bump.stamina)
-			expect.truthy(math.abs(egg.lateral - obstacle.x) >= obstacle.hx + egg.spec.halfLength, "clear of it")
+			expect.truthy(Tuning.HIT_EFFECTS.Bump.slow > 0, "a Bump slows too")
+			expect.near(firstOfType(events, "EggSlowed").slow.duration, Tuning.HIT_EFFECTS.Bump.slow)
+			-- The egg rolls on through it where its rider steered it: no shove to one side.
+			expect.equal(egg.lateral, obstacle.x)
+			local knocked = firstOfType(events, "ObstacleKnocked")
+			expect.equal(knocked.obstacle, obstacle.original)
+			expect.equal(knocked.time, arrive)
 			expect.equal(sim:getRider(ALICE).eggId, egg.id, "still riding")
 			expect.falsy(sim:reportHit(ALICE, obstacle.id, arrive + 0.1), "each obstacle counts once")
+		end)
+
+		it("keeps a knocked obstacle out of everyone's way until it comes back", function()
+			local config = Obstacles.Config
+			local sim = quiet(newSimWithObstacles())
+			local obstacle = findObstacle(1, "Crash", false)
+			local carol, dave = 303, 404
+			-- Alice and Carol side by side; Alice's device reports the hit first.
+			local _, arrive = rideInto(sim, obstacle, "Rare", 0)
+			rideInto(sim, obstacle, "Rare", 0, carol)
+			expect.truthy(sim:reportHit(ALICE, obstacle.id, arrive))
+			expect.equal(#sim:knockedObstacles(arrive), 1)
+			expect.equal(sim:knockedObstacles(arrive)[1].obstacle, obstacle.original)
+			sim:takeEvents()
+			-- Carol's device had not heard yet that it was knocked a moment ago: her hit still counts, and it goes from
+			-- the first hit.
+			expect.truthy(sim:reportHit(carol, obstacle.id, arrive + Tuning.HIT_REPORT_SLACK / 2))
+			expect.equal(#eventsOfType(sim:takeEvents(), "ObstacleKnocked"), 0, "already knocked")
+
+			-- Hits on this obstacle in a list of events.
+			local function hitsOn(events)
+				local found = {}
+				for _, event in eventsOfType(events, "ObstacleHit") do
+					if event.obstacle == obstacle.id then
+						table.insert(found, event)
+					end
+				end
+				return found
+			end
+			-- Bob rides straight through where it was a few seconds later: nothing to hit, by his report or the server's
+			-- own check.
+			local _, bobArrives = rideInto(sim, obstacle, "Rare", 5, BOB)
+			sim:step(bobArrives)
+			expect.equal(#hitsOn(sim:takeEvents()), 0, "gone")
+			expect.falsy(sim:reportHit(BOB, obstacle.id, bobArrives))
+
+			-- Once it is back, it is in the way again.
+			local back = arrive + config.KNOCK_RETURN
+			sim:step(back)
+			sim:takeEvents()
+			expect.equal(#sim:knockedObstacles(back), 0)
+			local _, daveArrives = rideInto(sim, obstacle, "Rare", back, dave)
+			sim:step(daveArrives)
+			local hits = hitsOn(sim:takeEvents())
+			expect.equal(#hits, 1, "hit again")
+			expect.equal(hits[1].rider, dave)
+		end)
+
+		it("shakes a knocked obstacle, sinks it away, and brings it back later", function()
+			local config = Obstacles.Config
+			expect.equal(Obstacles.knockLook(nil, 5), nil, "never hit")
+			local phase, progress = Obstacles.knockLook(10, 10 + config.KNOCK_SHAKE / 2)
+			expect.equal(phase, "Shaking")
+			expect.near(progress, 0.5)
+			phase, progress = Obstacles.knockLook(10, 10 + config.KNOCK_SHAKE + config.KNOCK_SINK / 2)
+			expect.equal(phase, "Sinking")
+			expect.near(progress, 0.5)
+			expect.equal(Obstacles.knockLook(10, 10 + config.KNOCK_RETURN / 2), "Gone")
+			phase, progress = Obstacles.knockLook(10, 10 + config.KNOCK_RETURN - config.KNOCK_RISE / 2)
+			expect.equal(phase, "Rising")
+			expect.near(progress, 0.5)
+			expect.equal(Obstacles.knockLook(10, 10 + config.KNOCK_RETURN), nil, "back")
+
+			-- Out of everyone's way from the hit until it is back.
+			local obstacle = findObstacle(1, "Crash", false)
+			local knocked = { [obstacle.original] = 10 }
+			expect.falsy(Obstacles.isKnocked(obstacle, knocked, 9.9))
+			expect.truthy(Obstacles.isKnocked(obstacle, knocked, 10))
+			expect.truthy(Obstacles.isKnocked(obstacle, knocked, 10 + config.KNOCK_RETURN - 0.01))
+			expect.falsy(Obstacles.isKnocked(obstacle, knocked, 10 + config.KNOCK_RETURN))
+			expect.equal(Obstacles.hitAt(obstacle.x, obstacle.z, 2, 2, 11, 0), obstacle)
+			expect.equal(Obstacles.hitAt(obstacle.x, obstacle.z, 2, 2, 11, 0, knocked), nil)
+			expect.equal(Obstacles.hitAt(obstacle.x, obstacle.z, 2, 2, 10 + config.KNOCK_RETURN, 0, knocked), obstacle)
+		end)
+
+		it("knocks an obstacle in the endless last zone down with its copies", function()
+			local copy
+			for _, obstacle in Obstacles.all() do
+				if obstacle.original ~= obstacle.id then
+					copy = obstacle
+					break
+				end
+			end
+			expect.truthy(copy, "a copy")
+			local original = Obstacles.get(copy.original)
+			expect.equal(original.original, original.id)
+			expect.equal(original.kind, copy.kind)
+			expect.near(copy.z - original.z, Runway.LOOP_LENGTH)
+			local family = Obstacles.family(copy.original)
+			expect.truthy(table.find(family, copy) and table.find(family, original), "one family")
+			-- Hit the copy, and the original goes too: being carried back one loop never brings it back early.
+			local knocked = { [copy.original] = 0 }
+			expect.truthy(Obstacles.isKnocked(original, knocked, 1))
+			expect.truthy(Obstacles.isKnocked(copy, knocked, 1))
+		end)
+
+		it("works out how far a pet reaches, further across the runway when it turns sideways", function()
+			local config = Obstacles.Config
+			-- A pet 4 studs wide and 10 long, running down the runway.
+			local x, z = Obstacles.petReach(4, 10, 0, -1)
+			expect.near(x, math.max(config.PET_BODY_MIN, 2 * config.PET_BODY_SHARE))
+			expect.near(z, 5 * config.PET_BODY_SHARE)
+			-- Turned sideways, its length reaches across.
+			local sideX, sideZ = Obstacles.petReach(4, 10, 1, 0)
+			expect.near(sideX, z)
+			expect.near(sideZ, x)
+			-- However small, a pet has a body.
+			local tinyX, tinyZ = Obstacles.petReach(0.5, 0.5, 0, 1)
+			expect.equal(tinyX, config.PET_BODY_MIN)
+			expect.equal(tinyZ, config.PET_BODY_MIN)
 		end)
 
 		it("charges more for a Crash and slows the egg down, but the rider stays on", function()
@@ -1657,6 +1778,320 @@ return function(harness)
 			expect.equal(#eventsOfType(sim:takeEvents(), "PetBucked"), 0)
 			sim:step(10 + 200 / Tuning.PET_RIDE_DRAIN)
 			expect.truthy(firstOfType(sim:takeEvents(), "PetBucked"))
+		end)
+
+		-- Running into obstacles on a pet (decided 26 Nov 2026: obstacles "temporarily should slow anyone and take a hit
+		-- to the players stamina that run into them ... regardless whether on an egg or riding a pet").
+
+		-- The real obstacles, and Alice on a pet costing `drain` a second, with `stamina` to start.
+		local function onPetAmongObstacles(stamina, drain)
+			local sim = quiet(newSimWithObstacles())
+			sim:addRider(ALICE, stamina, 14, 0)
+			expect.truthy(sim:setOnPet(ALICE, true, 0, drain))
+			sim:takeEvents()
+			return sim
+		end
+
+		local function anObstacle(zoneId, tier)
+			for _, obstacle in Obstacles.all() do
+				if obstacle.zone == zoneId and obstacle.tier == tier and obstacle.timing == nil then
+					return obstacle
+				end
+			end
+			error(`no {tier} obstacle in zone {zoneId}`)
+		end
+
+		-- A pet 4 studs across and 6 long, going 60 studs a second, (dx, dz) from the middle of an obstacle.
+		local function petAt(obstacle, dx, dz)
+			return { lateral = obstacle.x + (dx or 0), z = obstacle.z + (dz or 0), reachX = 2, reachZ = 3, speed = 60 }
+		end
+
+		it("charges a pet rider stamina and knocks down an obstacle their pet runs into", function()
+			local sim = onPetAmongObstacles(100, 5)
+			local rock = anObstacle(1, "Crash")
+			sim:checkPet(ALICE, petAt(rock), 1)
+			local events = sim:takeEvents()
+			local hit = firstOfType(events, "PetHit")
+			expect.truthy(hit, "PetHit")
+			expect.equal(hit.rider, ALICE)
+			expect.equal(hit.obstacle, rock.id)
+			expect.equal(hit.tier, "Crash")
+			-- A Crash costs 2.4 seconds of riding: 12 stamina on a Common pet.
+			expect.near(hit.cost, 5 * Tuning.HIT_EFFECTS.Crash.stamina * Tuning.PET_HIT_BASIS)
+			expect.near(hit.cost, 12)
+			expect.equal(hit.slow, Tuning.HIT_EFFECTS.Crash.slow)
+			expect.near(sim:getStamina(ALICE, 1), 100 - 5 - 12)
+			expect.near(firstOfType(events, "StaminaChanged").rate, -5, 1e-9, "still riding, still draining")
+			expect.equal(firstOfType(events, "ObstacleKnocked").obstacle, rock.original)
+			-- Still in it a moment later, and the device's report arriving: the same hit, counted once.
+			sim:checkPet(ALICE, petAt(rock), 1.1)
+			expect.falsy(sim:reportPetHit(ALICE, rock.id, petAt(rock), 1.2))
+			expect.equal(#eventsOfType(sim:takeEvents(), "PetHit"), 0)
+		end)
+
+		it("believes a pet rider's report only near the obstacle, while it is in the way", function()
+			local sim = onPetAmongObstacles(1000, 5)
+			local rock = anObstacle(1, "Crash")
+			expect.falsy(sim:reportPetHit(ALICE, rock.id, petAt(rock, 0, -200), 1), "far away")
+			expect.falsy(sim:reportPetHit(ALICE, 99999, petAt(rock), 1), "no such obstacle")
+			expect.falsy(sim:reportPetHit(BOB, rock.id, petAt(rock), 1), "not riding anything")
+			sim:addRider(BOB, 1000, 14, 0)
+			expect.falsy(sim:reportPetHit(BOB, rock.id, petAt(rock), 1), "not on a pet")
+			-- Just short of it, as the server sees the pet a moment late: it counts.
+			expect.truthy(sim:reportPetHit(ALICE, rock.id, petAt(rock, 0, -(rock.hz + 23)), 1))
+
+			-- Bob's pet knocks a bush down. Alice's device, which had not heard yet, reports running into it a moment
+			-- later: that counts (it goes from Bob's hit). Seconds later it is gone.
+			local bush = anObstacle(1, "Bump")
+			sim:setOnPet(BOB, true, 0, 5)
+			sim:checkPet(BOB, petAt(bush), 2)
+			sim:takeEvents()
+			expect.truthy(sim:reportPetHit(ALICE, bush.id, petAt(bush), 2 + Tuning.HIT_REPORT_SLACK / 2))
+			expect.equal(#eventsOfType(sim:takeEvents(), "ObstacleKnocked"), 0, "already knocked")
+			local carol = 303
+			sim:addRider(carol, 1000, 14, 0)
+			sim:setOnPet(carol, true, 0, 5)
+			expect.falsy(sim:reportPetHit(carol, bush.id, petAt(bush), 5), "gone")
+			sim:checkPet(carol, petAt(bush), 5)
+			expect.equal(#eventsOfType(sim:takeEvents(), "PetHit"), 0)
+		end)
+
+		it("bucks a pet rider off when a hit takes the last of their stamina", function()
+			local sim = onPetAmongObstacles(100, 5)
+			local rock = anObstacle(1, "Crash")
+			-- 10.5 stamina left, and a Crash costs 12.
+			sim:checkPet(ALICE, petAt(rock), 17.9)
+			expect.equal(sim:getStamina(ALICE, 17.9), 0)
+			sim:step(17.9)
+			expect.equal(firstOfType(sim:takeEvents(), "PetBucked").rider, ALICE)
+		end)
+	end)
+
+	-- Weights (decided 26 Nov 2026): every egg weighs something, which sets its size and stamina; the heaviest trample
+	-- obstacles (Shared/Weight).
+	describe("RunwaySim: weights", function()
+		local Weights = harness.load("src/shared/Config/Weights")
+		local HEAVY = 20_000_000
+
+		-- The obstacle of zone 1 (of a tier, always in the way) nearest the middle of the runway, at least 200 studs
+		-- in, so an egg has room to get going.
+		local function middleObstacle(tier)
+			local best = nil
+			for _, obstacle in Obstacles.all() do
+				local placed = obstacle.zone == 1
+					and obstacle.tier == tier
+					and obstacle.timing == nil
+					and obstacle.z > Runway.zoneStartZ(1) + 200
+				if placed and (best == nil or math.abs(obstacle.x) < math.abs(best.x)) then
+					best = obstacle
+				end
+			end
+			assert(best, `no {tier} obstacle in zone 1`)
+			return best
+		end
+
+		it("rolls every egg a weight, keeps a lineup egg's lap after lap, and passes it on when claimed", function()
+			local sim = lapsOnly(RunwaySim.new(half, CLEAR_RUNWAY, function()
+				return 1234
+			end))
+			sim:step(0)
+			local events = sim:takeEvents()
+			for _, rolled in firstOfType(events, "LineupRolled").eggs do
+				expect.equal(rolled.kg, 1234)
+			end
+			local spawned = firstOfType(events, "EggSpawned")
+			expect.equal(spawned.egg.kg, 1234)
+			local egg = sim:getEgg(spawned.egg.id)
+			expect.equal(egg.spec.kg, 1234)
+			local Rarities = harness.load("src/shared/Config/Rarities")
+			expect.near(egg.spec.radius, Weight.eggRadius(1234) * Rarities.Info[egg.rarity].size)
+			-- Its next lap: the same weight.
+			local slot = egg.slot
+			sim:step(slot.nextLaunch)
+			for _, event in eventsOfType(sim:takeEvents(), "EggSpawned") do
+				if sim:getEgg(event.egg.id).slot == slot then
+					expect.equal(event.egg.kg, 1234)
+				end
+			end
+			-- A forced weight, and a sim without a weigher: every egg typical.
+			expect.equal(quiet(newSim()):spawnEgg(1, 0, "Common").spec.kg, Weights.TYPICAL_KG)
+			local heavy = sim:spawnEgg(1, 0, "Common", nil, nil, HEAVY)
+			expect.equal(heavy.spec.kg, HEAVY)
+			expect.truthy(heavy.spec.tramples)
+			-- Claimed: the weight goes with it into the inventory.
+			sim:addRider(ALICE, 1e6, 14, 0)
+			expect.truthy(sim:requestMount(ALICE, heavy.id, 0, true))
+			sim:step(heavy.spec.claimTime + 0.1)
+			expect.equal(firstOfType(sim:takeEvents(), "Claimed").kg, HEAVY)
+		end)
+
+		it("makes a heavier egg bigger and hungrier for stamina, within its zone's range", function()
+			local sim = quiet(newSim())
+			local light = sim:spawnEgg(1, 0, "Rare", nil, nil, 100)
+			local heavy = sim:spawnEgg(1, 0, "Rare", nil, nil, 49_999_999)
+			expect.truthy(heavy.spec.radius > light.spec.radius * 5)
+			expect.truthy(heavy.spec.requirement > light.spec.requirement)
+			expect.truthy(heavy.spec.drain > light.spec.drain)
+			expect.truthy(
+				heavy.spec.requirement <= Zones.List[2].stamina.Common,
+				"no more than the next zone's easiest"
+			)
+		end)
+
+		it(
+			"lets an egg heavy enough roll straight through obstacles nobody is riding it into, knocking them flat",
+			function()
+				local sim = quiet(newSimWithObstacles())
+				local rock = middleObstacle("Crash")
+				local placement = { z = rock.z - 120, lateral = rock.x }
+				local egg = sim:spawnEgg(1, 0, "Common", nil, placement, HEAVY)
+				expect.equal(#egg.path.moves, 0, "straight on")
+				sim:takeEvents()
+				local arrive = (rock.z - egg.startZ) / egg.spec.rollSpeed
+				sim:step(arrive)
+				local knocked = eventsOfType(sim:takeEvents(), "ObstacleKnocked")
+				local found = false
+				for _, event in knocked do
+					found = found or event.obstacle == rock.original
+				end
+				expect.truthy(found, "the rock is knocked flat")
+				-- An ordinary egg sent the same way swerves round it and knocks nothing.
+				local other = quiet(newSimWithObstacles())
+				local ordinary = other:spawnEgg(1, 0, "Common", nil, placement, Weights.TYPICAL_KG)
+				other:takeEvents()
+				other:step((rock.z - ordinary.startZ) / ordinary.spec.rollSpeed)
+				expect.equal(#eventsOfType(other:takeEvents(), "ObstacleKnocked"), 0)
+			end
+		)
+
+		it("costs the rider of an egg heavy enough nothing when it tramples an obstacle", function()
+			local sim = quiet(newSimWithObstacles())
+			local rock = middleObstacle("Crash")
+			sim:addRider(ALICE, 1e7, 1000, 0)
+			local egg = sim:spawnEgg(1, 0, "Rare", nil, nil, HEAVY)
+			local arrive = (rock.z - egg.startZ) / egg.spec.rollSpeed
+			local mountAt = math.max(0, arrive - 2)
+			sim:requestMount(ALICE, egg.id, mountAt, true)
+			sim:setLateral(ALICE, rock.x, (mountAt + arrive) / 2)
+			sim:takeEvents()
+			local before = sim:getStamina(ALICE, arrive)
+			expect.truthy(sim:reportHit(ALICE, rock.id, arrive))
+			local events = sim:takeEvents()
+			expect.truthy(firstOfType(events, "ObstacleHit").trampled)
+			expect.equal(firstOfType(events, "ObstacleKnocked").obstacle, rock.original)
+			expect.falsy(firstOfType(events, "EggSlowed"), "not slowed")
+			expect.near(sim:getStamina(ALICE, arrive), before, 1e-9, "no stamina lost")
+			expect.equal(sim:getRider(ALICE).eggId, egg.id, "still riding")
+		end)
+
+		it("lets a pet trample obstacles around its size or smaller for nothing, and not bigger ones", function()
+			-- Decided 27 Nov 2026: "pets can trample any obstacle that is around their size or smaller, any obstacles
+			-- bigger, would have the normal effect".
+			local rock = middleObstacle("Crash")
+			local size = Obstacles.bulk(rock)
+			-- Alice's pet, `bulk` studs big, runs into the rock.
+			local function runInto(bulk)
+				local sim = quiet(newSimWithObstacles())
+				sim:addRider(ALICE, 100, 14, 0)
+				expect.truthy(sim:setOnPet(ALICE, true, 0, 5))
+				sim:takeEvents()
+				local spot = { lateral = rock.x, z = rock.z, reachX = 10, reachZ = 20, speed = 60, bulk = bulk }
+				sim:checkPet(ALICE, spot, 1)
+				return sim, sim:takeEvents()
+			end
+
+			-- As big as the rock: trampled flat, for nothing.
+			local sim, events = runInto(size)
+			local hit = firstOfType(events, "PetHit")
+			expect.truthy(hit.trampled)
+			expect.equal(hit.cost, 0)
+			expect.equal(hit.slow, 0)
+			expect.equal(firstOfType(events, "ObstacleKnocked").obstacle, rock.original)
+			expect.near(sim:getStamina(ALICE, 1), 100 - 5, 1e-9, "only the riding itself")
+			-- A little smaller than it, "around their size": still trampled.
+			_, events = runInto(size / Obstacles.Config.PET_TRAMPLE_MARGIN * 1.01)
+			expect.truthy(firstOfType(events, "PetHit").trampled, "around its size")
+
+			-- Clearly smaller: the usual hit, knocked down all the same.
+			sim, events = runInto(size / 2)
+			hit = firstOfType(events, "PetHit")
+			expect.falsy(hit.trampled)
+			expect.near(hit.cost, 12)
+			expect.equal(hit.slow, Tuning.HIT_EFFECTS.Crash.slow)
+			expect.equal(firstOfType(events, "ObstacleKnocked").obstacle, rock.original)
+			expect.near(sim:getStamina(ALICE, 1), 100 - 5 - 12, 1e-9)
+		end)
+
+		it("sizes every obstacle kind, shelved ones too, bigger ones bigger", function()
+			local config = Obstacles.Config
+			for name, kind in config.Kinds do
+				local measured = config.BULK[name]
+				expect.truthy(measured, `{name} has a size`)
+				expect.truthy(measured.bulk > 0 and measured.growth >= 0 and measured.growth <= 1.2, name)
+				local small = { kind = name, hx = kind.hx * 0.8 }
+				local big = { kind = name, hx = kind.hx * 2 }
+				expect.truthy(Obstacles.bulk(big) >= Obstacles.bulk(small), `{name} no smaller when bigger`)
+			end
+			-- A pet's size is the cube root of its box, the way its weight sizes it (Config/Weights.PET_BULK).
+			expect.near(Obstacles.petBulk(2, 4, 8), 4)
+			expect.equal(Obstacles.petTramples(Obstacles.all()[1], nil), false, "no size, no trampling")
+		end)
+
+		it("lets no pet trample a giant tree, and bigger pets trample more", function()
+			-- Every pet in the game, at every weight from the lightest to the heaviest (Config/Weights): how big it is
+			-- drawn (Shared/PetRig sizes it the same way).
+			local PetModels = harness.load("src/shared/PetModels")
+			local weights = Weight.Config
+			local function petBulk(kind, kg)
+				local design = PetModels.get(kind)
+				local build = (design.size[1] * design.size[2] * design.size[3]) ^ (1 / 3) * design.scale
+				return build * Weight.petScale(build, kg)
+			end
+			local function share(bulk, zoneId)
+				local trampled, count = 0, 0
+				for _, obstacle in Obstacles.all() do
+					if obstacle.zone == zoneId then
+						count += 1
+						if Obstacles.petTramples(obstacle, bulk) then
+							trampled += 1
+						end
+					end
+				end
+				return trampled / count
+			end
+			local trees = {}
+			for _, obstacle in Obstacles.all() do
+				if obstacle.kind == "GiantTree" then
+					table.insert(trees, obstacle)
+				end
+			end
+			expect.truthy(#trees > 0, "giant trees")
+			local weightsToTry = { weights.MIN_KG, 10_000, weights.TYPICAL_KG, 1_000_000, 20_000_000, weights.MAX_KG }
+			for _, kind in PetModels.all() do
+				local last = -1
+				for _, kg in weightsToTry do
+					local bulk = petBulk(kind, kg)
+					for _, tree in trees do
+						expect.falsy(Obstacles.petTramples(tree, bulk), `{kind} at {kg} kg tramples a giant tree`)
+					end
+					-- Heavier pets are drawn bigger, so they trample at least as much.
+					local now = share(bulk, 7)
+					expect.truthy(now >= last, `{kind} tramples less at {kg} kg`)
+					last = now
+				end
+				-- The lightest pets trample only the smaller things; the heaviest nearly everything else.
+				expect.truthy(share(petBulk(kind, weights.MIN_KG), 5) < 0.5, `{kind} at its lightest`)
+				expect.truthy(share(petBulk(kind, weights.MAX_KG), 5) > 0.9, `{kind} at its heaviest`)
+			end
+			-- Even with no rule against it, no pet a runway egg can hatch (up to 49,999,999 kg) is as big as the
+			-- smallest giant tree.
+			local smallest = math.huge
+			for _, tree in trees do
+				smallest = math.min(smallest, Obstacles.bulk(tree))
+			end
+			for _, kind in PetModels.all() do
+				expect.truthy(petBulk(kind, 49_999_999) < smallest, `{kind} smaller than every giant tree`)
+			end
 		end)
 	end)
 

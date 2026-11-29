@@ -68,15 +68,20 @@ selene src tests
   outside Studio. Services in `src/server/Services/` wire them to players, data and remotes.
 - **Balance numbers live in config** (`src/shared/Config/`, especially `Tuning.luau`), not scattered in code.
 - **Eggs are not server parts.** Each device draws them from the shared server clock (`Shared/EggMotion`).
+- **Every egg and pet has a weight** (`kg`, `Shared/Weight`, numbers in `Config/Weights`): it sets an egg's size and
+  stamina requirement, whether it tramples obstacles, and a pet's drawn size, income and riding cost. Pass it along
+  wherever an egg or pet is created, saved, sent or drawn (`EggSpec.get(zone, rarity, kg)`, `PetRig.build(kind,
+  variant, kg)`).
 - **Timers are timestamps**, never running counters, so hatching and offline progress survive restarts.
 - **Models are built from parts in code**: eggs in `src/shared/EggModels` in a blocky voxel style, pets in
   `src/shared/PetModels` in a chunky showpiece style (blocks turned to follow curves, drawn with
-  `PetModels/Segmented` and `PetModels/Common`, one file a zone). No meshes beyond sphere meshes. The rarer the pet,
+  `PetModels/Segmented` and `PetModels/Common`, one file a zone, and the Golem Egg's golems in `PetModels/Golems`). No meshes beyond sphere meshes. The rarer the pet,
   the more detail and glow; Secret and Eternal pets are the grandest. The pets' first, sculpted-voxel looks, and
   the shelved pets still drawn that way, were deleted at the owner's request (23 Nov 2026). Egg part budgets and
   each pet's least detail by rarity are enforced by the tests.
 - Preview pages for checking looks without Studio: `lune run tools/egg-gallery`, `tools/map-preview`,
-  `tools/ui-preview`, `tools/rider-preview`.
+  `tools/ui-preview`, `tools/rider-preview`. The game's icon and thumbnails (`thumbnails/`) are drawn by
+  `lune run tools/thumbnails`, which serves a page at localhost:8766; its scenes are in `tools/thumbnail-scenes.js`.
 - `vendor/` (Fusion, ProfileStore) is copied in unchanged. Don't edit it.
 - Audience is ages 8-14: keep everything under-13 compliant (filtered text, cartoon splats, no off-platform links).
 
@@ -95,5 +100,6 @@ selene src tests
 
 From `README.md` and `docs/REQUEST.md`: egg duels (PvP), other upgrades, teleport pads, the Titan
 Egg event, the tutorial, manual hatching (eggs still hatch on their own), the Growing Eggs menu with Grow All and Skip,
-the packs' gift button, pets running into obstacles, and sound beyond the Secret egg alert. Fusing has tested rules
+the packs' gift button, sound beyond the Secret egg alert, the Divine rarity, and buying and hatching the Golem
+Egg (the Robux egg; its golems are drawn, see `Config/GolemEgg.luau`). Fusing has tested rules
 (`src/server/Logic/Fuse.luau`) but no working machine in the game yet.

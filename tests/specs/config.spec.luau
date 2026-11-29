@@ -24,11 +24,13 @@ return function(harness)
 			end
 		end)
 
-		it("gets bigger, slower to claim, and faster as rarity rises", function()
+		it("gets a bit bigger, slower to claim, and faster as rarity rises", function()
+			expect.equal(Rarities.Info.Common.size, 1)
 			for index = 2, #Rarities.Order do
 				local lower = Rarities.Info[Rarities.Order[index - 1]]
 				local higher = Rarities.Info[Rarities.Order[index]]
-				expect.truthy(higher.size > lower.size, "size")
+				-- A bit bigger on top of the size an egg's weight gives it (decided 27 Nov 2026).
+				expect.truthy(higher.size > lower.size and higher.size <= 1.5, "size")
 				expect.truthy(higher.claimTime > lower.claimTime, "claimTime")
 				expect.truthy(higher.rollSpeed > lower.rollSpeed, "rollSpeed")
 				expect.truthy(higher.hatchTime > lower.hatchTime, "hatchTime")
@@ -119,23 +121,22 @@ return function(harness)
 			expect.equal(PetWorth.mountSpeed({ zone = 7, rarity = "Eternal" }), 298, "a Prehistoric Eternal")
 		end)
 
-		it("costs more stamina to ride a rarer or bigger pet", function()
-			local PetTraits = harness.load("src/shared/Config/PetTraits")
-			local function drain(rarity, size)
-				return PetWorth.rideDrain({ zone = 1, rarity = rarity, size = size })
+		it("costs more stamina to ride a rarer or heavier pet", function()
+			local Weights = harness.load("src/shared/Config/Weights")
+			local function drain(rarity, kg)
+				return PetWorth.rideDrain({ zone = 1, rarity = rarity, kg = kg })
 			end
-			expect.equal(drain("Common", nil), Tuning.PET_RIDE_DRAIN, "a Common without a size: the base")
-			expect.equal(drain("Common", "Normal"), 5)
+			expect.equal(drain("Common", nil), Tuning.PET_RIDE_DRAIN, "a Common without a weight: the base")
+			expect.equal(drain("Common", Weights.TYPICAL_KG), 5, "a typical weight: the base")
 			expect.equal(drain("Eternal", nil), 50, "x10 for an Eternal")
-			expect.equal(drain("Eternal", "Titanic"), 250, "and x5 for Titanic")
-			expect.equal(drain("Common", "Tiny"), 2.5)
+			expect.equal(drain("Eternal", Weights.MAX_KG), 250, "and x5 for the heaviest")
+			expect.equal(drain("Common", 100), 2.5, "and half for the lightest")
 			for index = 2, #Rarities.Order do
 				local lower, higher = Rarities.Order[index - 1], Rarities.Order[index]
-				expect.truthy(drain(higher, "Normal") > drain(lower, "Normal"), higher .. " costs more")
+				expect.truthy(drain(higher, nil) > drain(lower, nil), higher .. " costs more")
 			end
-			for index = 2, #PetTraits.Sizes do
-				local smaller, bigger = PetTraits.Sizes[index - 1], PetTraits.Sizes[index]
-				expect.truthy(drain("Rare", bigger) > drain("Rare", smaller), bigger .. " costs more")
+			for _, pair in { { 100, 1_000 }, { 10_000, 1_000_000 }, { 1_000_000, 50_000_000 } } do
+				expect.truthy(drain("Rare", pair[2]) > drain("Rare", pair[1]), `{pair[2]} kg costs more`)
 			end
 			-- The mutation changes nothing; the zone neither.
 			expect.equal(PetWorth.rideDrain({ zone = 6, rarity = "Rare", variant = "Rainbow" }), drain("Rare", nil))
@@ -356,16 +357,28 @@ return function(harness)
 			expect.truthy(AdminTools.MAX_STAMINA >= hungriest, "enough for the hungriest egg")
 		end)
 
-		it("offers every mutation, and only real ones, for the pets it gives and spawns", function()
-			local PetTraits = harness.load("src/shared/Config/PetTraits")
-			expect.equal(AdminTools.MUTATIONS[1], "Normal", "Normal first, the default")
-			for _, mutation in AdminTools.MUTATIONS do
-				expect.truthy(PetTraits.isVariant(mutation), mutation)
+		it(
+			"offers every mutation but the shelved ones, and only real ones, for the pets it gives and spawns",
+			function()
+				local PetTraits = harness.load("src/shared/Config/PetTraits")
+				local Economy = harness.load("src/shared/Config/Economy")
+				expect.equal(AdminTools.MUTATIONS[1], "Normal", "Normal first, the default")
+				for _, mutation in AdminTools.MUTATIONS do
+					expect.truthy(PetTraits.isVariant(mutation), mutation)
+				end
+				for _, variant in Economy.VARIANTS do
+					if variant.shelved then
+						expect.falsy(
+							table.find(AdminTools.MUTATIONS, variant.name),
+							"leaves out the shelved " .. variant.name
+						)
+					else
+						expect.truthy(table.find(AdminTools.MUTATIONS, variant.name), "offers " .. variant.name)
+					end
+				end
+				expect.truthy(PetTraits.isVariant("Crystal"), "Crystal is shelved, so a pet that has it keeps it")
 			end
-			for _, variant in PetTraits.Variants do
-				expect.truthy(table.find(AdminTools.MUTATIONS, variant), "offers " .. variant)
-			end
-		end)
+		)
 	end)
 
 	describe("Shop", function()

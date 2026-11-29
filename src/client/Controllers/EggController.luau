@@ -7,7 +7,9 @@
 -- Riders are pinned to this device's copy of the egg, so nobody appears to slide off because of lag. An egg without
 -- a rider follows its path round the obstacles (Shared/Obstacles), worked out here exactly as on the server.
 --
--- Rolling eggs kick up a thick cloud of dust behind them, coloured for the ground they are rolling over.
+-- Rolling eggs kick up a thick cloud behind them, themed for the zone they are rolling through and as big as the egg
+-- (Shared/EggDust): earth and leaves in the Forest, white powder and snow in the Snow, silt and bubbles in the Ocean,
+-- ash and embers in the Volcano, and so on.
 --
 -- An egg appears on the ground at the start of its zone (fading in with a puff of dust) and rolls down the runway,
 -- following its bends (Shared/Runway: eggs are worked out in runway space and drawn in the world, turned to face
@@ -42,6 +44,7 @@ local Workspace = game:GetService("Workspace")
 
 local Load = require(script.Parent.Parent.Load)
 local CycleClock = Load.shared("CycleClock")
+local EggDust = Load.shared("EggDust")
 local EggRig = Load.shared("EggRig")
 local Sounds = Load.shared("Config", "Sounds")
 local EggMotion = Load.shared("EggMotion")
@@ -53,6 +56,7 @@ local Obstacles = Load.shared("Obstacles")
 local Rarities = Load.shared("Config", "Rarities")
 local Runway = Load.shared("Runway")
 local Tuning = Load.shared("Config", "Tuning")
+local Weight = Load.shared("Weight")
 local Zones = Load.shared("Config", "Zones")
 
 local UiState = require(script.Parent.Parent.Ui.UiState)
@@ -68,10 +72,15 @@ local CAN_AFFORD_COLOR = Color3.fromRGB(120, 255, 130)
 local CANNOT_AFFORD_COLOR = Color3.fromRGB(255, 95, 95)
 local TAKEN_COLOR = Color3.fromRGB(230, 230, 230)
 local YOURS_COLOR = Color3.fromRGB(255, 225, 90)
+-- An egg's weight on its label, and the weight of one heavy enough to trample obstacles.
+local WEIGHT_COLOR = Color3.fromRGB(235, 235, 235)
+local TRAMPLE_COLOR = Color3.fromRGB(255, 160, 60)
+-- A player leaping at a big egg can get on it from this far up its side (studs from the bottom), not only from level
+-- with its middle.
+local MOUNT_SIDE_HEIGHT = 3
 
--- Seconds a new egg takes to fade in where it appears, and the puff of dust it appears with.
+-- Seconds a new egg takes to fade in where it appears (with a puff of its cloud: Shared/EggDust `puff`).
 local APPEAR_TIME = 0.25
-local APPEAR_PUFFS = 12
 -- An egg that goes over the edge falls for this many seconds before it is gone, out from the edge at this speed and
 -- pulled down this hard (studs a second, and a second squared).
 local FALL_TIME = 1.6
@@ -83,8 +92,6 @@ local POP_DISTANCE = 50
 -- Within this many studs of the end of a loop, eggs also lay their dust one loop back (see the header): about as far
 -- as the fastest egg rolls while its dust lasts.
 local ECHO_RANGE = 130
--- No dust for eggs this far from the camera.
-local DUST_MAX_DISTANCE = 280
 -- How long each line of the rare-egg alert stays up, in seconds.
 local ANNOUNCE_TIME = 5
 -- Rare eggs that spawn within this many seconds of the last sparkle share it, rather than piling sparkles on top of
@@ -111,17 +118,6 @@ local FLIPPED = CFrame.Angles(0, math.pi, 0)
 -- How quickly a riderless egg settles onto its path after its rider leaves (it starts from where it was drawn).
 local OFFSET_SETTLE = 6
 
--- The dust an egg kicks up, by the zone it is rolling through.
-local DUST_COLORS = {
-	{ 182, 160, 118 }, -- Forest: dry earth
-	{ 236, 208, 152 }, -- Desert: sand
-	{ 246, 250, 255 }, -- Snow: powder
-	{ 222, 196, 142 }, -- Jungle: sand
-	{ 176, 214, 232 }, -- Ocean: silt off the seabed
-	{ 112, 102, 102 }, -- Volcano: ash
-	{ 176, 156, 116 }, -- Prehistoric: dirt
-}
-local DUST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 -- How long a bumped egg wobbles.
 local WOBBLE_TIME = 0.6
 
@@ -186,14 +182,19 @@ export type ClientEgg = {
 	-- Which way round the egg lies.
 	facing: CFrame,
 	needLabel: TextLabel,
-	-- The dust cloud behind it: an invisible part that follows the egg along the ground (it does not roll).
+	-- The cloud behind it: an invisible part that follows the egg along the ground (it does not roll), with an
+	-- emitter for each layer of the zone's cloud (Shared/EggDust: the cloud, then its bits), how many of each burst
+	-- out when it appears, and how far from the camera it still shows.
 	dust: BasePart,
-	dustEmitter: ParticleEmitter,
+	dustEmitters: { ParticleEmitter },
 	dustOn: boolean,
+	puffs: { number },
+	dustRange: number,
 	-- The same, one loop back (see the header).
 	echo: BasePart,
-	echoEmitter: ParticleEmitter,
+	echoEmitters: { ParticleEmitter },
 	echoOn: boolean,
+	-- The zone whose look the cloud has.
 	dustZone: number?,
 	wobbleAt: number?,
 	-- Where it was last drawn, and on which frame.
@@ -273,17 +274,30 @@ local function newLabel(parent: Instance, text: string, color: Color3, position:
 	return label
 end
 
--- Every egg of a kind has the same zone and rarity (see Config/Zones), so the spec, and so the size, is the same.
+-- An egg's size comes from its weight and rarity (Shared/EggSpec), so a model is built for each kind and size and
+-- copied for every egg of that kind and size (a lineup egg keeps its weight lap after lap, so its model is reused).
+-- Kept to TEMPLATE_LIMIT of them.
+local TEMPLATE_LIMIT = 120
+local templateCount = 0
 local function getTemplate(spec, kind: string): Model
-	local template = templates[kind]
+	local key = `{kind}:{spec.radius}`
+	local template = templates[key]
 	if template == nil then
+		if templateCount >= TEMPLATE_LIMIT then
+			for _, old in templates do
+				old:Destroy()
+			end
+			table.clear(templates)
+			templateCount = 0
+		end
 		template = EggRig.build(kind, spec)
-		templates[kind] = template
+		templates[key] = template
+		templateCount += 1
 	end
 	return template
 end
 
--- A copy of the egg's model, with the label that shows its rarity and stamina requirement.
+-- A copy of the egg's model, with the label that shows its rarity, weight and stamina requirement.
 local function buildModel(spec, kind: string, rarity: string, id: number): (Model, Part, TextLabel)
 	local rarityColor = rgb(Rarities.Info[rarity].color)
 
@@ -295,14 +309,23 @@ local function buildModel(spec, kind: string, rarity: string, id: number): (Mode
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Label"
 	billboard.Adornee = root
-	billboard.Size = UDim2.fromScale(11, 3.6)
-	billboard.StudsOffset = Vector3.new(0, spec.radius + 3.2, 0)
+	billboard.Size = UDim2.fromScale(11, 4.8)
+	billboard.StudsOffset = Vector3.new(0, spec.radius + 3.8, 0)
 	billboard.MaxDistance = 260
 	billboard.LightInfluence = 0
 	billboard.Parent = root
 
-	newLabel(billboard, rarity, rarityColor, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.55))
-	local needLabel = newLabel(billboard, "", CAN_AFFORD_COLOR, UDim2.fromScale(0, 0.55), UDim2.fromScale(1, 0.45))
+	newLabel(billboard, rarity, rarityColor, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.4))
+	local needLabel = newLabel(billboard, "", CAN_AFFORD_COLOR, UDim2.fromScale(0, 0.68), UDim2.fromScale(1, 0.32))
+	-- Its weight; orange for an egg heavy enough to trample the obstacles.
+	local weight = newLabel(
+		billboard,
+		Weight.format(spec.kg),
+		if spec.tramples then TRAMPLE_COLOR else WEIGHT_COLOR,
+		UDim2.fromScale(0.1, 0.42),
+		UDim2.fromScale(0.8, 0.26)
+	)
+	weight.Name = "Weight"
 
 	return model, root, needLabel
 end
@@ -340,38 +363,66 @@ local function setPose(egg: ClientEgg, pose: CFrame)
 	end
 end
 
--- The dust an egg kicks up as it rolls: a thick cloud of puffs from a strip across its width, billowing up and
--- hanging behind it for a moment, so a rolling egg is easy to spot from far off.
-local function addDust(model: Model, spec): (BasePart, ParticleEmitter)
-	local dust = newEggPart("Dust", model)
+local function numberSequence(points: { { number } }): NumberSequence
+	local keypoints = {}
+	for _, point in points do
+		table.insert(keypoints, NumberSequenceKeypoint.new(point[1], point[2]))
+	end
+	return NumberSequence.new(keypoints)
+end
+
+local function colorSequence(colors: { { number } }): ColorSequence
+	if #colors == 1 then
+		return ColorSequence.new(rgb(colors[1]))
+	end
+	local keypoints = {}
+	for index, color in colors do
+		table.insert(keypoints, ColorSequenceKeypoint.new((index - 1) / (#colors - 1), rgb(color)))
+	end
+	return ColorSequence.new(keypoints)
+end
+
+-- Gives each emitter its layer's look (Shared/EggDust.layers: the cloud, then its bits).
+local function applyDustLook(emitters: { ParticleEmitter }, layers)
+	for index, emitter in emitters do
+		local layer = layers[index]
+		emitter.Texture = layer.texture
+		emitter.Color = colorSequence(layer.colors)
+		emitter.LightEmission = layer.glow
+		emitter.LightInfluence = layer.lightInfluence
+		emitter.Rate = layer.rate
+		emitter.Lifetime = NumberRange.new(layer.life[1], layer.life[2])
+		emitter.Speed = NumberRange.new(layer.speed[1], layer.speed[2])
+		emitter.SpreadAngle = Vector2.new(layer.spread, layer.spread)
+		-- Across, up, and along the runway (eggs roll towards +Z, so negative is back the way they came).
+		emitter.Acceleration = Vector3.new(layer.acceleration[1], layer.acceleration[2], layer.acceleration[3])
+		emitter.Drag = layer.drag
+		emitter.Size = numberSequence(layer.size)
+		emitter.Transparency = numberSequence(layer.transparency)
+		emitter.RotSpeed = NumberRange.new(-layer.spin, layer.spin)
+		emitter.ZOffset = layer.zOffset
+	end
+end
+
+-- The cloud an egg kicks up as it rolls, from a strip across its width on the ground behind it: soft puffs billowing
+-- up and hanging behind it for a moment, so a rolling egg is easy to spot from far off, and bits flung out of them.
+-- Given the look of the egg's own zone; updateDust changes it as the egg rolls into the next.
+local function addDust(name: string, model: Model, spec): (BasePart, { ParticleEmitter })
+	local dust = newEggPart(name, model)
 	dust.Transparency = 1
-	dust.Size = Vector3.new(spec.halfLength * 1.9, 0.2, 1.2)
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "Dust"
-	emitter.Texture = DUST_TEXTURE
-	emitter.Rate = 22 + spec.radius * 7
-	emitter.Lifetime = NumberRange.new(1.1, 2)
-	emitter.Speed = NumberRange.new(2, 5)
-	emitter.SpreadAngle = Vector2.new(40, 40)
-	-- Up, and back up the runway (eggs roll towards +Z).
-	emitter.EmissionDirection = Enum.NormalId.Top
-	emitter.Acceleration = Vector3.new(0, 1.2, -2.5)
-	emitter.Drag = 1.6
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, spec.radius * 0.7),
-		NumberSequenceKeypoint.new(0.4, spec.radius * 1.6),
-		NumberSequenceKeypoint.new(1, spec.radius * 2.3),
-	})
-	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.2),
-		NumberSequenceKeypoint.new(0.5, 0.45),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	emitter.Rotation = NumberRange.new(0, 360)
-	emitter.RotSpeed = NumberRange.new(-40, 40)
-	emitter.Enabled = false
-	emitter.Parent = dust
-	return dust, emitter
+	dust.Size = Vector3.new(spec.halfLength * 1.9, 0.2, math.max(1.2, spec.radius * 0.4))
+	local emitters = {}
+	for _, layerName in { "Dust", "Bits" } do
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = layerName
+		emitter.EmissionDirection = Enum.NormalId.Top
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.Enabled = false
+		emitter.Parent = dust
+		table.insert(emitters, emitter)
+	end
+	applyDustLook(emitters, EggDust.layers(spec.zone, spec.radius))
+	return dust, emitters
 end
 
 -- Where an egg is down the runway (carried back in the endless last zone: Runway.wrapZ), as on the server.
@@ -396,7 +447,7 @@ end
 -- settles onto the path from there, so it does not jump.
 local function setPath(egg: ClientEgg, lateral: number, z: number, now: number, drawn: number)
 	egg.lateral = lateral
-	egg.path = Obstacles.planPath(lateral, z, egg.fadeZ, egg.spec.halfLength, egg.spec.radius)
+	egg.path = Obstacles.planPath(lateral, z, egg.fadeZ, egg.spec.halfLength, egg.spec.radius, egg.spec.tramples)
 	egg.offset = drawn - Obstacles.lateralAt(egg.path, eggZ(egg, now))
 end
 
@@ -435,15 +486,18 @@ local function getCameraPosition(): Vector3?
 	return if camera then camera.CFrame.Position else nil
 end
 
-local function setEmitting(emitter: ParticleEmitter, on: boolean, current: boolean): boolean
+local function setEmitting(emitters: { ParticleEmitter }, on: boolean, current: boolean): boolean
 	if on ~= current then
-		emitter.Enabled = on
+		for _, emitter in emitters do
+			emitter.Enabled = on
+		end
 	end
 	return on
 end
 
--- Moves the dust strip to the ground just behind the egg, colours it for the zone underfoot, and turns it on while
--- the egg rolls along the ground near the camera. `echoing`: the local player is about to be carried back one loop.
+-- Moves the dust strip to the ground just behind the egg, gives it the look of the zone underfoot, and turns it on
+-- while the egg rolls along the ground near the camera. `echoing`: the local player is about to be carried back one
+-- loop.
 local function updateDust(egg: ClientEgg, x: number, z: number, cameraPosition: Vector3?, echoing: boolean)
 	local dustZ = z - egg.spec.radius * 0.6
 	local dustX = x + Runway.centerX(dustZ) - Runway.centerX(z)
@@ -453,15 +507,17 @@ local function updateDust(egg: ClientEgg, x: number, z: number, cameraPosition: 
 	local zone = Runway.zoneAt(z)
 	if zone and zone ~= egg.dustZone then
 		egg.dustZone = zone
-		local color = DUST_COLORS[zone]
-		local sequence = ColorSequence.new(Color3.fromRGB(color[1], color[2], color[3]))
-		egg.dustEmitter.Color = sequence
-		egg.echoEmitter.Color = sequence
+		local layers = EggDust.layers(zone, egg.spec.radius)
+		applyDustLook(egg.dustEmitters, layers)
+		applyDustLook(egg.echoEmitters, layers)
+		for index, layer in layers do
+			egg.puffs[index] = layer.puff
+		end
 	end
 
-	local near = cameraPosition == nil or (cameraPosition - position).Magnitude <= DUST_MAX_DISTANCE
+	local near = cameraPosition == nil or (cameraPosition - position).Magnitude <= egg.dustRange
 	local on = near and not egg.cracking
-	egg.dustOn = setEmitting(egg.dustEmitter, on, egg.dustOn)
+	egg.dustOn = setEmitting(egg.dustEmitters, on, egg.dustOn)
 
 	local echoOn = on and echoing
 	if echoOn then
@@ -470,10 +526,10 @@ local function updateDust(egg: ClientEgg, x: number, z: number, cameraPosition: 
 		egg.echo.CFrame = CFrame.new(dustX, Runway.surfaceY(echoZ) + 0.2, echoZ)
 			* CFrame.Angles(0, Runway.heading(echoZ), 0)
 	end
-	egg.echoOn = setEmitting(egg.echoEmitter, echoOn, egg.echoOn)
+	egg.echoOn = setEmitting(egg.echoEmitters, echoOn, egg.echoOn)
 end
 
--- Fades an egg in with a puff of dust, as when it first appears. Each part fades to how see-through its design makes
+-- Fades an egg in with a puff of its cloud, as when it first appears. Each part fades to how see-through its design makes
 -- it (not to whatever it is right now, which is partly faded if the egg was already fading in).
 local function appear(egg: ClientEgg)
 	egg.flickerOut = false
@@ -486,7 +542,9 @@ local function appear(egg: ClientEgg)
 	end
 	if egg.dustOn then
 		-- Only when the dust is on, which means near enough the camera to be seen.
-		egg.dustEmitter:Emit(APPEAR_PUFFS)
+		for index, emitter in egg.dustEmitters do
+			emitter:Emit(egg.puffs[index])
+		end
 	end
 end
 
@@ -625,7 +683,8 @@ local function addEgg(data): ClientEgg?
 	if typeof(data) ~= "table" or eggs[data.id] ~= nil then
 		return nil
 	end
-	local spec = EggSpec.get(data.zone, data.rarity)
+	-- Its weight sets its size and stamina (Shared/Weight).
+	local spec = EggSpec.get(data.zone, data.rarity, data.kg)
 	if spec == nil then
 		return nil
 	end
@@ -641,11 +700,12 @@ local function addEgg(data): ClientEgg?
 	local model, root, needLabel = buildModel(spec, kind, data.rarity, data.id)
 	-- Before the dust strips join the model: they are placed on their own, not as parts of the egg.
 	local parts, offsets, shown = layoutOf(model, root)
-	local dust, dustEmitter = addDust(model, spec)
-	local echo = dust:Clone()
-	echo.Name = "Echo"
-	echo.Parent = model
-	local echoEmitter = echo:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
+	local dust, dustEmitters = addDust("Dust", model, spec)
+	local echo, echoEmitters = addDust("Echo", model, spec)
+	local puffs = {}
+	for index, layer in EggDust.layers(spec.zone, spec.radius) do
+		puffs[index] = layer.puff
+	end
 	-- Eggs appear at the start of their zone unless an admin dropped one somewhere else (the server worked out its
 	-- fade line the same way: Logic/RunwaySim).
 	local startZ = if typeof(data.startZ) == "number" then data.startZ else spec.startZ
@@ -662,7 +722,7 @@ local function addEgg(data): ClientEgg?
 		fadeZ = fadeZ,
 		lateral = data.lateral,
 		targetLateral = data.lateral,
-		path = Obstacles.planPath(data.lateral, pathZ, fadeZ, spec.halfLength, spec.radius),
+		path = Obstacles.planPath(data.lateral, pathZ, fadeZ, spec.halfLength, spec.radius, spec.tramples),
 		offset = 0,
 		riderUserId = data.rider,
 		ownerUserId = data.owner,
@@ -682,12 +742,15 @@ local function addEgg(data): ClientEgg?
 		facing = if data.id % 2 == 0 then FLIPPED else CFrame.identity,
 		needLabel = needLabel,
 		dust = dust,
-		dustEmitter = dustEmitter,
+		dustEmitters = dustEmitters,
 		dustOn = false,
+		puffs = puffs,
+		dustRange = EggDust.maxDistance(spec.radius),
 		echo = echo,
-		echoEmitter = echoEmitter,
+		echoEmitters = echoEmitters,
 		echoOn = false,
-		dustZone = nil,
+		-- addDust gave it the look of its own zone.
+		dustZone = spec.zone,
 		wobbleAt = nil,
 		drawnX = nil,
 		drawnZ = nil,
@@ -933,8 +996,10 @@ local function mountDistance(egg: ClientEgg, position: Vector3, now: number): nu
 	if nx * nx + nz * nz > 1 then
 		return nil
 	end
-	-- The player must be at least level with the middle of the egg.
-	if position.Y < y - 1 or position.Y > y + egg.spec.radius + 9 then
+	-- The player must be at least level with the middle of the egg (with a big egg, at least MOUNT_SIDE_HEIGHT up its
+	-- side, so they can reach it from a leap).
+	local lowest = y - 1 - math.max(0, egg.spec.radius - MOUNT_SIDE_HEIGHT)
+	if position.Y < lowest or position.Y > y + egg.spec.radius + 9 then
 		return nil
 	end
 	return dx * dx + dz * dz

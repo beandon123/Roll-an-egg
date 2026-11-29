@@ -18,7 +18,9 @@ local NumberFormat = require(Shared.NumberFormat)
 local PenLooks = require(Shared.Config.PenLooks)
 local PetWorth = require(Shared.PetWorth)
 local Plots = require(Shared.Plots)
+local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
+local Weight = require(Shared.Weight)
 
 local Build = require(script.Parent.Build)
 local PenModels = require(script.Parent.PenModels)
@@ -26,8 +28,21 @@ local TrainingStand = require(script.Parent.TrainingStand)
 
 local PlotModels = {}
 
--- Eggs in the pen are shown smaller than on the runway: an egg of every rarity at the same, pen-friendly size.
+-- Eggs in the pen are shown smaller than on the runway: a typical Common egg at this pen-friendly size, a lighter or
+-- heavier one (or a rarer one) smaller or bigger in step with how it rolls on the runway (Shared/EggSpec), never bigger
+-- than Config/Weights.PEN_EGG_MAX_RADIUS so it fits on its bed.
 PlotModels.PEN_EGG = { radius = 2.2, halfLength = 2.9 }
+
+-- The size an egg of this weight (and rarity) is drawn in the pen.
+function PlotModels.penEggSize(kg: number?, rarity: string?): { radius: number, halfLength: number }
+	local typical = Weight.eggRadius(Weight.Config.TYPICAL_KG)
+	local info = if rarity then Rarities.Info[rarity] else nil
+	local radius = math.min(
+		PlotModels.PEN_EGG.radius * Weight.eggRadius(Weight.clean(kg)) * (if info then info.size else 1) / typical,
+		Weight.Config.PEN_EGG_MAX_RADIUS
+	)
+	return { radius = radius, halfLength = radius * PlotModels.PEN_EGG.halfLength / PlotModels.PEN_EGG.radius }
+end
 local BED_SIZE = 7
 
 local WOOD = Color3.fromRGB(150, 104, 62)
@@ -187,6 +202,7 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 	model:SetAttribute("Uid", entry.uid)
 	model:SetAttribute("EggKind", entry.kind)
 	model:SetAttribute("Rarity", entry.rarity)
+	model:SetAttribute("Kg", Weight.clean(entry.kg))
 	model:SetAttribute("PlacedAt", entry.placedAt)
 	model:SetAttribute("Bonus", entry.bonus)
 	model.Parent = parent
@@ -208,7 +224,7 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 		tuft.CanCollide = false
 	end
 
-	local spec = PlotModels.PEN_EGG
+	local spec = PlotModels.penEggSize(entry.kg, entry.rarity)
 	local egg = EggRig.build(entry.kind, spec)
 	-- The egg model lies with its top towards +X; stand it on end.
 	local root = egg.PrimaryPart :: BasePart

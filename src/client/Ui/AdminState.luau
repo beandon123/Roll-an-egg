@@ -21,6 +21,8 @@ local AdminState = {
 	petZone = scope:Value(1),
 	-- The mutation the Pets tab gives and spawns pets in (Config/AdminTools.MUTATIONS).
 	petMutation = scope:Value("Normal"),
+	-- The weight (kg) eggs and pets are dropped, given and spawned at (Config/AdminTools.WEIGHTS; 0: a rolled one).
+	weight = scope:Value(0),
 	-- Where eggs drop: "Here" (in front of you, on the runway) or "Chute" (their zone's chute).
 	dropWhere = scope:Value("Here"),
 

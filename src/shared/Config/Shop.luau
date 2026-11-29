@@ -318,7 +318,8 @@ local packs: { Pack } = {
 		name = "Super Pack",
 		title = "SUPER PACK",
 		badge = "BEST VALUE",
-		pet = { kind = "MantisEmpress", variant = "Crystal" },
+		-- Molten, like the Epic Pack's, since Crystal was shelved (27 Nov 2026).
+		pet = { kind = "MantisEmpress", variant = "Molten" },
 		dollars = 1000000,
 		stamina = 16,
 		trail = "Crystal",

@@ -180,12 +180,22 @@ local function buildStartZone(map: Instance)
 	end
 end
 
+-- The obstacles are solid to nobody (decided 26 Nov 2026): the rules spot who runs into one (Shared/Obstacles), and it
+-- shakes and sinks away. Solid, a pet would climb onto it (its rider sits high, so it steps up onto most of them) or be
+-- thrown into the air off it, and a leap could land on top of one.
 local function buildObstacles(map: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Obstacles"
 	folder.Parent = map
 	for _, obstacle in Obstacles.all() do
-		Scenery.buildObstacle(folder, obstacle)
+		local model = Scenery.buildObstacle(folder, obstacle)
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+			end
+		end
 	end
 end
 

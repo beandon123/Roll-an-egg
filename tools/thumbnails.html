@@ -1,0 +1,1392 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thumbnail Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Inter:wght@500;600&display=swap">
+<style>
+  :root { --bg: #14161d; --panel: #1d2029; --ink: #eef1f7; --muted: #9aa3b5; --line: #2c3140; --accent: #4d8dff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; }
+  main { max-width: 1500px; margin: 0 auto; padding: 16px; }
+  h1 { font: 400 30px "Lilita One", system-ui; margin: 0 0 4px; letter-spacing: .02em; }
+  p.lede { color: var(--muted); margin: 0 0 16px; max-width: 80ch; line-height: 1.5; }
+  #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .card.wide { grid-column: span 2; }
+  .card canvas { display: block; width: 100%; height: auto; }
+  .card .bar { display: flex; gap: 8px; align-items: center; padding: 10px 12px; }
+  .card .bar b { font-weight: 600; flex: 1; }
+  .card .bar span { color: var(--muted); font-size: 13px; }
+  button { font: 600 13px Inter, system-ui; color: #fff; background: var(--accent); border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  body.solo main { max-width: none; padding: 0; }
+  body.solo h1, body.solo p.lede { display: none; }
+  body.solo #list { display: block; }
+  body.solo .card { border-radius: 0; border: 0; }
+  body.solo .card canvas { width: auto; max-width: 100vw; max-height: calc(100vh - 52px); margin: 0 auto; }
+  @media (max-width: 720px) { .card.wide { grid-column: auto; } }
+</style>
+<body>
+<main>
+  <h1>Roll an Egg: thumbnail studio</h1>
+  <p class="lede" id="status">Drawing the scenes…</p>
+  <div id="list"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+"use strict";
+// The game's eggs and pets, written in by tools/thumbnails.luau (built by the game's own code).
+const DATA = /*THUMB_DATA*/null;
+const params = new URLSearchParams(location.search);
+const ONLY = params.get("scene");
+const AUTO_SAVE = params.get("save") === "1";
+const SS = Number(params.get("ss") || 1.5);
+const D2R = Math.PI / 180;
+const arr = (x) => (Array.isArray(x) ? x : []);
+
+// A steady random number stream, so every scene draws the same each time.
+function rng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+
+// ===================================================================== geometry and materials
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const WEDGE = (() => {
+  const p = [[-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[-0.5,-0.5,0.5],[0.5,-0.5,0.5],[-0.5,0.5,0.5],[0.5,0.5,0.5]];
+  const faces = [[0,1,3],[0,3,2],[2,3,5],[2,5,4],[0,4,5],[0,5,1],[0,2,4],[1,5,3]];
+  const verts = [];
+  for (const f of faces) for (const i of f) verts.push(...p[i]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  g.computeVertexNormals();
+  return g;
+})();
+const BALL = new THREE.SphereGeometry(0.5, 24, 16);
+const ROT = new THREE.Matrix4();
+const BLOOM_LAYER = 1;
+
+// A box with rounded edges (for the rider, who is drawn softer than the game's blocks).
+const roundedCache = new Map();
+function roundedBox(w, h, d, r, seg = 5) {
+  const key = [w, h, d, r].join(",");
+  if (roundedCache.has(key)) return roundedCache.get(key);
+  const g = new THREE.BoxGeometry(w, h, d, seg * 2, seg * 2, seg * 2);
+  const p = g.attributes.position, n = g.attributes.normal;
+  const v = new THREE.Vector3(), c = new THREE.Vector3(), off = new THREE.Vector3();
+  const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    c.set(Math.max(-hx, Math.min(hx, v.x)), Math.max(-hy, Math.min(hy, v.y)), Math.max(-hz, Math.min(hz, v.z)));
+    off.subVectors(v, c).normalize();
+    p.setXYZ(i, c.x + off.x * r, c.y + off.y * r, c.z + off.z * r);
+    n.setXYZ(i, off.x, off.y, off.z);
+  }
+  roundedCache.set(key, g);
+  return g;
+}
+
+const materials = new Map();
+// Roblox-like materials, a touch glossier than the game for the posed, polished look of a thumbnail.
+function materialFor(hex, kind, transparency = 0) {
+  const key = hex + kind + transparency;
+  if (materials.has(key)) return materials.get(key);
+  const color = new THREE.Color(hex);
+  let m;
+  if (kind === "Neon") {
+    m = new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color("#ffffff"), 0.18) });
+    m.userData.neon = true;
+  } else if (kind === "Glass" || kind === "Ice" || kind === "ForceField") {
+    m = new THREE.MeshPhongMaterial({ color, shininess: 120, specular: 0x9a9a9a, transparent: transparency > 0, opacity: 1 - transparency });
+  } else if (kind === "Metal" || kind === "DiamondPlate" || kind === "CorrodedMetal" || kind === "Foil") {
+    m = new THREE.MeshPhongMaterial({ color, shininess: 70, specular: 0x777777 });
+  } else {
+    m = new THREE.MeshPhongMaterial({ color, shininess: 26, specular: 0x262626, transparent: transparency > 0, opacity: 1 - transparency });
+  }
+  materials.set(key, m);
+  return m;
+}
+const plastic = (hex) => materialFor(hex, "Plastic", 0);
+
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.35, "rgba(255,255,255,0.5)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+function sparkTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  g.translate(32, 32);
+  const grad = g.createRadialGradient(0, 0, 0, 0, 0, 30);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  for (let i = 0; i < 4; i++) {
+    g.beginPath(); g.moveTo(0, -30); g.lineTo(4, 0); g.lineTo(0, 30); g.lineTo(-4, 0); g.closePath(); g.fill();
+    g.rotate(Math.PI / 4);
+  }
+  return new THREE.CanvasTexture(c);
+}
+const GLOW = glowTexture();
+const SPARK = sparkTexture();
+
+function addBoxes(group, boxes, offset = [0, 0, 0]) {
+  for (const b of arr(boxes)) {
+    const [x, y, z, sx, sy, sz, hex, kind, tr, shape, rot] = b;
+    const geometry = shape === "Wedge" ? WEDGE : shape === "Ball" ? BALL : BOX;
+    const mat = materialFor(hex, kind, tr);
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(x - offset[0], y - offset[1], z - offset[2]);
+    mesh.scale.set(sx, sy, sz);
+    if (rot) {
+      ROT.set(rot[0], rot[1], rot[2], 0, rot[3], rot[4], rot[5], 0, rot[6], rot[7], rot[8], 0, 0, 0, 0, 1);
+      mesh.quaternion.setFromRotationMatrix(ROT);
+    }
+    mesh.castShadow = !(tr > 0.3);
+    mesh.receiveShadow = true;
+    if (mat.userData.neon) mesh.layers.enable(BLOOM_LAYER);
+    group.add(mesh);
+  }
+}
+
+// Glowing points (sparkles, embers) scattered through a box round `center`.
+function sparkles(color, center, size, count, dotSize, seed, style = "Sparkles") {
+  const rand = rng(seed);
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = center[0] + (rand() - 0.5) * size[0];
+    pos[i * 3 + 1] = center[1] + (rand() - 0.5) * size[1];
+    pos[i * 3 + 2] = center[2] + (rand() - 0.5) * size[2];
+  }
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: new THREE.Color(color), size: dotSize, map: style === "Sparkles" ? SPARK : GLOW,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  points.layers.enable(BLOOM_LAYER);
+  return points;
+}
+
+// ===================================================================== eggs
+// An egg as the game draws it. `radius` in studs; `lying` lays it on its side as it rolls down the runway (its long
+// axis across the runway); `roll` turns it round that axis, `yaw` round the vertical. Stands on y = 0.
+function makeEgg(kind, o = {}) {
+  const egg = DATA.eggs[kind];
+  if (!egg) throw new Error("no egg called " + kind);
+  const outer = new THREE.Group();
+  const tilt = new THREE.Group();
+  const body = new THREE.Group();
+  outer.add(tilt);
+  tilt.add(body);
+  addBoxes(body, egg.boxes);
+  body.scale.setScalar((o.radius || 6) / DATA.eggRadius);
+  if (o.lying) tilt.rotation.z = -Math.PI / 2;
+  if (o.tip) tilt.rotation.x = o.tip * D2R;
+  body.rotation.y = (o.roll || 0) * D2R;
+  outer.rotation.y = (o.yaw || 0) * D2R;
+  outer.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(outer);
+  tilt.position.y = -box.min.y;
+  outer.updateMatrixWorld(true);
+  const size = new THREE.Box3().setFromObject(outer).getSize(new THREE.Vector3());
+  outer.userData = { egg, height: size.y, width: size.x, depth: size.z };
+  const glow = o.glow ?? (egg.light && egg.light.color);
+  if (glow && o.light !== false) {
+    const light = new THREE.PointLight(new THREE.Color(glow), o.lightPower || 1.4, (o.radius || 6) * 5);
+    light.position.y = size.y / 2;
+    outer.add(light);
+  }
+  if ((egg.particles || o.sparkle) && o.sparkle !== false) {
+    const color = o.sparkle || egg.particles.color;
+    outer.add(sparkles(color, [0, size.y / 2, 0], [size.x * 1.3, size.y * 1.2, size.z * 1.3], o.sparkCount || 40, (o.radius || 6) * 0.35, 7, egg.particles ? egg.particles.style : "Sparkles"));
+  }
+  return outer;
+}
+
+// ===================================================================== pets
+const SHAPES = {
+  sin: Math.sin,
+  lift: (x) => { const s = Math.max(0, Math.sin(x)); return s * s; },
+  bounce: (x) => { const s = Math.sin(x); return s * s; },
+};
+const CHANNELS = { rx: 0, ry: 1, rz: 2, px: 3, py: 4, pz: 5 };
+
+// A pet as the game draws it, facing +z, posed `t` seconds into `move` (its default move if not given).
+function makePet(kind, o = {}) {
+  const pet = DATA.pets[kind];
+  if (!pet) throw new Error("no pet called " + kind);
+  const root = new THREE.Group();
+  const inner = new THREE.Group();
+  root.add(inner);
+  const groups = {};
+  for (const limb of arr(pet.limbs)) {
+    const g = new THREE.Group();
+    addBoxes(g, limb.boxes, limb.pivot);
+    groups[limb.name] = g;
+  }
+  for (const fire of arr(pet.fires)) {
+    const g = groups[fire.limb];
+    if (!g) continue;
+    const limb = pet.limbs.find((l) => l.name === fire.limb);
+    const rand = rng(fire.position[0] * 1000 + fire.position[2] * 7 + 3);
+    const count = 40;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+    const from = new THREE.Color(fire.color), to = new THREE.Color(fire.secondary), c = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      const h = rand(), a = rand() * 6.283, r = rand();
+      const spread = fire.size * 0.32 * (1 - h) * r;
+      pos[i * 3] = Math.cos(a + h * 2) * spread; pos[i * 3 + 1] = h * fire.size * 1.3; pos[i * 3 + 2] = Math.sin(a + h * 2) * spread;
+      c.copy(from).lerp(to, Math.min(1, h * 1.4)).multiplyScalar(Math.max(0, 1 - h * h));
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: fire.size * 1.1, map: GLOW, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    points.position.set(fire.position[0] - limb.pivot[0], fire.position[1] - limb.pivot[1], fire.position[2] - limb.pivot[2]);
+    points.layers.enable(BLOOM_LAYER);
+    g.add(points);
+  }
+  for (const limb of pet.limbs) {
+    const g = groups[limb.name];
+    const parent = limb.parent && groups[limb.parent];
+    if (parent) {
+      const pp = pet.limbs.find((l) => l.name === limb.parent).pivot;
+      g.position.set(limb.pivot[0] - pp[0], limb.pivot[1] - pp[1], limb.pivot[2] - pp[2]);
+      parent.add(g);
+    } else {
+      g.position.set(limb.pivot[0], limb.pivot[1], limb.pivot[2]);
+      inner.add(g);
+    }
+  }
+  // The pose, as PetAnimations plays it.
+  const moves = (DATA.moves || {})[pet.skeleton] || {};
+  const name = moves[o.move] ? o.move : pet.move;
+  const t = o.t ?? 0.3;
+  const pose = {};
+  for (const w of arr(moves[name])) {
+    const limb = pose[w.limb] || (pose[w.limb] = [0, 0, 0, 0, 0, 0]);
+    let value = (w.base || 0) + (w.spread || 0) * (pet.wingSpread || 0) + w.size * SHAPES[w.shape || "sin"](w.speed * t + (w.shift || 0));
+    if (w.tall) value *= pet.size[1] / 20;
+    limb[CHANNELS[w.channel]] += value;
+  }
+  for (const [limbName, p] of Object.entries(pose)) {
+    const g = groups[limbName];
+    if (!g) continue;
+    g.rotation.set(p[0], p[1], p[2]);
+    g.position.x += p[3]; g.position.y += p[4]; g.position.z += p[5];
+  }
+  const scale = pet.scale * (o.scale || 1);
+  inner.scale.setScalar(scale);
+  inner.position.y = (pet.hover || 0) * scale;
+  root.userData = { pet, scale, seat: new THREE.Vector3(pet.seat[0] * scale, (pet.seat[1] + (pet.hover || 0)) * scale, pet.seat[2] * scale), groups };
+  const glow = (pet.aura && pet.aura.color) || (pet.light && pet.light.color);
+  if (glow && o.light !== false) {
+    const light = new THREE.PointLight(new THREE.Color(glow), 1.2, pet.size[1] * scale * 3);
+    light.position.set(0, pet.size[1] * scale * 0.6, pet.center[2] * scale);
+    root.add(light);
+  }
+  if (pet.particles && o.sparkle !== false) {
+    const w = pet.size[0] * scale, h = pet.size[1] * scale, d = pet.size[2] * scale;
+    root.add(sparkles(pet.particles.color, [0, h * 0.55, pet.center[2] * scale], [w * 1.3, h * 1.2, d * 1.15], 50, Math.max(0.5, scale * 1.6), 11, pet.particles.style));
+  }
+  return root;
+}
+
+// ===================================================================== the rider
+// Faces drawn onto the front of the rider's head.
+function faceTexture(expr) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.lineCap = g.lineJoin = "round";
+  const ink = "#1c1410";
+  const eye = (x, y, rx, ry, px, py, pr) => {
+    g.fillStyle = "#ffffff"; g.strokeStyle = ink; g.lineWidth = 13;
+    g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.save(); g.beginPath(); g.ellipse(x, y, rx - 4, ry - 4, 0, 0, Math.PI * 2); g.clip();
+    g.fillStyle = "#3a2414"; g.beginPath(); g.ellipse(x + px, y + py, pr, pr * 1.12, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = ink; g.beginPath(); g.ellipse(x + px, y + py, pr * 0.62, pr * 0.7, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#ffffff";
+    g.beginPath(); g.arc(x + px - pr * 0.38, y + py - pr * 0.42, pr * 0.34, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(x + px + pr * 0.35, y + py + pr * 0.38, pr * 0.15, 0, Math.PI * 2); g.fill();
+    g.restore();
+  };
+  const brow = (x1, y1, x2, y2, bend) => {
+    g.strokeStyle = "#5a2c10"; g.lineWidth = 24;
+    g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 - bend, x2, y2); g.stroke();
+  };
+  const mouthFill = (path, teethTop, tongue) => {
+    g.fillStyle = "#6e1022"; path(); g.fill();
+    g.save(); path(); g.clip();
+    if (tongue) { g.fillStyle = "#ff6f7d"; g.beginPath(); g.ellipse(tongue[0], tongue[1], tongue[2], tongue[3], 0, 0, Math.PI * 2); g.fill(); }
+    if (teethTop) { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 512, teethTop); }
+    g.restore();
+    g.strokeStyle = ink; g.lineWidth = 13; path(); g.stroke();
+  };
+  const blush = () => {
+    g.fillStyle = "rgba(255,105,105,0.35)";
+    for (const x of [128, 384]) { g.beginPath(); g.ellipse(x, 318, 40, 22, 0, 0, Math.PI * 2); g.fill(); }
+  };
+  if (expr === "scared") {
+    eye(150, 205, 58, 74, 0, 6, 22);
+    eye(362, 205, 58, 74, 0, 6, 22);
+    brow(96, 112, 198, 82, 8);
+    brow(416, 112, 314, 82, 8);
+    mouthFill(() => { g.beginPath(); g.ellipse(256, 372, 66, 74, 0, 0, Math.PI * 2); }, 326, [256, 430, 52, 30]);
+    // A drop of sweat.
+    g.fillStyle = "#8fd8ff"; g.strokeStyle = ink; g.lineWidth = 9;
+    g.beginPath(); g.moveTo(452, 120); g.bezierCurveTo(476, 160, 486, 190, 462, 204); g.bezierCurveTo(440, 214, 424, 190, 436, 162); g.closePath(); g.fill(); g.stroke();
+  } else if (expr === "amazed") {
+    eye(150, 200, 62, 78, 0, -4, 36);
+    eye(362, 200, 62, 78, 0, -4, 36);
+    brow(96, 96, 200, 86, 22);
+    brow(416, 96, 312, 86, 22);
+    blush();
+    mouthFill(() => { g.beginPath(); g.ellipse(256, 372, 44, 52, 0, 0, Math.PI * 2); }, 0, [256, 410, 36, 22]);
+  } else if (expr === "mischief") {
+    // Up to something, as the bacon avatar looks in the references: half-lidded eyes glancing sideways, one
+    // eyebrow cocked, the other drawn down, and a wide lopsided toothy grin.
+    const smugEye = (x, y, rx, ry, lidL, lidR, px) => {
+      const slope = (lidR - lidL) / (2 * rx);
+      const lid = () => {
+        g.beginPath();
+        g.moveTo(x - rx - 40, lidL - slope * 40); g.lineTo(x + rx + 40, lidR + slope * 40);
+        g.lineTo(x + rx + 40, y + ry + 40); g.lineTo(x - rx - 40, y + ry + 40); g.closePath();
+      };
+      g.save(); lid(); g.clip();
+      g.fillStyle = "#ffffff"; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+      g.save(); g.beginPath(); g.ellipse(x, y, rx - 3, ry - 3, 0, 0, Math.PI * 2); g.clip();
+      g.fillStyle = "#24150c"; g.beginPath(); g.ellipse(x + px, y + 8, ry * 0.66, ry * 0.72, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x + px - 9, y - 4, 8, 0, Math.PI * 2); g.fill();
+      g.restore();
+      g.strokeStyle = ink; g.lineWidth = 12; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.stroke();
+      g.restore();
+      // The heavy upper lid.
+      g.strokeStyle = ink; g.lineWidth = 17;
+      g.beginPath(); g.moveTo(x - rx - 4, lidL + slope * -4); g.lineTo(x + rx + 4, lidR + slope * 4); g.stroke();
+    };
+    smugEye(158, 214, 58, 46, 186, 206, 18);
+    smugEye(354, 210, 58, 48, 196, 178, 18);
+    // One brow drawn down towards the nose, the other cocked high.
+    g.strokeStyle = "#2e1606"; g.lineWidth = 26;
+    g.beginPath(); g.moveTo(92, 142); g.quadraticCurveTo(160, 140, 220, 170); g.stroke();
+    g.beginPath(); g.moveTo(296, 136); g.quadraticCurveTo(352, 84, 424, 112); g.stroke();
+    // The grin, higher at one corner, top teeth showing.
+    const L = [150, 326], R = [388, 290], ctrl = [262, 344];
+    const grin = () => {
+      g.beginPath(); g.moveTo(L[0], L[1]); g.quadraticCurveTo(ctrl[0], ctrl[1], R[0], R[1]);
+      g.bezierCurveTo(386, 392, 322, 448, 246, 444); g.bezierCurveTo(184, 440, 154, 392, L[0], L[1]); g.closePath();
+    };
+    g.fillStyle = "#5c0f1c"; grin(); g.fill();
+    g.save(); grin(); g.clip();
+    g.fillStyle = "#ff7a86"; g.beginPath(); g.ellipse(250, 450, 74, 34, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#ffffff";
+    g.beginPath(); g.moveTo(L[0], L[1]); g.quadraticCurveTo(ctrl[0], ctrl[1], R[0], R[1]);
+    g.lineTo(R[0], R[1] + 58); g.quadraticCurveTo(ctrl[0], ctrl[1] + 58, L[0], L[1] + 58); g.closePath(); g.fill();
+    g.strokeStyle = "#c9c9cf"; g.lineWidth = 5;
+    for (const x of [206, 246, 286, 326, 360]) {
+      const t = (x - L[0]) / (R[0] - L[0]);
+      const top = (1 - t) * (1 - t) * L[1] + 2 * (1 - t) * t * ctrl[1] + t * t * R[1];
+      g.beginPath(); g.moveTo(x, top); g.lineTo(x, top + 52); g.stroke();
+    }
+    g.restore();
+    g.strokeStyle = ink; g.lineWidth = 13; grin(); g.stroke();
+    // The smirk's crease at the high corner.
+    g.lineWidth = 10; g.beginPath(); g.arc(R[0] - 2, R[1] + 4, 26, -1.2, 0.9); g.stroke();
+  } else if (expr === "grin") {
+    eye(150, 214, 52, 58, 10, 4, 28);
+    eye(362, 214, 52, 58, 10, 4, 28);
+    brow(92, 128, 204, 150, -6);
+    brow(420, 128, 308, 150, -6);
+    blush();
+    mouthFill(() => { g.beginPath(); g.moveTo(140, 318); g.quadraticCurveTo(256, 344, 372, 318); g.quadraticCurveTo(350, 440, 256, 440); g.quadraticCurveTo(162, 440, 140, 318); g.closePath(); }, 360, [256, 448, 60, 32]);
+  } else {
+    // Excited: wide eyes, eyebrows up, a big open smile.
+    eye(150, 206, 56, 70, 2, 4, 30);
+    eye(362, 206, 56, 70, 2, 4, 30);
+    brow(94, 112, 202, 102, 20);
+    brow(418, 112, 310, 102, 20);
+    blush();
+    mouthFill(() => { g.beginPath(); g.moveTo(150, 306); g.lineTo(362, 306); g.bezierCurveTo(362, 400, 316, 452, 256, 452); g.bezierCurveTo(196, 452, 150, 400, 150, 306); g.closePath(); }, 340, [256, 440, 62, 40]);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 8;
+  return t;
+}
+
+// The egg on the rider's shirt.
+function emblemTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d");
+  g.lineJoin = "round";
+  g.fillStyle = "#fff6df"; g.strokeStyle = "#1c1410"; g.lineWidth = 12;
+  g.beginPath(); g.ellipse(128, 136, 74, 96, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = "#ffbf2e";
+  for (const [x, y, r] of [[100, 100, 20], [158, 150, 24], [110, 180, 15], [160, 92, 11]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  // A zigzag crack.
+  g.strokeStyle = "#1c1410"; g.lineWidth = 9;
+  g.beginPath(); g.moveTo(58, 140); g.lineTo(84, 120); g.lineTo(106, 146); g.lineTo(130, 118); g.lineTo(152, 146); g.lineTo(176, 120); g.lineTo(198, 140); g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 8;
+  return t;
+}
+
+// The front of the bacon avatar's torso: a black jacket hanging open over a bright blue shirt with a small dark logo.
+let jacketTex = null;
+function jacketTexture(C) {
+  if (jacketTex) return jacketTex;
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.lineJoin = "round";
+  g.fillStyle = C.jacket; g.fillRect(0, 0, 512, 512);
+  // The shirt between the open fronts, and its logo.
+  g.fillStyle = C.shirt; g.fillRect(186, 0, 140, 512);
+  g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(186, 0, 140, 26);
+  g.fillStyle = "#14183a";
+  g.beginPath(); g.ellipse(256, 168, 22, 29, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(232, 168); g.lineTo(246, 158); g.lineTo(256, 172); g.lineTo(266, 158); g.lineTo(280, 168); g.lineTo(256, 210); g.closePath(); g.fill();
+  // The jacket's fronts, with lapels folded back at the top.
+  g.fillStyle = "#2b2b33";
+  g.beginPath(); g.moveTo(120, 0); g.lineTo(186, 0); g.lineTo(186, 190); g.closePath(); g.fill();
+  g.beginPath(); g.moveTo(392, 0); g.lineTo(326, 0); g.lineTo(326, 190); g.closePath(); g.fill();
+  g.strokeStyle = "#3d3d48"; g.lineWidth = 7;
+  g.beginPath(); g.moveTo(120, 0); g.lineTo(186, 190); g.lineTo(186, 512); g.stroke();
+  g.beginPath(); g.moveTo(392, 0); g.lineTo(326, 190); g.lineTo(326, 512); g.stroke();
+  // Pockets and the hem.
+  g.strokeStyle = "#30303a"; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(50, 372); g.lineTo(150, 360); g.moveTo(462, 372); g.lineTo(362, 360); g.stroke();
+  g.fillStyle = "#26262e"; g.fillRect(0, 474, 186, 38); g.fillRect(326, 474, 186, 38);
+  jacketTex = new THREE.CanvasTexture(c);
+  jacketTex.anisotropy = 8;
+  return jacketTex;
+}
+
+// Dark green trousers with darker stripes running down them.
+let pantsMat = null;
+function pantsMaterial(C) {
+  if (pantsMat) return pantsMat;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = C.pants; g.fillRect(0, 0, 128, 128);
+  for (let x = 0; x < 128; x += 16) {
+    g.fillStyle = "#143a20"; g.fillRect(x, 0, 5, 128);
+    g.fillStyle = "#2f6a3e"; g.fillRect(x + 9, 0, 2, 128);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 8;
+  pantsMat = new THREE.MeshPhongMaterial({ map: t, shininess: 18, specular: 0x1a1a1a });
+  return pantsMat;
+}
+
+// Roblox's own Pal Hair (the "bacon hair"), mesh and texture, loaded before any scene is drawn (see loadHair).
+let HAIR = null;
+async function loadHair() {
+  const data = await (await fetch("thumbnail-assets/pal-hair.json")).json();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(data.position, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(data.normal, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(data.uv, 2));
+  const tex = await new Promise((resolve, reject) => new THREE.TextureLoader().load("thumbnail-assets/pal-hair.png", resolve, undefined, reject));
+  tex.flipY = false;
+  tex.anisotropy = 8;
+  const mat = new THREE.MeshPhongMaterial({ map: tex, shininess: 28, specular: 0x3a2a1a, side: THREE.DoubleSide });
+  HAIR = { geo, mat, offset: data.offset };
+}
+
+// The classic Roblox head: an upright cylinder with rounded top and bottom edges.
+function classicHead(radius, height, edge) {
+  const pts = [new THREE.Vector2(0, -height / 2)];
+  for (let i = 0; i <= 8; i++) {
+    const a = (i / 8) * Math.PI / 2;
+    pts.push(new THREE.Vector2(radius - edge + Math.sin(a) * edge, -height / 2 + edge - Math.cos(a) * edge));
+  }
+  for (let i = 0; i <= 8; i++) {
+    const a = (i / 8) * Math.PI / 2;
+    pts.push(new THREE.Vector2(radius - edge + Math.cos(a) * edge, height / 2 - edge + Math.sin(a) * edge));
+  }
+  pts.push(new THREE.Vector2(0, height / 2));
+  return new THREE.LatheGeometry(pts, 40);
+}
+
+// The classic Roblox "bacon" avatar that fronts most Roblox thumbnails (the owner's choice, 27 Nov 2026), dressed as
+// in the owner's references: Roblox's own Pal Hair on the classic head (drawn a size up, as thumbnails do), pale
+// skin, a black jacket open over a blue shirt, dark green striped trousers and chunky white shoes, and a drawn face
+// (mischievous by default). Faces +z; feet on y = 0; about 6 studs tall. Joints: hips, torso, neck,
+// shoulderL/R, elbowL/R, hipL/R, kneeL/R (L is the rider's own left, +x). `pose` gives each joint's turn in degrees
+// [x, y, z]: for arms and legs, -x swings forward.
+function makeRider(o = {}) {
+  const C = Object.assign({ skin: "#f3f1ee", jacket: "#1d1d22", shirt: "#2b67e3", pants: "#1f4d2c", shoe: "#f5f5f5", sole: "#c3c6ce" }, o.colors || {});
+  const HEAD = o.headScale || 1.35;
+  const root = new THREE.Group();
+  const J = {};
+  const part = (parent, geo, hex, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, plastic(hex));
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const joint = (name, parent, x, y, z) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z); g.rotation.order = "YXZ";
+    parent.add(g);
+    J[name] = g;
+    return g;
+  };
+  const decal = (parent, tex, w, h, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshPhongMaterial({ map: tex, transparent: true, shininess: 10, specular: 0x111111, depthWrite: false }));
+    m.position.set(x, y, z);
+    m.renderOrder = 2;
+    parent.add(m);
+    return m;
+  };
+  // The classic blocky body: a 2 x 2 x 1 torso, arms and legs 1 x 2 x 1, bent at elbows and knees for posing.
+  const hips = joint("hips", root, 0, 2, 0);
+  root.userData.hipHeight = 2;
+  const torso = joint("torso", hips, 0, 0, 0);
+  part(torso, roundedBox(2, 2, 1, 0.08), C.jacket, 0, 1, 0);
+  const front = decal(torso, jacketTexture(C), 1.98, 1.98, 0, 1, 0.505);
+  front.material.transparent = false;
+  front.material.depthWrite = true;
+  front.renderOrder = 0;
+  front.castShadow = false;
+  front.receiveShadow = true;
+  const neck = joint("neck", torso, 0, 2, 0);
+  // The classic head, a size up, with the face wrapped round its front.
+  const radius = 0.62 * HEAD, height = 1.22 * HEAD;
+  const headY = height / 2 - 0.06;
+  part(neck, classicHead(radius, height, 0.3 * HEAD), C.skin, 0, headY, 0);
+  const faceMat = new THREE.MeshPhongMaterial({ map: faceTexture(o.face || "mischief"), transparent: true, shininess: 10, specular: 0x111111, depthWrite: false });
+  const arc = 1.85;
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.006, radius + 0.006, height * 0.92, 32, 1, true, -arc / 2, arc), faceMat);
+  face.position.y = headY - 0.02 * HEAD;
+  face.renderOrder = 2;
+  neck.add(face);
+  // Pal Hair, where it sits on a Roblox head, scaled with the head.
+  if (HAIR) {
+    const hair = new THREE.Mesh(HAIR.geo, HAIR.mat);
+    hair.scale.setScalar(HEAD);
+    hair.position.set(HAIR.offset[0] * HEAD, headY + HAIR.offset[1] * HEAD, HAIR.offset[2] * HEAD);
+    hair.castShadow = true;
+    hair.receiveShadow = true;
+    neck.add(hair);
+  }
+  for (const side of [1, -1]) {
+    const s = side > 0 ? "L" : "R";
+    // Arms: jacket sleeves down to the wrist, pale hands.
+    const sh = joint("shoulder" + s, torso, side * 1.5, 1.9, 0);
+    part(sh, roundedBox(1, 1.02, 1, 0.08), C.jacket, 0, -0.4, 0);
+    const el = joint("elbow" + s, sh, 0, -0.9, 0);
+    part(el, roundedBox(0.98, 0.7, 0.98, 0.08), C.jacket, 0, -0.33, 0);
+    part(el, roundedBox(0.96, 0.4, 0.96, 0.1), C.skin, 0, -0.84, 0);
+    // Legs: striped green trousers, chunky white shoes.
+    const hp = joint("hip" + s, hips, side * 0.5, 0, 0);
+    const thigh = new THREE.Mesh(roundedBox(1, 1.04, 1, 0.08), pantsMaterial(C));
+    thigh.position.y = -0.5; thigh.castShadow = thigh.receiveShadow = true; hp.add(thigh);
+    const kn = joint("knee" + s, hp, 0, -1, 0);
+    const shin = new THREE.Mesh(roundedBox(0.99, 0.66, 0.99, 0.08), pantsMaterial(C));
+    shin.position.y = -0.33; shin.castShadow = shin.receiveShadow = true; kn.add(shin);
+    part(kn, roundedBox(1.06, 0.36, 1.18, 0.12), C.shoe, 0, -0.8, 0.07);
+    part(kn, roundedBox(1.08, 0.1, 1.2, 0.04), C.sole, 0, -0.98, 0.07);
+  }
+  for (const [name, r] of Object.entries(o.pose || {})) {
+    if (J[name]) J[name].rotation.set((r[0] || 0) * D2R, (r[1] || 0) * D2R, (r[2] || 0) * D2R);
+    if (name === "lift") hips.position.y += r;
+  }
+  root.userData.joints = J;
+  return root;
+}
+
+// Poses for the rider.
+const POSES = {
+  // Sprinting flat out, leaning in, one knee high.
+  run: {
+    torso: [14, 8, 0], neck: [-12, -6, 0],
+    shoulderL: [62, 0, 12], elbowL: [-70, 0, 0], shoulderR: [-78, 0, -10], elbowR: [-88, 0, 0],
+    hipL: [-72, 0, 4], kneeL: [64, 0, 0], hipR: [44, 0, -4], kneeR: [82, 0, 0],
+  },
+  // Running on an egg: one fist punched up, the other arm out for balance, one knee high.
+  balance: {
+    torso: [8, -8, 4], neck: [-10, 6, 0],
+    shoulderL: [-25, 0, 150], elbowL: [-35, 0, 0], shoulderR: [25, 0, -62], elbowR: [-70, 0, 0],
+    hipL: [-70, 0, 8], kneeL: [80, 0, 0], hipR: [30, 0, -6], kneeR: [60, 0, 0],
+  },
+  // Fleeing: arms thrown up, looking back over a shoulder.
+  flee: {
+    torso: [16, -12, 0], neck: [-14, 18, 0],
+    shoulderL: [-30, 0, 140], elbowL: [-40, 0, 0], shoulderR: [-20, 0, -150], elbowR: [-50, 0, 0],
+    hipL: [-70, 0, 6], kneeL: [70, 0, 0], hipR: [50, 0, -6], kneeR: [90, 0, 0],
+  },
+  // Amazed: both arms up and out, staring up.
+  wow: {
+    torso: [-8, 0, 0], neck: [-18, 0, 0],
+    shoulderL: [-20, 0, 135], elbowL: [-25, 0, 0], shoulderR: [-20, 0, -135], elbowR: [-25, 0, 0],
+    hipL: [-4, 0, 12], kneeL: [8, 0, 0], hipR: [4, 0, -12], kneeR: [8, 0, 0],
+  },
+  // Riding a pet: sat astride, one fist punched up, the other holding on.
+  ride: {
+    torso: [8, 0, 0], neck: [-6, 0, 0],
+    shoulderL: [-170, 0, 18], elbowL: [-20, 0, 0], shoulderR: [-50, 0, -20], elbowR: [-70, 0, 0],
+    hipL: [-80, 0, 34], kneeL: [70, 0, 0], hipR: [-80, 0, -34], kneeR: [70, 0, 0],
+  },
+};
+
+// ===================================================================== the runway
+// A studded ground checkered in two colours, as the game's zones are.
+function studTexture(c1, c2, tile = 4) {
+  const px = 48, n = tile * 2;
+  const c = document.createElement("canvas");
+  c.width = c.height = px * n;
+  const g = c.getContext("2d");
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const a = (Math.floor(i / tile) + Math.floor(j / tile)) % 2 === 0;
+    const base = new THREE.Color(a ? c1 : c2);
+    g.fillStyle = "#" + base.getHexString();
+    g.fillRect(i * px, j * px, px, px);
+    const cx = i * px + px / 2, cy = j * px + px / 2, r = px * 0.3;
+    g.fillStyle = "#" + base.clone().multiplyScalar(0.8).getHexString();
+    g.beginPath(); g.arc(cx + 2, cy + 3, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#" + base.clone().lerp(new THREE.Color("#ffffff"), 0.12).getHexString();
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(255,255,255,0.3)";
+    g.beginPath(); g.arc(cx - r * 0.3, cy - r * 0.3, r * 0.4, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 16;
+  t.userData = { studs: n };
+  return t;
+}
+
+function makeGround(c1, c2, o = {}) {
+  const size = o.size || 3000;
+  const tex = studTexture(c1, c2, o.tile || 4);
+  tex.repeat.set(size / tex.userData.studs, size / tex.userData.studs);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshLambertMaterial({ map: tex }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = o.y || 0;
+  ground.receiveShadow = true;
+  ground.userData.environment = true;
+  return ground;
+}
+
+// Blocky checkered cliffs down both sides of the runway, with trees on top. `width` is the runway's.
+function makeCliffs(o) {
+  const g = new THREE.Group();
+  const rand = rng(o.seed || 5);
+  const [rock1, rock2] = o.rock;
+  for (const side of [-1, 1]) {
+    let z = o.near ?? 60;
+    let k = 0;
+    while (z > (o.far ?? -900)) {
+      const len = 14 + rand() * 22;
+      const h = o.minH + rand() * (o.maxH - o.minH);
+      const depth = 30 + rand() * 30;
+      const x = side * (o.width / 2 + depth / 2 + rand() * 6);
+      const body = new THREE.Mesh(BOX, plastic(k % 2 ? rock1 : rock2));
+      body.position.set(x, h / 2, z - len / 2); body.scale.set(depth, h, len);
+      body.castShadow = body.receiveShadow = true;
+      g.add(body);
+      const cap = new THREE.Mesh(BOX, plastic(k % 2 ? o.top[0] : o.top[1]));
+      cap.position.set(x, h + 1, z - len / 2); cap.scale.set(depth + 1.2, 2.4, len + 0.6);
+      cap.castShadow = cap.receiveShadow = true;
+      g.add(cap);
+      // A lower ledge in front now and then.
+      if (rand() < 0.5) {
+        const lh = h * (0.3 + rand() * 0.3);
+        const ledge = new THREE.Mesh(BOX, plastic(k % 2 ? rock2 : rock1));
+        ledge.position.set(side * (o.width / 2 + 3), lh / 2, z - len / 2); ledge.scale.set(8, lh, len * 0.8);
+        ledge.castShadow = ledge.receiveShadow = true;
+        g.add(ledge);
+        const lc = new THREE.Mesh(BOX, plastic(o.top[k % 2]));
+        lc.position.set(side * (o.width / 2 + 3), lh + 0.6, z - len / 2); lc.scale.set(8.8, 1.4, len * 0.8 + 0.4);
+        lc.castShadow = lc.receiveShadow = true;
+        g.add(lc);
+      }
+      // Fossil bones showing in the rock face that looks onto the runway (the Prehistoric zone's cliffs).
+      if (o.fossils && rand() < o.fossils.chance) {
+        const face = x - side * (depth / 2 + 0.2);
+        const by = 5 + rand() * Math.max(1, h - 12);
+        const bz = z - len * (0.25 + rand() * 0.5);
+        const bl = 3.5 + rand() * 3;
+        const tilt = (rand() - 0.5) * 0.8;
+        const bone = new THREE.Group();
+        bone.position.set(face, by, bz);
+        bone.rotation.x = tilt;
+        for (const [dz, sy, sz] of [[0, 0.9, bl], [-bl / 2, 1.8, 1.1], [bl / 2, 1.8, 1.1]]) {
+          const m = new THREE.Mesh(BOX, plastic(o.fossils.color));
+          m.position.z = dz; m.scale.set(1, sy, sz); m.receiveShadow = true;
+          bone.add(m);
+        }
+        g.add(bone);
+      }
+      if ((o.trees || o.prop) && rand() < (o.propChance ?? 0.7)) {
+        const px = x - side * (depth / 2 - 6), py = h + 2, pz = z - len / 2, ps = 1.4 + rand() * 1.4;
+        g.add(o.prop ? o.prop(px, py, pz, ps, rand) : makeTree(px, py, pz, ps, o.trees, rand));
+      }
+      z -= len;
+      k++;
+    }
+  }
+  g.traverse((m) => { m.userData.environment = true; });
+  return g;
+}
+
+// A blocky tree: a trunk and stacked leafy cubes.
+function makeTree(x, y, z, s, colors, rand) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const trunk = new THREE.Mesh(BOX, plastic(colors.trunk));
+  trunk.position.y = 3 * s; trunk.scale.set(1.6 * s, 6 * s, 1.6 * s);
+  trunk.castShadow = true;
+  g.add(trunk);
+  const layers = [[7, 6.5], [5.4, 9], [3.4, 11.2]];
+  layers.forEach(([w, h], i) => {
+    const leaf = new THREE.Mesh(BOX, plastic(colors.leaves[i % colors.leaves.length]));
+    leaf.position.y = h * s; leaf.scale.set(w * s, 2.6 * s, w * s);
+    leaf.rotation.y = rand() * 0.6;
+    leaf.castShadow = leaf.receiveShadow = true;
+    g.add(leaf);
+  });
+  return g;
+}
+
+// ------------------------------------------------------------------ the Prehistoric zone's scenery, after the game's
+// (src/server/Map/Props.luau and Scenery.luau): giant monkey-puzzle trees, tree ferns, cycads, ferns, great bones,
+// giant footprints and studded dirt patches.
+const PREHISTORIC_GREENS = ["#3d8a3e", "#4c9c46", "#357a36"];
+
+function boxAt(parent, hex, x, y, z, sx, sy, sz, ry = 0) {
+  const m = new THREE.Mesh(BOX, plastic(hex));
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.y = ry;
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+// A spray of fern fronds: flat blades fanned round, rising then reaching out.
+function makeFern(size, count, rand, colors = PREHISTORIC_GREENS) {
+  const g = new THREE.Group();
+  for (let i = 0; i < count; i++) {
+    const arm = new THREE.Group();
+    arm.rotation.y = (i / count) * Math.PI * 2 + rand() * 0.4;
+    const blade = new THREE.Mesh(BOX, plastic(colors[i % colors.length]));
+    blade.scale.set(size, size * 0.08, size * 0.32);
+    blade.position.set(size * 0.45, size * 0.12, 0);
+    blade.rotation.z = 0.3 + rand() * 0.25;
+    blade.castShadow = blade.receiveShadow = true;
+    arm.add(blade);
+    g.add(arm);
+  }
+  return g;
+}
+
+// A giant monkey-puzzle tree: a towering bare trunk under layer on layer of flat green branches, like umbrellas.
+function makeAraucaria(x, y, z, s, rand) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const size = s * 1.7;
+  const height = size * (6 + rand() * 2);
+  boxAt(g, "#70523a", 0, height / 2, 0, size * 0.45, height, size * 0.45);
+  let spread = size * 2.4, ly = height * 0.72;
+  for (let layer = 0; layer < 4; layer++) {
+    boxAt(g, PREHISTORIC_GREENS[layer % 2], 0, ly, 0, spread, size * 0.45, spread, layer * 0.4);
+    ly += size * 0.5;
+    spread *= 0.72;
+  }
+  return g;
+}
+
+// A tree fern: a thin trunk with a big spray of fronds at the top.
+function makeTreeFern(x, y, z, s, rand) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const height = s * (8 + rand() * 4);
+  boxAt(g, "#60462e", 0, height / 2, 0, s * 0.7, height, s * 0.7);
+  const fern = makeFern(s * 5, 10, rand);
+  fern.position.y = height;
+  g.add(fern);
+  return g;
+}
+
+// A cycad: a short ringed trunk under a crown of stiff fronds.
+function makeCycad(x, y, z, s, rand) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const height = s * (2.5 + rand() * 2);
+  boxAt(g, "#78603c", 0, height / 2, 0, s * 1.4, height, s * 1.4);
+  for (let ry = 0.5; ry < height; ry += s * 0.7) boxAt(g, "#6a5233", 0, ry, 0, s * 1.6, s * 0.25, s * 1.6, ry);
+  const fern = makeFern(s * 3.4, 9, rand);
+  fern.position.y = height;
+  g.add(fern);
+  return g;
+}
+
+// What grows on the Prehistoric cliff tops, mixed as the game mixes them.
+function prehistoricProp(x, y, z, s, rand) {
+  const r = rand();
+  if (r < 0.45) return makeAraucaria(x, y, z, s, rand);
+  if (r < 0.8) return makeTreeFern(x, y, z, s, rand);
+  return makeCycad(x, y, z, s, rand);
+}
+
+// A giant three-toed footprint pressed into the ground, pointing along `yaw`.
+function makeFootprint(x, z, yaw, s, hex) {
+  const g = new THREE.Group();
+  g.position.set(x, 0.05, z);
+  g.rotation.y = yaw;
+  const mat = new THREE.MeshLambertMaterial({ color: hex });
+  const flat = (px, pz, sx, sz, ry) => {
+    const m = new THREE.Mesh(BOX, mat);
+    m.position.set(px, 0, pz); m.scale.set(sx, 0.1, sz); m.rotation.y = ry; m.receiveShadow = true;
+    g.add(m);
+  };
+  flat(0, 0, 3.2 * s, 3 * s, 0);
+  for (const a of [-0.55, 0, 0.55]) flat(Math.sin(a) * 2.6 * s, Math.cos(a) * 2.6 * s, 1.1 * s, 3.4 * s, a);
+  g.traverse((m) => { m.userData.environment = true; });
+  return g;
+}
+
+// Great bones lying where a giant died: a spine with arching ribs, half sunk in the ground.
+function makeRibcage(x, z, yaw, s, hex = "#ece2ca") {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = yaw;
+  for (let i = 0; i < 7; i++) boxAt(g, hex, 0, 0.6 * s, (i - 3) * 1.5 * s, 1.1 * s, 1.1 * s, 1.2 * s);
+  for (let i = -2; i <= 2; i++) {
+    const rib = 5.5 - Math.abs(i) * 0.9;
+    for (const side of [-1, 1]) {
+      boxAt(g, hex, side * 1.9 * s, rib * 0.38 * s, i * 1.6 * s, 0.7 * s, rib * 0.8 * s, 0.7 * s).rotation.z = side * 0.32;
+      boxAt(g, hex, side * 1.2 * s, rib * 0.78 * s, i * 1.6 * s, 1.6 * s, 0.6 * s, 0.7 * s).rotation.z = -side * 0.35;
+    }
+  }
+  return g;
+}
+
+// Puffs of cartoon dust kicked up behind a rolling egg.
+function makeDust(o) {
+  const g = new THREE.Group();
+  const rand = rng(o.seed || 9);
+  const mats = (o.colors || ["#fff7e8", "#f3e3c6", "#ffffff"]).map((c) => new THREE.MeshLambertMaterial({ color: c, emissive: new THREE.Color(c).multiplyScalar(0.25) }));
+  for (let i = 0; i < o.count; i++) {
+    const t = rand();
+    const r = o.size * (0.45 + rand() * 0.75) * (1 - t * 0.45);
+    const m = new THREE.Mesh(BALL, mats[i % mats.length]);
+    m.position.set(o.x + (rand() - 0.5) * o.spread * (0.6 + t), r * 0.5 + rand() * o.size * t * 1.2, o.z - t * o.length);
+    m.scale.setScalar(r * 2);
+    m.castShadow = false;
+    m.receiveShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+
+// Bits of egg shell flying off.
+function makeShards(o) {
+  const g = new THREE.Group();
+  const rand = rng(o.seed || 3);
+  for (let i = 0; i < o.count; i++) {
+    const m = new THREE.Mesh(BOX, plastic(o.colors[i % o.colors.length]));
+    const s = o.size * (0.5 + rand() * 0.8);
+    m.scale.set(s, s * 0.3, s * (0.6 + rand() * 0.5));
+    m.position.set(o.center[0] + (rand() - 0.5) * o.spread[0], o.center[1] + (rand() - 0.5) * o.spread[1], o.center[2] + (rand() - 0.5) * o.spread[2]);
+    m.rotation.set(rand() * 6, rand() * 6, rand() * 6);
+    m.castShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+
+// ===================================================================== 2D painting
+function drawSky(ctx, W, H, o) {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  (o.stops || [[0, "#2a83ff"], [1, "#bfe9ff"]]).forEach(([at, c]) => grad.addColorStop(at, c));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  if (o.burst) {
+    const b = o.burst;
+    const cx = b.x * W, cy = b.y * H, R = Math.hypot(W, H);
+    ctx.save();
+    ctx.globalAlpha = b.alpha ?? 0.5;
+    ctx.fillStyle = b.color || "#ffffff";
+    const n = b.count || 18;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2 + (b.turn || 0), a1 = a0 + (Math.PI / n) * (b.width || 1);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a0) * R, cy + Math.sin(a0) * R); ctx.lineTo(cx + Math.cos(a1) * R, cy + Math.sin(a1) * R); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    if (b.glow) {
+      const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, (b.glowSize || 0.5) * Math.max(W, H));
+      rg.addColorStop(0, b.glow);
+      rg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+  for (const c of arr(o.clouds)) cloud(ctx, c[0] * W, c[1] * H, c[2] * W, o.cloudColor, o.cloudShade);
+}
+
+// A puffy cartoon cloud.
+function cloud(ctx, x, y, s, color = "#ffffff", shade = "#d6ecff") {
+  const puffs = [[-0.42, 0.08, 0.28], [-0.15, -0.12, 0.36], [0.2, -0.06, 0.32], [0.45, 0.1, 0.24], [0.05, 0.14, 0.3]];
+  ctx.save();
+  ctx.fillStyle = shade;
+  for (const [px, py, r] of puffs) { ctx.beginPath(); ctx.arc(x + px * s, y + py * s + s * 0.06, r * s, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = color;
+  for (const [px, py, r] of puffs) { ctx.beginPath(); ctx.arc(x + px * s, y + py * s - s * 0.02, r * s * 0.94, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+
+function speedLines(ctx, W, H, o) {
+  const rand = rng(o.seed || 21);
+  const cx = o.x * W, cy = o.y * H, R = Math.hypot(W, H);
+  ctx.save();
+  ctx.fillStyle = o.color || "rgba(255,255,255,0.75)";
+  for (let i = 0; i < (o.count || 40); i++) {
+    const a = rand() * Math.PI * 2;
+    const r0 = (o.inner || 0.42) * Math.max(W, H) * (0.9 + rand() * 0.5);
+    const w = (o.width || 0.006) * W * (0.4 + rand());
+    const ca = Math.cos(a), sa = Math.sin(a);
+    ctx.beginPath();
+    ctx.moveTo(cx + ca * r0, cy + sa * r0);
+    ctx.lineTo(cx + ca * R - sa * w, cy + sa * R + ca * w);
+    ctx.lineTo(cx + ca * R + sa * w, cy + sa * R - ca * w);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function star(ctx, x, y, r, color = "#ffffff") {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = r * 0.8;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const rr = i % 2 === 0 ? r : r * 0.22;
+    ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// Big chunky title letters: a thick dark outline, a deep drop for a 3D look, a two-colour fill and a shine.
+function title(ctx, text, x, y, size, o = {}) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((o.rot || 0) * D2R);
+  ctx.font = `${size}px "Lilita One"`;
+  if (o.maxWidth) {
+    const w = ctx.measureText(text).width;
+    if (w > o.maxWidth) { size *= o.maxWidth / w; ctx.font = `${size}px "Lilita One"`; }
+  }
+  ctx.textAlign = o.align || "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  const ink = o.ink || "#1b0f36";
+  const depth = o.depth ?? size * 0.1;
+  ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.lineWidth = size * 0.22;
+  for (let d = depth; d > 0; d -= Math.max(1, size * 0.01)) { ctx.strokeText(text, 0, d); }
+  ctx.strokeText(text, 0, 0);
+  const grad = ctx.createLinearGradient(0, -size * 0.42, 0, size * 0.42);
+  grad.addColorStop(0, o.top || "#fffbd0");
+  grad.addColorStop(0.5, o.mid || o.top || "#ffe45c");
+  grad.addColorStop(1, o.bottom || "#ff9d00");
+  ctx.fillStyle = grad;
+  ctx.fillText(text, 0, 0);
+  // A thin light edge along the top of each letter.
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-4000, -size, 8000, size * 0.62); ctx.clip();
+  ctx.globalAlpha = 0.35; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = size * 0.035;
+  ctx.strokeText(text, 0, size * 0.03);
+  ctx.restore();
+  ctx.restore();
+}
+
+// ===================================================================== rendering
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const bloomLayer = new THREE.Layers();
+bloomLayer.set(BLOOM_LAYER);
+const DARK = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const DARK_POINTS = new THREE.PointsMaterial({ color: 0x000000, size: 0 });
+const WHITE = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false });
+
+function canvasOf(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return c;
+}
+
+// Draws one scene into a canvas of its output size.
+function renderScene(def) {
+  const [W, H] = def.size;
+  const RW = Math.round(W * SS), RH = Math.round(H * SS);
+  const kit = { makeEgg, makePet, makeRider, makeGround, makeCliffs, makeTree, makeDust, makeShards,
+    prehistoricProp, makeFern, makeFootprint, makeRibcage, sparkles, glowDisc, frame, seatRider, atScreen, frameWidth, aspect: W / H, POSES, DATA, THREE };
+  const scene = new THREE.Scene();
+  const built = def.build(scene, kit);
+  const subjects = built.subjects || [];
+  for (const s of subjects) s.traverse((o) => { o.userData.subject = true; });
+
+  // Light: a warm sun with soft shadows, a sky fill, and a strong rim light from behind for the glossy thumbnail edge.
+  const L = Object.assign({ sky: 0xeaf4ff, ground: 0x7a8a5a, hemi: 0.72, sun: 0.95, sunColor: 0xfff3e0, rim: 0.65, rimColor: 0xffffff }, built.light || {});
+  scene.add(new THREE.HemisphereLight(L.sky, L.ground, L.hemi));
+  const focus = new THREE.Vector3(...(built.focus || [0, 5, 0]));
+  const r = built.shadowSize || 60;
+  const sun = new THREE.DirectionalLight(L.sunColor, L.sun);
+  sun.position.set(focus.x + (L.sunDir || [-0.6, 1.1, 0.9])[0] * r, focus.y + (L.sunDir || [-0.6, 1.1, 0.9])[1] * r, focus.z + (L.sunDir || [-0.6, 1.1, 0.9])[2] * r);
+  sun.target.position.copy(focus);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
+  Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: r * 4 });
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun, sun.target);
+  const rim = new THREE.DirectionalLight(L.rimColor, L.rim);
+  rim.position.set(focus.x + 30, focus.y + 40, focus.z - 80);
+  rim.target.position.copy(focus);
+  scene.add(rim, rim.target);
+  const fill = new THREE.DirectionalLight(0xffffff, L.fill ?? 0.25);
+  fill.position.set(focus.x + 60, focus.y + 10, focus.z + 60);
+  fill.target.position.copy(focus);
+  scene.add(fill, fill.target);
+  if (built.fog) scene.fog = new THREE.Fog(new THREE.Color(built.fog[0]), built.fog[1], built.fog[2]);
+
+  const cam = built.camera;
+  const camera = new THREE.PerspectiveCamera(cam.fov || 45, W / H, 0.3, 5000);
+  camera.position.set(...cam.pos);
+  camera.lookAt(new THREE.Vector3(...cam.look));
+  if (cam.roll) camera.rotateZ(cam.roll * D2R);
+
+  // The sky, painted in 2D behind everything.
+  const sky = canvasOf(RW, RH);
+  const sctx = sky.getContext("2d");
+  sctx.scale(SS, SS);
+  drawSky(sctx, W, H, def.sky || {});
+  const skyTex = new THREE.CanvasTexture(sky);
+
+  renderer.setSize(RW, RH, false);
+  const renderPass = new THREE.RenderPass(scene, camera);
+  const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(RW / 2, RH / 2), built.bloom ?? 1.1, 0.5, 0);
+  const bloomComposer = new THREE.EffectComposer(renderer);
+  bloomComposer.setSize(RW, RH);
+  bloomComposer.renderToScreen = false;
+  bloomComposer.addPass(renderPass);
+  bloomComposer.addPass(bloomPass);
+  const mixPass = new THREE.ShaderPass(new THREE.ShaderMaterial({
+    uniforms: { baseTexture: { value: null }, bloomTexture: { value: bloomComposer.renderTarget2.texture } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform sampler2D baseTexture; uniform sampler2D bloomTexture; varying vec2 vUv; void main() { vec4 b = texture2D(baseTexture, vUv); gl_FragColor = vec4(b.rgb + texture2D(bloomTexture, vUv).rgb, 1.0); }",
+    defines: {},
+  }), "baseTexture");
+  const finalComposer = new THREE.EffectComposer(renderer);
+  finalComposer.setSize(RW, RH);
+  finalComposer.addPass(renderPass);
+  finalComposer.addPass(mixPass);
+
+  // Pass 1: only what glows, for the bloom.
+  const saved = new Map();
+  const fogColor = scene.fog ? scene.fog.color.clone() : null;
+  scene.background = new THREE.Color(0x000000);
+  if (scene.fog) scene.fog.color.set(0x000000);
+  scene.traverse((o) => {
+    if ((o.isMesh || o.isPoints) && !bloomLayer.test(o.layers)) { saved.set(o, o.material); o.material = o.isPoints ? DARK_POINTS : DARK; }
+  });
+  bloomComposer.render();
+  for (const [o, m] of saved) o.material = m;
+  saved.clear();
+  // Pass 2: the picture.
+  scene.background = skyTex;
+  if (scene.fog) scene.fog.color.copy(fogColor);
+  finalComposer.render();
+  const big = canvasOf(RW, RH);
+  const ctx = big.getContext("2d");
+  ctx.drawImage(renderer.domElement, 0, 0);
+
+  // Pass 3: the subjects' silhouette, for a thick cartoon outline round them.
+  if (subjects.length && def.outline !== false) {
+    const hidden = [];
+    scene.background = null;
+    renderer.setClearColor(0x000000, 0);
+    scene.traverse((o) => {
+      if (o.isMesh) {
+        saved.set(o, o.material);
+        if (o.userData.subject && !(o.material.transparent && o.material.opacity < 0.5) && !(o.material.transparent && o.renderOrder === 2)) o.material = WHITE;
+        else if (o.userData.subject && o.renderOrder === 2) { o.visible = false; hidden.push(o); }
+        else if (o.material.transparent) { o.visible = false; hidden.push(o); }
+        else o.material = HIDE;
+      } else if (o.isPoints || o.isSprite) { if (o.visible) { o.visible = false; hidden.push(o); } }
+    });
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+    for (const [o, m] of saved) o.material = m;
+    for (const o of hidden) o.visible = true;
+    renderer.setClearColor(0x000000, 1);
+    const mask = canvasOf(RW, RH);
+    mask.getContext("2d").drawImage(renderer.domElement, 0, 0);
+    const px = (def.outline || 7) * SS;
+    const ring = canvasOf(RW, RH);
+    const g = ring.getContext("2d");
+    for (const rr of [px, px * 0.7, px * 0.4]) for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      g.drawImage(mask, Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    g.globalCompositeOperation = "source-in";
+    g.fillStyle = def.outlineColor || "#140c24";
+    g.fillRect(0, 0, RW, RH);
+    g.globalCompositeOperation = "destination-out";
+    g.drawImage(mask, 0, 0);
+    ctx.drawImage(ring, 0, 0);
+  }
+
+  // Pass 4: 2D touches on top (speed lines, sparkles, titles).
+  ctx.save();
+  ctx.scale(SS, SS);
+  if (def.overlay) def.overlay(ctx, W, H);
+  ctx.restore();
+
+  // Tidy up the GPU side.
+  skyTex.dispose();
+  bloomComposer.renderTarget1.dispose(); bloomComposer.renderTarget2.dispose();
+  finalComposer.renderTarget1.dispose(); finalComposer.renderTarget2.dispose();
+  scene.traverse((o) => { if (o.isPoints) o.geometry.dispose(); });
+
+  const [OW, OH] = def.out || def.size;
+  const out = canvasOf(OW, OH);
+  const octx = out.getContext("2d");
+  octx.imageSmoothingQuality = "high";
+  // Halve in steps, for a clean downscale.
+  let src = big;
+  while (src.width / 2 >= OW * 1.01) {
+    const half = canvasOf(Math.round(src.width / 2), Math.round(src.height / 2));
+    const hctx = half.getContext("2d");
+    hctx.imageSmoothingQuality = "high";
+    hctx.drawImage(src, 0, 0, half.width, half.height);
+    src = half;
+  }
+  octx.drawImage(src, 0, 0, OW, OH);
+  return out;
+}
+
+// ===================================================================== framing
+// A camera looking at `objects` from direction `dir` (from them towards the camera), close enough that they fill
+// `fill` of the picture's height. `aim` shifts the point looked at, as a fraction of their size ([x, y, z]).
+function frame(objects, o = {}) {
+  // Only solid parts count: sparkles, flames and glows spread well beyond a model.
+  const box = new THREE.Box3();
+  for (const obj of objects) {
+    obj.updateMatrixWorld(true);
+    obj.traverse((m) => { if (m.isMesh && !m.material.transparent && m.visible) box.expandByObject(m); });
+  }
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const aim = o.aim || [0, 0, 0];
+  center.add(new THREE.Vector3(size.x * aim[0], size.y * aim[1], size.z * aim[2]));
+  const fov = o.fov || 35;
+  const radius = size.length() / 2;
+  const dist = (radius / Math.tan((fov / 2) * D2R)) / (o.fill || 0.9);
+  const dir = new THREE.Vector3(...(o.dir || [0.3, 0.12, 1])).normalize();
+  const pos = center.clone().addScaledVector(dir, dist);
+  return { pos: pos.toArray(), look: center.toArray(), fov, roll: o.roll };
+}
+
+// The point `distance` studs from the camera that shows at (sx, sy) in the picture (0-1 across and down), for
+// placing something at a chosen spot in the frame.
+function atScreen(cam, aspect, sx, sy, distance) {
+  const camera = new THREE.PerspectiveCamera(cam.fov, aspect, 0.3, 5000);
+  camera.position.set(...cam.pos);
+  camera.lookAt(new THREE.Vector3(...cam.look));
+  camera.updateMatrixWorld(true);
+  const dir = new THREE.Vector3(sx * 2 - 1, 1 - sy * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+  return camera.position.clone().addScaledVector(dir, distance);
+}
+
+// The width of the picture at `distance` studs from the camera, in studs.
+function frameWidth(cam, aspect, distance) {
+  return 2 * distance * Math.tan((cam.fov / 2) * D2R) * aspect;
+}
+
+// A soft glowing disc on the ground (the light round a rare egg).
+function glowDisc(color, radius, y = 0.08, opacity = 0.8) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), map: GLOW, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = y;
+  m.layers.enable(BLOOM_LAYER);
+  return m;
+}
+
+// Sits the rider on a pet: on top of its back at the pet's seat (found by looking straight down onto the posed model,
+// since a pose can lift the back above the seat point), legs astride.
+function seatRider(pet, rider, lift = 0.35, forward = 0) {
+  pet.updateMatrixWorld(true);
+  const seat = pet.userData.seat.clone();
+  seat.z += forward;
+  const from = pet.localToWorld(seat.clone().setY(seat.y + 300));
+  const meshes = [];
+  pet.traverse((o) => { if (o.isMesh && !o.material.transparent && o !== rider) meshes.push(o); });
+  const hit = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0)).intersectObjects(meshes, false)[0];
+  const local = pet.worldToLocal(hit ? hit.point.clone() : pet.localToWorld(seat.clone()));
+  rider.position.set(local.x, local.y - (rider.userData.hipHeight || 2) * rider.scale.y + lift, local.z);
+  pet.add(rider);
+}
+
+// The scenes themselves are in thumbnail-scenes.js, served beside this page.
+const SCENES = [];
+
+// Every egg of a zone stood up in a row (`?scene=debug-lineup-3`), for choosing which to feature.
+if (ONLY && ONLY.startsWith("debug-lineup-")) {
+  const zone = Number(ONLY.slice(13));
+  SCENES.push({
+    id: ONLY,
+    label: "Eggs of zone " + zone,
+    size: [1920, 1080],
+    outline: 4,
+    sky: { stops: [[0, "#6fb6ff"], [1, "#dff3ff"]] },
+    build(scene, kit) {
+      scene.add(kit.makeGround("#9fd88f", "#8fcb80"));
+      const kinds = Object.values(kit.DATA.eggs).filter((e) => e.zone === zone).map((e) => e.kind);
+      const eggs = kinds.map((k, i) => {
+        const e = kit.makeEgg(k, { radius: 4, roll: 0 });
+        e.position.x = (i - (kinds.length - 1) / 2) * 11;
+        scene.add(e);
+        return e;
+      });
+      return { subjects: eggs, focus: [0, 4, 0], shadowSize: 60, camera: { pos: [0, 9, 70], look: [0, 4.5, 0], fov: 32 } };
+    },
+    overlay(ctx, W) {
+      const kinds = Object.values(DATA.eggs).filter((e) => e.zone === zone);
+      kinds.forEach((e, i) => title(ctx, e.kind, W / 2 + (i - (kinds.length - 1) / 2) * W * 0.118, 980, 34, { depth: 2 }));
+    },
+  });
+}
+
+// The rider close up from the front, three-quarter and side, in each face (`?scene=debug-rider`).
+if (ONLY === "debug-rider") {
+  SCENES.push({
+    id: ONLY,
+    label: "Rider",
+    size: [1920, 1080],
+    outline: 5,
+    sky: { stops: [[0, "#6fb6ff"], [1, "#dff3ff"]] },
+    build(scene, kit) {
+      scene.add(kit.makeGround("#9fd88f", "#8fcb80"));
+      const views = [["mischief", 0, null], ["mischief", 30, kit.POSES.balance], ["scared", 90, null], ["mischief", 180, null]];
+      const riders = views.map(([face, turn, pose], i) => {
+        const r = kit.makeRider({ face, pose: pose || {} });
+        r.position.x = (i - 1.5) * 4.2;
+        r.rotation.y = turn * D2R;
+        scene.add(r);
+        return r;
+      });
+      return { subjects: riders, focus: [0, 3, 0], shadowSize: 20, camera: { pos: [0, 4.6, 19], look: [0, 3.6, 0], fov: 32 } };
+    },
+  });
+}
+
+// The pets the scenes can use, side by side (`?scene=debug-pets`).
+if (ONLY === "debug-pets") {
+  SCENES.push({
+    id: ONLY,
+    label: "Pets",
+    size: [1920, 1080],
+    outline: 4,
+    sky: { stops: [[0, "#6fb6ff"], [1, "#dff3ff"]] },
+    build(scene, kit) {
+      scene.add(kit.makeGround("#9fd88f", "#8fcb80"));
+      let x = 0;
+      const pets = Object.keys(kit.DATA.pets).map((k) => {
+        const p = kit.makePet(k, { move: "Idle" });
+        const w = new THREE.Box3().setFromObject(p).getSize(new THREE.Vector3()).x;
+        p.position.x = x + w / 2;
+        x += w + 4;
+        scene.add(p);
+        return p;
+      });
+      for (const p of pets) p.position.x -= x / 2;
+      const rider = kit.makeRider({ face: "grin" });
+      rider.position.x = -x / 2 - 5;
+      scene.add(rider);
+      return { subjects: pets.concat([rider]), focus: [0, 8, 0], shadowSize: 120, camera: frame(pets.concat([rider]), { fov: 30, dir: [0, 0.15, 1], fill: 1.25 }) };
+    },
+  });
+}
+
+// ===================================================================== page
+async function main() {
+  const status = document.getElementById("status");
+  if (!DATA) { status.textContent = "No data: open this page through `lune run tools/thumbnails`."; return; }
+  try { await document.fonts.load('100px "Lilita One"'); } catch (e) { /* draws with a fallback font */ }
+  try { await loadHair(); } catch (e) { console.error(e); status.textContent = "Could not load the rider's hair (tools/thumbnail-assets)."; }
+  const list = document.getElementById("list");
+  const chosen = ONLY ? SCENES.filter((s) => s.id === ONLY) : SCENES;
+  if (ONLY) document.body.classList.add("solo");
+  for (const def of chosen) {
+    status.textContent = "Drawing " + def.label + "…";
+    await new Promise((r) => setTimeout(r, 20));
+    let canvas;
+    try { canvas = renderScene(def); } catch (e) { console.error(e); status.textContent = "Failed on " + def.label + ": " + e.message; continue; }
+    const card = document.createElement("div");
+    card.className = "card" + (def.wide ? " wide" : "");
+    card.append(canvas);
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.innerHTML = "<b></b><span></span>";
+    bar.querySelector("b").textContent = def.label;
+    bar.querySelector("span").textContent = canvas.width + " × " + canvas.height;
+    const save = document.createElement("button");
+    save.textContent = "Save PNG";
+    save.onclick = () => saveCanvas(def.id, canvas, save);
+    bar.append(save);
+    card.append(bar);
+    list.append(card);
+    if (AUTO_SAVE) await saveCanvas(def.id, canvas, save);
+  }
+  status.textContent = "Done. Each Save button writes the PNG into the thumbnails folder.";
+  window.__done = true;
+}
+
+function saveCanvas(id, canvas, button) {
+  return new Promise((resolve) => canvas.toBlob(async (blob) => {
+    try {
+      const res = await fetch("/save/" + id + ".png", { method: "POST", body: blob });
+      button.textContent = res.ok ? "Saved" : "Save failed";
+    } catch (e) { button.textContent = "Save failed"; }
+    window.__saved = (window.__saved || 0) + 1;
+    resolve();
+  }, "image/png"));
+}
+
+window.addEventListener("load", main);
+</script>
+<script src="thumbnail-scenes.js"></script>
+</body>
+</html>

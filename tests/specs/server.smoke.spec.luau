@@ -24,11 +24,19 @@ return function(harness)
 	--     admins    user IDs listed as admins (Server/Config/Admins)
 	--     clock     the shared server clock to start at
 	--     before    called with the session just before the server script runs (to add imported models, say)
+	--     weighed   roll eggs' weights as the game does (Shared/Weight); otherwise every egg and pet is of a typical
+	--               weight, so the tests know how big each egg is and what it needs
 	local function startServer(options)
 		options = options or {}
 		local session = Studio.open(place, { isServer = true, isStudio = not options.live })
 		session:useFakeProfileStore()
 		local server = session:service("ServerScriptService").Server
+		if not options.weighed then
+			local module = session:service("ReplicatedStorage").Shared.Config.Weights
+			local typical = table.clone(session:require(module))
+			typical.RUNWAY_ROLL = { { from = typical.TYPICAL_KG, to = typical.TYPICAL_KG, chance = 1 } }
+			session:override(module, typical)
+		end
 		if options.admins then
 			session:override(server.Config.Admins, { UserIds = options.admins, GROUP_RANK = 255 })
 		end
@@ -104,10 +112,10 @@ return function(harness)
 	-- The path a riderless egg (as described in an EggSpawned message) follows round the obstacles, and its spec.
 	local function eggPath(session, egg)
 		local modules = shared(session)
-		local spec = modules.EggSpec.get(egg.zone, egg.rarity)
+		local spec = modules.EggSpec.get(egg.zone, egg.rarity, egg.kg)
 		local startZ = egg.startZ or spec.startZ
 		local fadeZ = modules.EggSpec.fadeZ(egg.zone, startZ)
-		local path = modules.Obstacles.planPath(egg.lateral, startZ, fadeZ, spec.halfLength, spec.radius)
+		local path = modules.Obstacles.planPath(egg.lateral, startZ, fadeZ, spec.halfLength, spec.radius, spec.tramples)
 		return path, spec, startZ
 	end
 
@@ -214,6 +222,14 @@ return function(harness)
 			-- One model per obstacle, tagged for the client; the ones that go off carry the parts it animates.
 			local Obstacles = shared(session).Obstacles
 			expect.equal(#map.Obstacles:GetChildren(), #Obstacles.all())
+			-- Solid to nobody (decided 26 Nov 2026): a pet must never climb onto one or be thrown up off it.
+			local solid = 0
+			for _, part in map.Obstacles:GetDescendants() do
+				if part:IsA("BasePart") and (part.CanCollide or part.CanQuery or part.CanTouch) then
+					solid += 1
+				end
+			end
+			expect.equal(solid, 0, "solid obstacle parts")
 			for _, model in map.Obstacles:GetChildren() do
 				local obstacle = Obstacles.get(model:GetAttribute("ObstacleId"))
 				expect.equal(model:GetAttribute("Kind"), obstacle.kind)
@@ -581,6 +597,10 @@ return function(harness)
 			expect.truthy(slowed, "EggSlowed")
 			expect.equal(slowed.args[1], egg.id)
 			expect.near(slowed.args[2].duration, modules.Tuning.HIT_EFFECTS.Slow.slow)
+			-- And that the pool sinks away, for everyone (decided 26 Nov 2026).
+			local knocked = session:lastSent("ObstacleKnocked", "all")
+			expect.truthy(knocked, "ObstacleKnocked")
+			expect.equal(knocked.args[1], lava.original)
 		end)
 
 		it("never kills a player standing in lava", function()
@@ -1007,7 +1027,7 @@ return function(harness)
 			expect.equal(pet.inPen, true)
 			expect.equal(session:lastSent("PetHatched", player).args[1].kind, "Squirrel")
 			expect.truthy(egg:GetAttribute("HatchedAt"), "bursting open")
-			expect.equal(plotModel(session, 1):GetAttribute("Pets"), "Squirrel:" .. pet.variant)
+			expect.equal(plotModel(session, 1):GetAttribute("Pets"), `Squirrel:{pet.variant}:{pet.kg}`)
 		end)
 
 		it("puts claimed eggs in the player's Roblox inventory, one tool per kind of egg", function()
@@ -1032,7 +1052,7 @@ return function(harness)
 			InventoryService.AddEgg(player, 1, "Rare", "Toadstool")
 			local tools = eggTools()
 			expect.equal(tools.Leafy.Name, "Leafy Egg")
-			expect.equal(tools.Toadstool.Name, "Toadstool Egg x2")
+			expect.equal(tools.Toadstool.Name, "Mushroom Egg x2")
 			expect.equal(tools.Toadstool:GetAttribute("EggCount"), 2)
 			expect.equal(tools.Leafy.CanBeDropped, false)
 			-- The egg itself is in the player's hand: its model, welded to the handle.
@@ -1065,7 +1085,7 @@ return function(harness)
 			session:fromClient("PlaceEgg", player, leafy, x, z)
 			tools = eggTools()
 			expect.equal(tools.Leafy, nil)
-			expect.equal(tools.Toadstool.Name, "Toadstool Egg x2")
+			expect.equal(tools.Toadstool.Name, "Mushroom Egg x2")
 
 			-- Respawning empties the Backpack in Roblox; the eggs come back.
 			for _, tool in backpack:GetChildren() do
@@ -1073,7 +1093,7 @@ return function(harness)
 			end
 			session:fire(player, "CharacterAdded", player.Character)
 			task.wait()
-			expect.equal(eggTools().Toadstool.Name, "Toadstool Egg x2")
+			expect.equal(eggTools().Toadstool.Name, "Mushroom Egg x2")
 		end)
 
 		it("hatches only as many eggs at once as the pen allows, spaced apart", function()
@@ -1198,7 +1218,7 @@ return function(harness)
 			end
 			session:fromClient("SetInPen", player, "p1", true)
 			expect.equal(data.Pets[1].inPen, true)
-			expect.equal(plotModel(session, 1):GetAttribute("Pets"), "Bear:Normal")
+			expect.equal(plotModel(session, 1):GetAttribute("Pets"), "Bear:Normal:50000")
 			session:heartbeat(0.3)
 			session:fromClient("SetInPen", player, "p1", "yes")
 			session:fromClient("SetInPen", player, "p1", false)
@@ -1301,6 +1321,18 @@ return function(harness)
 					expect.truthy(away <= reach, `the pet's {part.Name} is {away} studs from it`)
 				end
 			end
+			-- A saddle on its back (decided 27 Nov 2026), a blanket in its rarity's colour (Epic), welded to the limb its
+			-- rider sits on so it moves with it, and the rider sits on it, its height above the seat.
+			local saddle = ridden:FindFirstChild("Saddle")
+			expect.truthy(saddle, "saddled")
+			expect.equal(ridden:GetAttribute("SeatLimb"), "Body")
+			expect.equal(saddle.Blanket.Color, roblox.Color3.fromRGB(170, 90, 230))
+			for _, part in saddle:GetChildren() do
+				local weld = part:FindFirstChildOfClass("WeldConstraint")
+				expect.equal(weld and weld.Part0, ridden.Body, part.Name .. " held by the Body")
+			end
+			local seatAt = ridden.PrimaryPart.CFrame * roblox.CFrame.new(ridden:GetAttribute("SeatOffset"))
+			expect.near(root.CFrame.Position.Y - seatAt.Position.Y, 1.5 + 0.5, 1e-3, "in the saddle")
 			expect.equal(humanoid.WalkSpeed, 69 + 4, "a Forest Epic pet (10% over an Epic egg's 63), plus Gold")
 			expect.truthy(humanoid.HipHeight > 2, "lifted onto its back")
 			expect.equal(data.Mount, "steed")
@@ -1446,14 +1478,86 @@ return function(harness)
 			expect.equal(humanoid.Health, 0)
 		end)
 
+		it("charges a pet rider who runs into an obstacle, and knocks it down for everyone", function()
+			-- Decided 26 Nov 2026: obstacles "temporarily should slow anyone and take a hit to the players stamina that
+			-- run into them ... regardless whether on an egg or riding a pet".
+			local session = startServer()
+			local modules = shared(session)
+			local PetWorth = session:require(session:service("ReplicatedStorage").Shared.PetWorth)
+			local player, _, root = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			giveSteed(session)
+			session:fromClient("RidePet", player, "steed")
+			local pet = riddenPets(session)[1]
+			expect.truthy(pet, "riding")
+			session:heartbeat(1 / 60)
+			-- The pet `lateral` studs across the runway, `z` down it (its rider on its back).
+			local function rideTo(lateral, z)
+				local position = roblox.Vector3.new(modules.Runway.worldX(lateral, z), 13, z)
+				pet.PrimaryPart.CFrame = roblox.CFrame.new(position)
+				root.Position = position + roblox.Vector3.new(0, 3, 0)
+			end
+			-- The Fox, at a typical weight, is too small to trample the rock and big enough to trample the bush
+			-- (decided 27 Nov 2026: pets trample obstacles around their size or smaller).
+			local size = pet.PrimaryPart.Size
+			local foxBulk = modules.Obstacles.petBulk(size.X, size.Y, size.Z)
+			local rock, bush
+			for _, obstacle in modules.Obstacles.all() do
+				if obstacle.zone == 1 and obstacle.timing == nil then
+					local tramples = modules.Obstacles.petTramples(obstacle, foxBulk)
+					if obstacle.tier == "Crash" and rock == nil and not tramples then
+						rock = obstacle
+					elseif obstacle.tier == "Bump" and bush == nil and tramples then
+						bush = obstacle
+					end
+				end
+			end
+
+			-- Just short of the rock, its device reports running into it (the server sees the pet a moment late).
+			rideTo(rock.x, rock.z - rock.hz - 3)
+			session:heartbeat(1 / 60)
+			expect.equal(#session:sent("PetHit", player), 0, "not well inside it")
+			session:fromClient("ReportHit", player, "nonsense")
+			local before = session:lastSent("StaminaChanged", player)
+			session:fromClient("ReportHit", player, rock.id)
+			session:heartbeat(1 / 60)
+			local hit = session:lastSent("PetHit", player)
+			expect.truthy(hit, "PetHit")
+			expect.equal(hit.args[1], rock.id)
+			expect.equal(hit.args[2], "Crash")
+			local knocked = session:lastSent("ObstacleKnocked", "all")
+			expect.truthy(knocked, "ObstacleKnocked")
+			expect.equal(knocked.args[1], rock.original)
+			-- An Uncommon pet costs 7.5 a second, so a Crash costs 2.4 seconds of it: 18 stamina.
+			local cost = PetWorth.rideDrain({ zone = 1, rarity = "Uncommon" })
+				* modules.Tuning.HIT_EFFECTS.Crash.stamina
+				* modules.Tuning.PET_HIT_BASIS
+			expect.near(cost, 18)
+			local after = session:lastSent("StaminaChanged", player)
+			local expected = before.args[1] + before.args[3] * (after.args[2] - before.args[2]) - cost
+			expect.near(after.args[1], expected, 1e-6)
+			expect.equal(#riddenPets(session), 1, "still riding")
+
+			-- The server's own check: the pet right in the middle of the bush, with no report. It tramples it flat, which
+			-- costs nothing.
+			local staminaChanges = #session:sent("StaminaChanged", player)
+			rideTo(bush.x, bush.z)
+			session:heartbeat(1 / 60)
+			expect.equal(session:lastSent("PetHit", player).args[1], bush.id)
+			expect.equal(session:lastSent("ObstacleKnocked", "all").args[1], bush.original, "knocked flat")
+			expect.equal(#session:sent("StaminaChanged", player), staminaChanges, "trampled for nothing")
+			session:heartbeat(1 / 60)
+			expect.equal(#session:sent("PetHit", player), 2, "each hit once")
+		end)
+
 		it("can give eggs, pets and dollars and finish hatching from the admin panel", function()
 			local session = startServer()
 			local player = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
 			local data = session.profiles.Player_1.Data
-			expect.truthy((admin(session, player, "GiveEgg", { egg = "Treant", count = 2 })))
+			expect.truthy((admin(session, player, "GiveEgg", { egg = "ToadstoolKing", count = 2 })))
 			expect.equal(#data.Eggs, 2)
-			expect.equal(session:lastSent("InventoryChanged", player).args[1].eggs[1].kind, "Treant")
+			expect.equal(session:lastSent("InventoryChanged", player).args[1].eggs[1].kind, "ToadstoolKing")
 
 			-- Nothing to hatch yet.
 			expect.falsy((admin(session, player, "HatchNow")))
@@ -1463,7 +1567,7 @@ return function(harness)
 			expect.truthy(ok, message)
 			expect.equal(message, "Hatched 1 egg.")
 			expect.equal(#data.Pets, 1)
-			expect.equal(data.Pets[1].kind, "Treant")
+			expect.equal(data.Pets[1].kind, "ToadstoolKing")
 			expect.truthy(data.Pets[1].inPen, "into the pen")
 
 			-- A pet given straight away goes into the pen too, ready to earn.
@@ -1658,7 +1762,7 @@ return function(harness)
 			session:heartbeat(1 / 60)
 			expect.equal(
 				table.concat(droppedKinds(session, 6), ","),
-				"Obsidian,CinderBoar,VolcanoTortoise,Salamander,Chimera,LavaGolem,Cerberus,LavaDragon"
+				"Obsidian,BlazeStallion,VolcanoTortoise,Salamander,Chimera,MoltenRhino,Cerberus,LavaDragon"
 			)
 			expect.equal(
 				table.concat(droppedKinds(session, 7), ","),
@@ -1734,6 +1838,57 @@ return function(harness)
 			expect.equal(#data.Pets, 0)
 			expect.equal(#session:lastSent("InventoryChanged", player).args[1].pets, 0)
 		end)
+
+		it("weighs eggs and pets: rolled on the runway, or what the panel picks", function()
+			-- Decided 26 Nov 2026: every egg and pet weighs 100 kg to 99 million kg (Shared/Weight).
+			local session = startServer({ weighed = true })
+			local player = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local weights = {}
+			for _, entry in session:sent("EggSpawned", "all") do
+				local kg = entry.args[1].kg
+				expect.truthy(kg >= 100 and kg <= 49_999_999, `a runway egg of {kg} kg`)
+				weights[kg] = true
+			end
+			local different = 0
+			for _ in weights do
+				different += 1
+			end
+			expect.truthy(different > 1, "the lineup's eggs weigh different amounts")
+
+			session:clearSent()
+			local ok, message =
+				admin(session, player, "DropEgg", { egg = "MossStag", where = "Chute", kg = 20_000_000 })
+			expect.truthy(ok, message)
+			expect.equal(message, "Dropped a Moss Stag Egg (20M kg).")
+			expect.equal(lastDropped(session, "MossStag").kg, 20_000_000)
+
+			local data = session.profiles.Player_1.Data
+			admin(session, player, "GiveEgg", { egg = "Leafy", kg = 100 })
+			expect.equal(data.Eggs[#data.Eggs].kg, 100)
+			expect.equal(session:lastSent("InventoryChanged", player).args[1].eggs[#data.Eggs].kg, 100)
+
+			ok, message = admin(session, player, "GivePet", { pet = "Bear", kg = 99_000_000 })
+			expect.truthy(ok, message)
+			expect.equal(message, "Gave you 1 Bear (99M kg).")
+			expect.equal(data.Pets[1].kg, 99_000_000)
+			local plot = session:service("Workspace").Map.Plots.Plot1
+			expect.truthy(plot:GetAttribute("Pets"):find("Bear:Normal:99000000", 1, true))
+			admin(session, player, "GivePet", { pet = "Bear" })
+			local rolled = data.Pets[2].kg
+			expect.truthy(rolled >= 100 and rolled <= 49_999_999, "a rolled weight")
+
+			-- A spawned pet is drawn at the weight picked.
+			ok, message = admin(session, player, "SpawnPet", { pet = "Bear", kg = 100 })
+			expect.truthy(ok, message)
+			local spawned = nil
+			for _, child in session:service("Workspace").AdminPets:GetChildren() do
+				if child:IsA("Model") and child:GetAttribute("Kg") == 100 then
+					spawned = child
+				end
+			end
+			expect.truthy(spawned, "a 100 kg Bear")
+		end)
 	end)
 
 	describe("Server: admin panel, pets in the world", function()
@@ -1769,8 +1924,11 @@ return function(harness)
 			expect.equal(message, "Gave you 2 Rainbow Bears.")
 			expect.equal(data.Pets[1].variant, "Rainbow")
 			expect.equal(data.Pets[2].variant, "Rainbow")
-			admin(session, player, "GivePet", { pet = "Fox", mutation = "Crystal" })
-			expect.equal(data.Pets[3].variant, "Crystal", "the packs' mutations too")
+			admin(session, player, "GivePet", { pet = "Fox", mutation = "Molten" })
+			expect.equal(data.Pets[3].variant, "Molten", "the packs' mutation too")
+			ok = admin(session, player, "GivePet", { pet = "Fox", mutation = "Crystal" })
+			expect.falsy(ok, "not the shelved Crystal")
+			expect.equal(#data.Pets, 3)
 
 			ok, message = admin(session, player, "SpawnPet", { pet = "Fox", mutation = "Diamond" })
 			expect.truthy(ok, message)
@@ -1804,7 +1962,7 @@ return function(harness)
 				table.insert(names, pet.Name)
 			end
 			table.sort(names)
-			expect.equal(table.concat(names, ","), "Bear,Bunny,Fox,Hedgehog,MossStag,Owl,Squirrel,Treant")
+			expect.equal(table.concat(names, ","), "Bear,Bunny,Fox,Hedgehog,MossStag,Owl,Squirrel,ToadstoolKing")
 
 			local fox = folder.Fox
 			expect.truthy(fox.PrimaryPart == fox.Root, "PrimaryPart")
@@ -1827,9 +1985,12 @@ return function(harness)
 			expect.truthy(blocks > 15, "visible blocks welded to their limbs: " .. blocks)
 			expect.truthy(fox:GetAttribute("GroundOffset") > 0, "GroundOffset")
 			expect.truthy(fox:GetAttribute("SeatOffset"), "SeatOffset")
-			-- The Treant is Mythic: it glows and sparkles.
-			expect.truthy(folder.Treant.Root:FindFirstChildOfClass("PointLight"), "Treant light")
-			expect.truthy(folder.Treant.Root:FindFirstChildOfClass("ParticleEmitter"), "Treant particles")
+			-- The Toadstool King is Mythic: it glows and sparkles.
+			expect.truthy(folder.ToadstoolKing.Root:FindFirstChildOfClass("PointLight"), "Toadstool King light")
+			expect.truthy(
+				folder.ToadstoolKing.Root:FindFirstChildOfClass("ParticleEmitter"),
+				"Toadstool King particles"
+			)
 
 			-- Showing them again replaces them rather than piling up.
 			admin(session, player, "ShowZonePets", { zone = 1 })
@@ -1849,7 +2010,7 @@ return function(harness)
 			table.sort(names)
 			expect.equal(
 				table.concat(names, ","),
-				"Cerberus,Chimera,CinderBoar,FireSalamander,LavaDragon,LavaGolem,ObsidianGoat,VolcanoTortoise"
+				"BlazeStallion,Cerberus,Chimera,FireSalamander,LavaDragon,MoltenRhino,ObsidianGoat,VolcanoTortoise"
 			)
 			local dragon = folder.LavaDragon
 			local wedges, fires, turned = 0, 0, 0
@@ -1871,6 +2032,31 @@ return function(harness)
 			expect.truthy(turned > 30, "parts at an angle: " .. turned)
 			expect.truthy(fires >= 3, "flames: " .. fires)
 		end)
+
+		it(
+			"shows the Golem Egg's golems and the pets' new looks for zone 0, but gives none: their egg is not built yet",
+			function()
+				local session = startServer()
+				local player = session:addPlayer(1, "Tester")
+				session:heartbeat(1 / 60)
+				local ok, message = admin(session, player, "ShowZonePets", { zone = 0 })
+				expect.truthy(ok, message)
+				expect.truthy(string.find(message, "Golem Egg", 1, true), message)
+				local folder = session:service("Workspace").AdminPets.ZonePets
+				local GolemEgg = harness.load("src/shared/Config/GolemEgg")
+				local PetModels = harness.load("src/shared/PetModels")
+				-- Any new looks drawn for pets stand with them, to compare (none now: the Lava Golem's became its look).
+				expect.equal(#folder:GetChildren(), #GolemEgg.pets + #PetModels.alternates())
+				expect.equal(folder:FindFirstChild("LavaGolemAlt"), nil, "the Lava Golem's new look is its look now")
+				expect.truthy(folder:FindFirstChild("FortressGolem"), "the Fortress Golem stands with them")
+				expect.truthy(folder:FindFirstChild("LavaGolem"), "and the Lava Golem")
+				expect.truthy(folder:FindFirstChild("MossyRuinsGolem"), "and the Mossy Ruins Golem, in its old shape")
+				expect.truthy(folder:FindFirstChild("Treant"), "and the Treant, which only the Golem Egg hatches now")
+				expect.equal(folder:FindFirstChild("SandGolem"), nil, "not the golems taken out of the egg")
+				expect.falsy((admin(session, player, "GivePet", { pet = "FortressGolem" })))
+				expect.truthy((admin(session, player, "SpawnPet", { pet = "MossyRuinsGolem" })))
+			end
+		)
 
 		it("places a pet's wedges the way its design draws them, and has no old looks left to spawn", function()
 			local session = startServer()
@@ -2868,7 +3054,7 @@ return function(harness)
 			expect.equal(data.PackStamina, 16)
 			expect.equal(data.Revives, 3)
 			expect.equal(data.Pets[1].kind, "MantisEmpress")
-			expect.equal(data.Pets[1].variant, "Crystal")
+			expect.equal(data.Pets[1].variant, "Molten", "Molten, since Crystal was shelved")
 			expect.equal(data.Trails.Owned.Crystal, true)
 			expect.equal(session:lastSent("LuckChanged", "all").args[1][1].multiplier, 2)
 			-- The same receipt again gives nothing more.

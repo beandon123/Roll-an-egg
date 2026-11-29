@@ -6,9 +6,10 @@
 
 local Economy = require(script.Parent.Config.Economy)
 local Tuning = require(script.Parent.Config.Tuning)
+local Weight = require(script.Parent.Weight)
 
--- The parts of a pet this needs. `size` is its place on the size ladder (Config/PetTraits), once pets have one.
-export type PetLike = { zone: number, rarity: string, variant: string?, size: string? }
+-- The parts of a pet this needs. `kg` is its weight (Shared/Weight); a pet without one counts as a typical weight.
+export type PetLike = { zone: number, rarity: string, variant: string?, kg: number? }
 
 local PetWorth = {}
 
@@ -21,10 +22,13 @@ function PetWorth.variant(name: string?): Economy.Variant
 	return variantsByName[name or "Normal"] or variantsByName.Normal
 end
 
--- Dollars a second the pet earns while it is in its owner's pen.
+-- Dollars a second the pet earns while it is in its owner's pen: more for heavier pets (Weight.incomeFactor).
 function PetWorth.income(pet: PetLike): number
 	local base = Economy.RARITY_INCOME[pet.rarity] or 1
-	return base * Economy.ZONE_SCALE ^ math.max(0, pet.zone - 1) * PetWorth.variant(pet.variant).worth
+	return base
+		* Economy.ZONE_SCALE ^ math.max(0, pet.zone - 1)
+		* PetWorth.variant(pet.variant).worth
+		* Weight.incomeFactor(Weight.clean(pet.kg))
 end
 
 -- Dollars selling the pet pays.
@@ -39,12 +43,11 @@ function PetWorth.mountSpeed(pet: PetLike): number
 	return math.round(speed * Economy.PET_ZONE_SPEEDUP ^ math.max(0, (pet.zone or 1) - 1))
 end
 
--- Stamina a second riding the pet costs: more for rarer and bigger pets (Tuning.PET_RIDE_*). A pet without a size
--- counts as Normal.
+-- Stamina a second riding the pet costs: more for rarer pets (Tuning.PET_RIDE_*) and heavier ones
+-- (Weight.rideCostFactor).
 function PetWorth.rideDrain(pet: PetLike): number
 	local rarity = Tuning.PET_RIDE_RARITY_COST[pet.rarity] or 1
-	local size = Tuning.PET_RIDE_SIZE_COST[pet.size or "Normal"] or 1
-	return Tuning.PET_RIDE_DRAIN * rarity * size
+	return Tuning.PET_RIDE_DRAIN * rarity * Weight.rideCostFactor(Weight.clean(pet.kg))
 end
 
 -- The least stamina a player needs to get on the pet: Tuning.PET_RIDE_MIN_SECONDS of riding it.

@@ -5,7 +5,7 @@
 
 local Load = require(script.Parent.Parent.Load)
 local EggModels = Load.shared("EggModels")
-local Economy = Load.shared("Config", "Economy")
+local EggSpec = Load.shared("EggSpec")
 local NumberFormat = Load.shared("NumberFormat")
 local Rarities = Load.shared("Config", "Rarities")
 local Trails = Load.shared("Config", "Trails")
@@ -244,18 +244,22 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Sell stall
 
--- The player's eggs, counted by kind, in runway order and rarest last: { kind, zone, rarity, count }.
+-- The player's eggs, counted by kind, in runway order and rarest last: { kind, zone, rarity, count, low, high } (`low`
+-- and `high`: the least and most one of them sells for; heavier eggs fetch more).
 local function eggGroups(eggs: { any }): { any }
 	local byKind = {}
 	local groups = {}
 	for _, egg in eggs do
 		local group = byKind[egg.kind]
 		if group == nil then
-			group = { kind = egg.kind, zone = egg.zone, rarity = egg.rarity, count = 0 }
+			group = { kind = egg.kind, zone = egg.zone, rarity = egg.rarity, count = 0, low = math.huge, high = 0 }
 			byKind[egg.kind] = group
 			table.insert(groups, group)
 		end
 		group.count += 1
+		local value = EggSpec.sellValue(egg.zone, egg.rarity, egg.kg) or 0
+		group.low = math.min(group.low, value)
+		group.high = math.max(group.high, value)
 	end
 	table.sort(groups, function(a, b)
 		if a.zone ~= b.zone then
@@ -274,7 +278,10 @@ end
 local function eggRow(scope, group, order: number)
 	local about = EggModels.describe(group.kind)
 	local rarity = Rarities.Info[group.rarity]
-	local value = Economy.eggSellValue(group.zone, group.rarity) or 0
+	-- "Sell 1" sells the lightest (cheapest) first.
+	local worth = if group.high > group.low
+		then `{money(group.low)} to {money(group.high)} each`
+		else `{money(group.low)} each`
 
 	return row(scope, {
 		Name = "Egg_" .. group.kind,
@@ -304,7 +311,7 @@ local function eggRow(scope, group, order: number)
 				Position = UDim2.fromOffset(78, 44),
 				Size = UDim2.new(1, -330, 0, 24),
 				Font = Theme.SMALL_FONT,
-				Text = `{group.rarity}  x{group.count}   {money(value)} each`,
+				Text = `{group.rarity}  x{group.count}   {worth}`,
 				TextColor3 = if rarity then rgb(rarity.color):Lerp(Theme.WHITE, 0.3) else Theme.TEXT_SOFT,
 				TextSize = 16,
 				TextXAlignment = Enum.TextXAlignment.Left,

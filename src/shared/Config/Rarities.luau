@@ -4,7 +4,8 @@
 
 export type RarityInfo = {
 	order: number,
-	-- Egg size multiplier; rarer eggs are bigger.
+	-- Egg size multiplier, on top of the size its weight gives it (Shared/Weight): rarer eggs are a bit bigger (decided
+	-- 27 Nov 2026; amounts proposed: an Eternal egg 1.4 times as big as a Common one of the same weight).
 	size: number,
 	-- Seconds of riding needed to claim the egg.
 	claimTime: number,
@@ -44,7 +45,7 @@ end
 local info: { [string]: RarityInfo } = {
 	Common = {
 		order = 1,
-		size = 1.0,
+		size = 1,
 		claimTime = 5,
 		rollSpeed = Rarities.rollSpeedOf(1),
 		duelBeats = 6,
@@ -55,7 +56,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Uncommon = {
 		order = 2,
-		size = 1.1,
+		size = 1.05,
 		claimTime = 7,
 		rollSpeed = Rarities.rollSpeedOf(2),
 		duelBeats = 6,
@@ -66,7 +67,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Rare = {
 		order = 3,
-		size = 1.25,
+		size = 1.1,
 		claimTime = 9,
 		rollSpeed = Rarities.rollSpeedOf(3),
 		duelBeats = 8,
@@ -77,7 +78,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Epic = {
 		order = 4,
-		size = 1.4,
+		size = 1.15,
 		claimTime = 12,
 		rollSpeed = Rarities.rollSpeedOf(4),
 		duelBeats = 8,
@@ -88,7 +89,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Legendary = {
 		order = 5,
-		size = 1.6,
+		size = 1.2,
 		claimTime = 15,
 		rollSpeed = Rarities.rollSpeedOf(5),
 		duelBeats = 10,
@@ -99,7 +100,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Mythic = {
 		order = 6,
-		size = 1.8,
+		size = 1.25,
 		claimTime = 18,
 		rollSpeed = Rarities.rollSpeedOf(6),
 		duelBeats = 10,
@@ -110,7 +111,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Secret = {
 		order = 7,
-		size = 2.0,
+		size = 1.3,
 		claimTime = 22,
 		rollSpeed = Rarities.rollSpeedOf(7),
 		duelBeats = 12,
@@ -121,7 +122,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Eternal = {
 		order = 8,
-		size = 2.3,
+		size = 1.4,
 		claimTime = 26,
 		rollSpeed = Rarities.rollSpeedOf(8),
 		duelBeats = 12,

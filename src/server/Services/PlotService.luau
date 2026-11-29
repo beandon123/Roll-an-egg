@@ -2,9 +2,9 @@
 --
 -- A plot (Workspace.Map.Plots.PlotN, built by Map/PlotModels, laid out by Shared/Plots) is one open pen: its size
 -- follows the owner's pen level, eggs they put down hatch where they lie, and their pets roam it. Attributes:
---     Plot  Owner (UserId, 0 when free), OwnerName, PenLevel, Pets (the pets roaming the pen, as "Kind:Variant"
---           pairs, comma-separated; the clients draw and walk them: PenController)
---     Egg   Uid, EggKind, EggName, Rarity, PlacedAt, Bonus, and HatchedAt once it hatches (it is removed a moment
+--     Plot  Owner (UserId, 0 when free), OwnerName, PenLevel, Pets (the pets roaming the pen, as "Kind:Variant:Kg",
+--           comma-separated; the clients draw and walk them, each at its weight's size: PenController)
+--     Egg   Uid, EggKind, EggName, Rarity, Kg, PlacedAt, Bonus, and HatchedAt once it hatches (it is removed a moment
 --           later, so clients can burst it open)
 -- The green button at the front of each pen buys its owner a bigger pen (InventoryService does the buying). The
 -- training stick in front of each pen (Map/TrainingStand) is the owner's to roll on (TrainingService runs it).
@@ -20,6 +20,7 @@ local EggModels = require(Shared.EggModels)
 local PetWorth = require(Shared.PetWorth)
 local Plots = require(Shared.Plots)
 local Runway = require(Shared.Runway)
+local Weight = require(Shared.Weight)
 
 local DataService = require(script.Parent.DataService)
 local Hatchery = require(script.Parent.Parent.Logic.Hatchery)
@@ -78,7 +79,7 @@ function PlotService.Refresh(player: Player)
 	syncEggs(plot, index, data.Hatching)
 	local pets = {}
 	for _, pet in Hatchery.penPets(data) do
-		table.insert(pets, `{pet.kind}:{pet.variant}`)
+		table.insert(pets, `{pet.kind}:{pet.variant}:{Weight.clean(pet.kg)}`)
 	end
 	plot:SetAttribute("Pets", table.concat(pets, ","))
 end

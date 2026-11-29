@@ -293,6 +293,7 @@ Snow.WoollyMammoth = {
 	name = "Woolly Mammoth",
 	skeleton = "Strider",
 	gait = "Stomp",
+	run = "HeavyRun",
 	scale = 1,
 	draw = function(pet)
 		local WOOL = rgb(112, 72, 44)

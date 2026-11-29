@@ -16,6 +16,7 @@ local PetModels = Load.shared("PetModels")
 local PetWorth = Load.shared("PetWorth")
 local Rarities = Load.shared("Config", "Rarities")
 local Tuning = Load.shared("Config", "Tuning")
+local Weight = Load.shared("Weight")
 
 local Theme = require(script.Parent.Theme)
 local UiState = require(script.Parent.UiState)
@@ -37,6 +38,8 @@ local SELL = Theme.CORAL
 local EGGS_COLOR = Theme.SKY
 local PETS_COLOR = Theme.YOLK_DEEP
 local RIDE_COLOR = Theme.GREEN
+-- A weight (Shared/Weight) on a card.
+local WEIGHT_COLOR = Color3.fromRGB(205, 215, 235)
 
 local MUTATION_COLORS = {
 	Gold = Color3.fromRGB(255, 205, 70),
@@ -319,13 +322,21 @@ local function eggCard(scope, item)
 		AutoButtonColor = true,
 		Text = "",
 		[OnEvent("Activated")] = function()
-			UiState.selected:set({ type = "Egg", kind = item.kind, rarity = item.rarity })
+			UiState.selected:set({ type = "Egg", kind = item.kind, rarity = item.rarity, kg = item.kg })
 		end,
 		[Children] = {
 			corner(scope, 10),
 			cardShade(scope),
 			cardStroke(scope, item.kind, item.rarity),
 			eggIcon(scope, item.rarity, 40),
+			label(scope, {
+				Name = "Weight",
+				Position = UDim2.fromOffset(4, 97),
+				Size = UDim2.new(1, -8, 0, 14),
+				Text = Weight.format(item.kg),
+				Color = WEIGHT_COLOR,
+				TextSize = 11,
+			}),
 			label(scope, {
 				Name = "Title",
 				Position = UDim2.fromOffset(4, 52),
@@ -424,7 +435,7 @@ local function hatchRow(scope, order: number, entry)
 		AutoButtonColor = true,
 		Text = "",
 		[OnEvent("Activated")] = function()
-			UiState.selected:set({ type = "Egg", kind = entry.kind, rarity = entry.rarity })
+			UiState.selected:set({ type = "Egg", kind = entry.kind, rarity = entry.rarity, kg = entry.kg })
 		end,
 		[Children] = {
 			corner(scope, 10),
@@ -440,7 +451,7 @@ local function hatchRow(scope, order: number, entry)
 				Name = "Title",
 				Position = UDim2.fromOffset(54, 4),
 				Size = UDim2.new(1, -62, 0, 18),
-				Text = Panels.eggName(entry.kind),
+				Text = `{Panels.eggName(entry.kind)}  ({Weight.format(entry.kg)})`,
 				XAlignment = Enum.TextXAlignment.Left,
 				TextSize = 13,
 			}),
@@ -509,6 +520,7 @@ local function petCard(scope, pet)
 				rarity = pet.rarity,
 				variant = variant,
 				uid = pet.uid,
+				kg = pet.kg,
 			})
 		end,
 		[Children] = {
@@ -539,9 +551,17 @@ local function petCard(scope, pet)
 				Color = Color3.fromRGB(140, 235, 140),
 				TextSize = 11,
 			}),
+			label(scope, {
+				Name = "Weight",
+				Position = UDim2.fromOffset(4, 108),
+				Size = UDim2.new(1, -8, 0, 14),
+				Text = `{Weight.format(pet.kg)}  {Weight.sizeOf(pet.kg)}`,
+				Color = WEIGHT_COLOR,
+				TextSize = 11,
+			}),
 			smallButton(scope, {
 				Name = "Pen",
-				Position = UDim2.fromOffset(6, 112),
+				Position = UDim2.fromOffset(6, 126),
 				Size = UDim2.new(1, -12, 0, 24),
 				Color = if pet.inPen then GO else OFF,
 				Text = if pet.inPen then "In pen" else "Put in pen",
@@ -551,7 +571,7 @@ local function petCard(scope, pet)
 			}),
 			scope:New("TextButton")({
 				Name = "Ride",
-				Position = UDim2.fromOffset(6, 140),
+				Position = UDim2.fromOffset(6, 154),
 				Size = UDim2.new(0.5, -8, 0, 24),
 				BackgroundColor3 = scope:Computed(function(use)
 					return if use(riding) then RIDE_COLOR else OFF
@@ -572,7 +592,7 @@ local function petCard(scope, pet)
 			}),
 			scope:New("TextButton")({
 				Name = "Sell",
-				Position = UDim2.new(0.5, 2, 0, 140),
+				Position = UDim2.new(0.5, 2, 0, 154),
 				Size = UDim2.new(0.5, -8, 0, 24),
 				BackgroundColor3 = SELL,
 				Font = Theme.FONT,
@@ -638,7 +658,8 @@ local function previewText(use): string
 	end
 	if selected.type == "Egg" then
 		local hatch = NumberFormat.duration(HatchMath.hatchTime(selected.rarity))
-		return `{Panels.eggName(selected.kind)}\n{selected.rarity} - hatches in {hatch}`
+		local weight = if selected.kg then ` - {Weight.format(selected.kg)}` else ""
+		return `{Panels.eggName(selected.kind)}\n{selected.rarity}{weight} - hatches in {hatch}`
 	end
 	local pet = { zone = selected.zone or 1, rarity = selected.rarity, variant = selected.variant }
 	for _, owned in use(UiState.pets) do
@@ -647,7 +668,8 @@ local function previewText(use): string
 		end
 	end
 	local cost = NumberFormat.amount(PetWorth.rideDrain(pet))
-	return `{Panels.fullPetName(selected.kind, selected.variant)}  ({selected.rarity})\n`
+	local weight = if pet.kg then `  {Weight.format(pet.kg)}` else ""
+	return `{Panels.fullPetName(selected.kind, selected.variant)}  ({selected.rarity}){weight}\n`
 		.. `Earns {Panels.money(PetWorth.income(pet))}/s - runs {PetWorth.mountSpeed(pet)} studs/s - {cost} stamina/s`
 end
 
@@ -913,7 +935,7 @@ local function panel(scope)
 									}),
 								},
 							}),
-							grid(scope, "Pets", 4, 172, petCards),
+							grid(scope, "Pets", 4, 186, petCards),
 						},
 					}),
 				},

@@ -550,6 +550,7 @@ Prehistoric.LunarDragon = {
 	name = "Lunar Dragon",
 	skeleton = "Serpent",
 	gait = "Swim",
+	run = "FlyRun",
 	hover = 6,
 	-- Drawn in studs, then shown a fifth bigger.
 	scale = 1.2,
@@ -1317,6 +1318,7 @@ Prehistoric.Brachiosaurus = {
 	name = "Brachiosaurus",
 	skeleton = "Strider",
 	gait = "Stomp",
+	run = "HeavyRun",
 	scale = 1.45,
 	draw = function(pet)
 		local HIDE = rgb(104, 118, 132)

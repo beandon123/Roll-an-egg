@@ -17,6 +17,7 @@ local NEON = Kit.NEON
 local vadd = Kit.vadd
 local vscale = Kit.vscale
 local vlerp = Kit.vlerp
+local vnorm = Kit.vnorm
 
 local W = Segmented.WORLD
 local block = Segmented.block
@@ -31,7 +32,7 @@ local glare = Common.glare
 local on = Common.on
 
 local CYAN = rgb(90, 240, 255)
-local VIOLET = rgb(170, 100, 255)
+local SEA_GREEN = rgb(20, 220, 100)
 
 local Ocean: { [string]: Design } = {}
 
@@ -839,9 +840,14 @@ Ocean.Kraken = {
 
 ----------------------------------------------------------------------------------------------------------------
 -- Leviathan: the colossal serpent of the deep, rearing its neck high: dark sea-blue scales over a pale
--- belly, rows of glowing cyan and violet lights down its sides, a crest of long glowing ribbon fins down its back, a
+-- belly, rows of glowing cyan and sea-green lights down its sides, a crest of long glowing ribbon fins down its back, a
 -- dragon's head with swept-back horns, a frill of finned spines, narrow glowing eyes and jaws full of teeth, great
 -- finned forelimbs, a coil arching out of the water where a rider sits, and a tail ending in a great glowing fan.
+-- To set it apart from the Lunar Dragon as a monster of the deep (decided 27 Nov 2026: the owner liked its design but
+-- found it "too similar to the lunar dragon", and asked for more on it, not a new look): a glowing lure dangling on a
+-- long stalk over its snout like an anglerfish's, glowing gill slits down its neck, a row of small glowing dots along
+-- its belly, and barnacles, coral and strands of kelp grown over its coils. Its side lights were cyan and violet like
+-- the Lunar Dragon's, and are cyan and sea green since (decided 28 Nov 2026).
 
 Ocean.Leviathan = {
 	name = "Leviathan",
@@ -857,6 +863,14 @@ Ocean.Leviathan = {
 		local HORN = rgb(210, 220, 230)
 		local DARK = rgb(10, 20, 36)
 		local TOOTH = rgb(246, 248, 250)
+		local LURE = rgb(214, 255, 248)
+		local DOT = rgb(150, 250, 255)
+		local BARNACLE = rgb(206, 200, 182)
+		local BARNACLE_DARK = rgb(56, 62, 70)
+		local CORAL = rgb(255, 110, 130)
+		local CORAL_TIP = rgb(255, 196, 120)
+		local KELP = rgb(46, 120, 76)
+		local KELP_DARK = rgb(30, 86, 56)
 		local style = { color = SCALE, top = TOP, belly = BELLY }
 
 		-- Down a stretch of its body: lights in rows along its sides, and long ribbon fins down its back, all the way
@@ -870,10 +884,14 @@ Ocean.Leviathan = {
 							on(b, s * (size[1] * 0.5 + 0.02), -size[2] * 0.1, (d - 0.5) * size[3] * 0.5),
 							{ 0.2, 0.7, 0.7 },
 							axes,
-							if (i + d + seed) % 2 == 0 then CYAN else VIOLET,
+							if (i + d + seed) % 2 == 0 then CYAN else SEA_GREEN,
 							NEON
 						)
 					end
+				end
+				-- A row of small glowing dots along its belly, as deep-sea fish have.
+				for _, s in { 1, -1 } do
+					limb:part(on(b, s * size[1] * 0.28, -size[2] * 0.6 - 0.05, 0), { 0.7, 0.25, 0.7 }, axes, DOT, NEON)
 				end
 				fin(limb, {
 					on(b, 0, size[2] * 0.48, -size[3] * 0.45),
@@ -884,6 +902,48 @@ Ocean.Leviathan = {
 					),
 				}, 0.4, FIN, FIN_DARK, CYAN)
 			end
+		end
+
+		-- Barnacles crusting a stretch of its body, along the upper side of a block, `dx` across it.
+		local function barnacles(limb: Limb, b: Common.ChainBlock, dx: number, seed: number)
+			local axes, size = b[2], b[3]
+			for k = 0, 5 do
+				local n = Kit.noise({ seed, k, 2.1 })
+				local at = on(b, dx + (n - 0.5) * 2.0, size[2] * 0.4, (k - 2.5) * size[3] * 0.14)
+				local big = 1.0 + 0.8 * n
+				Kit.egg(limb, at, { big, big * 0.8, big }, axes, BARNACLE)
+				Kit.egg(
+					limb,
+					vadd(at, vscale(axes[2], big * 0.32)),
+					{ big * 0.4, big * 0.2, big * 0.4 },
+					axes,
+					BARNACLE_DARK
+				)
+			end
+		end
+		-- A tuft of branching coral growing from a block's upper side, `dx` across and `dz` along it.
+		local function coral(limb: Limb, b: Common.ChainBlock, dx: number, dz: number, tall: number)
+			local axes, size = b[2], b[3]
+			local up = axes[2]
+			local base = on(b, dx, size[2] * 0.45, dz)
+			for k = -1, 1 do
+				local out =
+					vnorm(vadd(up, vadd(vscale(axes[1], k * 0.55), vscale(axes[3], if k == 0 then -0.3 else 0.25))))
+				local mid = vadd(base, vscale(out, tall * 0.6))
+				local tip = vadd(mid, vscale(vnorm(vadd(out, up)), tall * 0.45))
+				seg(limb, W, base, mid, tall * 0.26, tall * 0.26, CORAL, nil, nil, tall * 0.1)
+				seg(limb, W, mid, tip, tall * 0.2, tall * 0.2, CORAL, nil, nil, tall * 0.08)
+				Kit.egg(limb, tip, { tall * 0.3, tall * 0.3, tall * 0.3 }, nil, CORAL_TIP)
+			end
+		end
+		-- A strand of kelp caught on a block's side (`side` 1 or -1), trailing down and back.
+		local function kelp(limb: Limb, b: Common.ChainBlock, side: number, long: number)
+			local axes, size = b[2], b[3]
+			local root = on(b, side * size[1] * 0.5, size[2] * 0.3, 0)
+			local mid = vadd(root, vadd(vscale(axes[1], side * 0.5), { 0, -long * 0.5, 0 }))
+			local tip = vadd(mid, vadd(vscale(axes[3], long * 0.3), { 0, -long * 0.4, 0 }))
+			seg(limb, W, root, mid, 1.5, 0.35, KELP, nil, vscale(axes[1], side), 0.35)
+			seg(limb, W, mid, tip, 1.2, 0.3, KELP_DARK, nil, vscale(axes[1], side), 0.3)
 		end
 
 		-- The neck, rearing high from the front of the body.
@@ -903,6 +963,24 @@ Ocean.Leviathan = {
 			dorsal = { 0, 0.4, -1 },
 		})
 		deep(body, neck, 1)
+		barnacles(body, neck[5], neck[5][3][1] * 0.28, 6)
+		barnacles(body, neck[6], -neck[6][3][1] * 0.28, 7)
+		-- Glowing gill slits down each side of its neck, below its head.
+		do
+			local b = neck[1]
+			local axes, size = b[2], b[3]
+			for _, side in { 1, -1 } do
+				for k = -1, 1 do
+					body:part(
+						on(b, side * (size[1] * 0.5 + 0.05), size[2] * 0.2, k * size[3] * 0.22),
+						{ 0.2, size[2] * 0.36, 0.3 },
+						axes,
+						CYAN,
+						NEON
+					)
+				end
+			end
+		end
 		-- The head: a dragon's head, swept-back horns, a frill of finned spines, narrow glowing eyes, jaws of teeth.
 		local head = pet:limb("Head", { 0, 30.8, 8.8 })
 		local H = frame({ 0, 32.0, 11.0 }, 0, -0.15, nil, nil, 1.4)
@@ -936,6 +1014,32 @@ Ocean.Leviathan = {
 				fin(head, { root, tip, place(H, { 2.1 * s, -0.4 - f * 0.8, -3.0 }) }, 0.3, FIN, FIN_DARK, CYAN)
 			end
 		end
+		-- The lure: a stalk arching up from its brow and over its snout, dangling a glowing bulb before its jaws.
+		local stalk = {
+			place(H, { 0, 2.3, 0.6 }),
+			place(H, { 0, 4.2, 1.6 }),
+			place(H, { 0, 5.2, 3.8 }),
+			place(H, { 0, 4.8, 6.2 }),
+			place(H, { 0, 3.5, 7.6 }),
+		}
+		for k = 1, #stalk - 1 do
+			local wide = 0.8 - k * 0.1
+			seg(
+				head,
+				W,
+				stalk[k],
+				stalk[k + 1],
+				wide,
+				wide,
+				if k % 2 == 0 then FIN_DARK else SCALE,
+				nil,
+				nil,
+				wide * 0.5
+			)
+		end
+		local bulb = place(H, { 0, 2.6, 7.9 })
+		Kit.egg(head, bulb, { 3.0, 3.4, 3.0 }, nil, LURE, NEON)
+		Kit.egg(head, place(H, { 0, 3.45, 7.75 }), { 1.2, 0.6, 1.2 }, nil, FIN_DARK)
 		-- Great finned forelimbs, rowing.
 		pet:limbPair("LeftFin", "RightFin", { 3.6, 6.4, -1.6 }, function(f)
 			local shoulder, elbow, wrist = { 3.6, 6.4, -1.6 }, { 7.0, 5.2, 0.6 }, { 9.6, 4.0, 0.0 }
@@ -963,6 +1067,14 @@ Ocean.Leviathan = {
 			{ 0, 6.0, -26.0, 6.8, 6.8 },
 		}, style)
 		deep(segment1, arch, 2)
+		-- Grown over with barnacles and kelp (but not where its rider sits).
+		barnacles(segment1, arch[1], -arch[1][3][1] * 0.28, 1)
+		barnacles(segment1, arch[1], arch[1][3][1] * 0.28, 5)
+		barnacles(segment1, arch[4], arch[4][3][1] * 0.28, 2)
+		coral(segment1, arch[4], -arch[4][3][1] * 0.26, 0, 3.6)
+		kelp(segment1, arch[1], -1, 9)
+		kelp(segment1, arch[1], 1, 7)
+		kelp(segment1, arch[4], 1, 8)
 		local segment2 = pet:limb("Segment2", { 0, 6.0, -26.0 }, "Segment1")
 		local trough = chain(segment2, W, {
 			{ 0, 6.0, -26.0, 6.8, 6.8 },
@@ -971,6 +1083,11 @@ Ocean.Leviathan = {
 			{ -2.0, 10.0, -42.0, 5.0, 5.0 },
 		}, style)
 		deep(segment2, trough, 3)
+		coral(segment2, trough[1], trough[1][3][1] * 0.28, 0, 3.4)
+		barnacles(segment2, trough[2], -trough[2][3][1] * 0.28, 3)
+		barnacles(segment2, trough[3], trough[3][3][1] * 0.28, 4)
+		kelp(segment2, trough[2], 1, 7)
+		kelp(segment2, trough[3], -1, 6)
 		Common.spines(segment2, trough, 0.5, HORN)
 		local tail = pet:limb("Tail", { -2.0, 10.0, -42.0 }, "Segment2")
 		local tailBlocks = chain(tail, W, {
@@ -980,6 +1097,7 @@ Ocean.Leviathan = {
 			{ 3.0, 6.4, -59.0, 2.0, 2.0 },
 		}, style)
 		deep(tail, tailBlocks, 4)
+		coral(tail, tailBlocks[1], -tailBlocks[1][3][1] * 0.25, 0, 2.6)
 		local fan = { 3.0, 6.4, -59.0 }
 		fin(
 			tail,
@@ -991,7 +1109,7 @@ Ocean.Leviathan = {
 		)
 		pet:light(CYAN, 4, 56)
 		pet:particles("Bubbles", rgb(200, 240, 255), 26)
-		pet:aura(rgb(60, 160, 255), rgb(190, 130, 255))
+		pet:aura(rgb(60, 160, 255), rgb(60, 240, 140))
 		pet:seat(0, 18.8, -15.0)
 	end,
 }

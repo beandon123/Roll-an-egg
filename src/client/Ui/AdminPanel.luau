@@ -2,7 +2,9 @@
 -- five tabs.
 --     Eggs      drop any egg on the runway, in front of you or at its zone's chute, or put it in your inventory
 --     Pets      spawn any pet next to you, stand a whole zone's pets in front of you, or put a pet in your inventory,
---               in the mutation picked (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal)
+--               in the mutation picked (Normal, Gold, Diamond, Rainbow, or the packs' Molten); the Golem
+--               Egg's golems can be spawned and stood in a row too (not given: their egg is not built yet), with the new
+--               looks drawn for pets beside them to compare
 --     Me        flight, walk speed, stamina, and what is in your inventory
 --     Events    start or stop an Egg Avalanche; close or open the runway now
 --     Teleport  the hub, the Model Showroom, the end cliff, any zone, any other player
@@ -15,9 +17,11 @@ local Load = require(script.Parent.Parent.Load)
 local AdminTools = Load.shared("Config", "AdminTools")
 local CycleClock = Load.shared("CycleClock")
 local EggModels = Load.shared("EggModels")
+local GolemEgg = Load.shared("Config", "GolemEgg")
 local NumberFormat = Load.shared("NumberFormat")
 local PetModels = Load.shared("PetModels")
 local Rarities = Load.shared("Config", "Rarities")
+local Weight = Load.shared("Weight")
 local Zones = Load.shared("Config", "Zones")
 
 local AdminState = require(script.Parent.AdminState)
@@ -182,7 +186,8 @@ local function choices(scope, name: string, order: number, options: { { text: st
 end
 
 -- The six zones as buttons in their colours; clicking one picks it.
-local function zonePicker(scope, order: number, selected)
+-- The zone buttons, and with `golems` a button for the Golem Egg (selected as zone 0).
+local function zonePicker(scope, order: number, selected, golems: boolean?)
 	local buttons = {}
 	for _, zone in Zones.List do
 		table.insert(
@@ -198,6 +203,24 @@ local function zonePicker(scope, order: number, selected)
 				end),
 				OnClick = function()
 					selected:set(zone.id)
+				end,
+			})
+		)
+	end
+	if golems then
+		table.insert(
+			buttons,
+			button(scope, {
+				Name = "GolemEgg",
+				LayoutOrder = #Zones.List + 1,
+				Text = GolemEgg.NAME,
+				Color = Color3.fromRGB(150, 110, 220),
+				Stroke = true,
+				Selected = scope:Computed(function(use)
+					return use(selected) == 0
+				end),
+				OnClick = function()
+					selected:set(0)
 				end,
 			})
 		)
@@ -258,6 +281,23 @@ local function itemRow(scope, props)
 	})
 end
 
+-- The weight picker shared by the Eggs and Pets tabs (Config/AdminTools.WEIGHTS): what eggs and pets are dropped,
+-- given and spawned at, or a rolled weight.
+local function weightPicker(scope, order: number)
+	local options = {}
+	for _, kg in AdminTools.WEIGHTS do
+		local text = if kg == 0 then "Random" else Weight.format(kg)
+		if kg >= Weight.Config.TRAMPLE_KG then
+			-- An egg this heavy tramples every obstacle (a pet tramples those around its size: Shared/Obstacles).
+			text ..= " (egg tramples)"
+		end
+		table.insert(options, { text = text, value = kg })
+	end
+	return choices(scope, "Weights", order, options, AdminState.weight, function(value)
+		AdminState.weight:set(value)
+	end)
+end
+
 ----------------------------------------------------------------------------------------------------------------
 -- Tabs
 
@@ -279,7 +319,8 @@ local function eggsTab(scope, run: Run)
 				end
 			),
 		}),
-		section(scope, "EggList", "Eggs: drop on the runway, or give to your inventory", 3, {
+		section(scope, "Weight", "Weight: eggs below are dropped and given at it", 3, { weightPicker(scope, 1) }),
+		section(scope, "EggList", "Eggs: drop on the runway, or give to your inventory", 4, {
 			scope:Computed(function(use, inner)
 				local zone = Zones.List[use(AdminState.eggZone)]
 				local rows = {}
@@ -296,13 +337,17 @@ local function eggsTab(scope, run: Run)
 								{
 									text = "Drop",
 									onClick = function()
-										run("DropEgg", { egg = entry.egg, where = peek(AdminState.dropWhere) })
+										run("DropEgg", {
+											egg = entry.egg,
+											where = peek(AdminState.dropWhere),
+											kg = peek(AdminState.weight),
+										})
 									end,
 								},
 								{
 									text = "Give",
 									onClick = function()
-										run("GiveEgg", { egg = entry.egg })
+										run("GiveEgg", { egg = entry.egg, kg = peek(AdminState.weight) })
 									end,
 								},
 							},
@@ -312,14 +357,18 @@ local function eggsTab(scope, run: Run)
 				return rows
 			end),
 		}),
-		section(scope, "WholeZone", "Whole zone", 4, {
+		section(scope, "WholeZone", "Whole zone", 5, {
 			grid(scope, "Buttons", 1, 3, {
 				button(scope, {
 					Name = "DropRandom",
 					LayoutOrder = 1,
 					Text = "Drop a random egg",
 					OnClick = function()
-						run("DropRandomEgg", { zone = peek(AdminState.eggZone), where = peek(AdminState.dropWhere) })
+						run("DropRandomEgg", {
+							zone = peek(AdminState.eggZone),
+							where = peek(AdminState.dropWhere),
+							kg = peek(AdminState.weight),
+						})
 					end,
 				}),
 				button(scope, {
@@ -327,7 +376,11 @@ local function eggsTab(scope, run: Run)
 					LayoutOrder = 2,
 					Text = "Drop every egg",
 					OnClick = function()
-						run("DropZoneEggs", { zone = peek(AdminState.eggZone), where = peek(AdminState.dropWhere) })
+						run("DropZoneEggs", {
+							zone = peek(AdminState.eggZone),
+							where = peek(AdminState.dropWhere),
+							kg = peek(AdminState.weight),
+						})
 					end,
 				}),
 				button(scope, {
@@ -349,31 +402,50 @@ local function petsTab(scope, run: Run)
 		table.insert(mutations, { text = mutation, value = mutation })
 	end
 	return {
-		section(scope, "Zone", "Zone", 1, { zonePicker(scope, 1, AdminState.petZone) }),
+		section(scope, "Zone", "Zone", 1, { zonePicker(scope, 1, AdminState.petZone, true) }),
 		section(scope, "Mutation", "Mutation: the pets below are given and spawned in it", 2, {
 			choices(scope, "Mutations", 1, mutations, AdminState.petMutation, function(value)
 				AdminState.petMutation:set(value)
 			end),
 		}),
-		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 3, {
+		section(scope, "Weight", "Weight: the pets below are given and spawned at it", 3, { weightPicker(scope, 1) }),
+		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 4, {
 			scope:Computed(function(use, inner)
-				local zone = Zones.List[use(AdminState.petZone)]
+				local zoneId = use(AdminState.petZone)
+				local golems = zoneId == 0
+				local entries: { any } = if golems then table.clone(GolemEgg.pets) else Zones.List[zoneId].eggs
+				if golems then
+					-- The new looks drawn for pets, beside them to compare.
+					for _, kind in PetModels.alternates() do
+						local model = PetModels.get(kind)
+						table.insert(entries, { pet = kind, rarity = if model then model.rarity else "Common" })
+					end
+				end
 				local rows = {}
-				for index, entry in zone.eggs do
+				for index, entry in entries do
 					local about = PetModels.describe(entry.pet)
-					local buttons = {
-						{
+					local buttons = {}
+					if not golems then
+						table.insert(buttons, {
 							text = "Give",
 							onClick = function()
-								run("GivePet", { pet = entry.pet, mutation = peek(AdminState.petMutation) })
+								run("GivePet", {
+									pet = entry.pet,
+									mutation = peek(AdminState.petMutation),
+									kg = peek(AdminState.weight),
+								})
 							end,
-						},
-					}
+						})
+					end
 					if about then
 						table.insert(buttons, 1, {
 							text = "Spawn",
 							onClick = function()
-								run("SpawnPet", { pet = entry.pet, mutation = peek(AdminState.petMutation) })
+								run("SpawnPet", {
+									pet = entry.pet,
+									mutation = peek(AdminState.petMutation),
+									kg = peek(AdminState.weight),
+								})
 							end,
 						})
 					end
@@ -391,17 +463,18 @@ local function petsTab(scope, run: Run)
 				return rows
 			end),
 		}),
-		section(scope, "PetActions", "Pets in the world", 4, {
+		section(scope, "PetActions", "Pets in the world", 5, {
 			grid(scope, "Buttons", 1, 2, {
 				button(scope, {
 					Name = "ShowZone",
 					LayoutOrder = 1,
 					Text = "Show this zone's pets",
 					OnClick = function()
-						run(
-							"ShowZonePets",
-							{ zone = peek(AdminState.petZone), mutation = peek(AdminState.petMutation) }
-						)
+						run("ShowZonePets", {
+							zone = peek(AdminState.petZone),
+							mutation = peek(AdminState.petMutation),
+							kg = peek(AdminState.weight),
+						})
 					end,
 				}),
 				button(scope, {

@@ -97,7 +97,14 @@ function start(DATA) {
   const pets = DATA.pets;
   const params = new URLSearchParams(location.search);
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const still = params.has("t");
+  // A picture held still (`t=` in the address) and a height to look at (`fy=`), for screenshots. Both let go the moment
+  // someone picks a pet or a move, drags or zooms, so the page is live again.
+  let still = params.has("t");
+  let fixedY = params.has("fy") ? Number(params.get("fy")) : null;
+  function goLive() {
+    still = false;
+    fixedY = null;
+  }
   const zone = DATA.zones.find((z) => z.id === (DATA.zone || (pets[0] && pets[0].zone)));
   document.getElementById("title").textContent = zone ? zone.name + " pets" : "Pets";
 
@@ -526,7 +533,7 @@ function start(DATA) {
     if (!view.pet) box.expandByObject(player);
     focus.center = box.getCenter(new THREE.Vector3());
     focus.radius = box.getSize(new THREE.Vector3()).length() / 2;
-    if (params.has("fy")) focus.center.y = Number(params.get("fy"));
+    if (fixedY !== null) focus.center.y = fixedY;
     const r = Math.max(30, focus.radius * 1.6);
     sun.position.set(focus.center.x - r * 0.5, r * 1.2, focus.center.z + r * 0.7);
     sun.target.position.copy(focus.center);
@@ -543,13 +550,13 @@ function start(DATA) {
     const all = document.createElement("button");
     all.className = "chip"; all.textContent = "All";
     all.setAttribute("aria-pressed", String(!view.pet));
-    all.onclick = () => { view.pet = null; view.move = null; view.zoom = 0.74; layout(); };
+    all.onclick = () => { goLive(); view.pet = null; view.move = null; view.zoom = 0.74; layout(); };
     bar.append(all);
     for (const pet of pets) {
       const b = document.createElement("button");
       b.className = "chip"; b.textContent = pet.name;
       b.setAttribute("aria-pressed", String(view.pet === pet.kind));
-      b.onclick = () => { view.pet = pet.kind; view.move = null; view.zoom = 1; layout(); };
+      b.onclick = () => { goLive(); view.pet = pet.kind; view.move = null; view.zoom = 1; layout(); };
       bar.append(b);
     }
     const moves = document.getElementById("move-buttons");
@@ -561,7 +568,7 @@ function start(DATA) {
         const b = document.createElement("button");
         b.className = "chip"; b.textContent = m;
         b.setAttribute("aria-pressed", String((view.move || pet.move) === m));
-        b.onclick = () => { view.move = m; buildButtons(); };
+        b.onclick = () => { goLive(); view.move = m; buildButtons(); };
         moves.append(b);
       }
     }
@@ -585,14 +592,14 @@ function start(DATA) {
 
   // ------------------------------------------------------------------ input
   let dragging = false, lastX = 0, lastY = 0, idle = 0;
-  canvas.addEventListener("pointerdown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointerdown", (e) => { goLive(); dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     if (!dragging) return;
     view.yaw -= (e.clientX - lastX) * 0.008; view.pitch = Math.min(1.2, Math.max(-0.05, view.pitch + (e.clientY - lastY) * 0.006));
     lastX = e.clientX; lastY = e.clientY; idle = 0;
   });
   canvas.addEventListener("pointerup", () => { dragging = false; });
-  canvas.addEventListener("wheel", (e) => { e.preventDefault(); view.zoom = Math.min(3, Math.max(0.35, view.zoom * (1 + e.deltaY * 0.001))); }, { passive: false });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); goLive(); view.zoom = Math.min(3, Math.max(0.35, view.zoom * (1 + e.deltaY * 0.001))); }, { passive: false });
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -619,7 +626,7 @@ function start(DATA) {
       focus.center.y + Math.sin(view.pitch) * dist,
       focus.center.z + Math.cos(view.yaw) * Math.cos(view.pitch) * dist
     );
-    camera.lookAt(focus.center.x, params.has("fy") ? focus.center.y : focus.center.y * 0.8, focus.center.z);
+    camera.lookAt(focus.center.x, fixedY !== null ? focus.center.y : focus.center.y * 0.8, focus.center.z);
     // Close up, the player stands to the pet's side as seen from the camera, never in front of it.
     if (view.pet && player && shown[0]) {
       const p = shown[0].pet;
@@ -645,8 +652,10 @@ function start(DATA) {
       s.label.style.top = ((1 - projected.y) / 2 * rect.height) + "px";
       s.label.style.display = projected.z < 1 ? "" : "none";
     }
-    if (!still) requestAnimationFrame(frame);
-    else window.__rendered = true;
+    // Always drawing, so a pet picked on a page opened still for a picture shows at once; a still picture is ready
+    // for a screenshot after its first frame.
+    if (still) window.__rendered = true;
+    requestAnimationFrame(frame);
   }
 
   resize();

@@ -13,8 +13,7 @@ Tuning.STAMINA_REGEN_FRACTION = 0.12
 Tuning.DRAIN_FRACTION = 0.8
 
 -- Eggs
--- Radius in studs of a 1.0x egg. Eggs lie on their side and roll like a barrel.
-Tuning.EGG_BASE_RADIUS = 3
+-- Eggs lie on their side and roll like a barrel. How big an egg is comes from its weight (Config/Weights).
 -- How much longer the egg is (side to side) than its rolling diameter.
 Tuning.EGG_LENGTH_RATIO = 1.3
 -- Each zone rolls a lineup of eggs at sunrise (the start of each cycle): one egg for every LINEUP_EGG_SPACING studs
@@ -158,10 +157,10 @@ Tuning.FALL_OFF_OUT_SPEED = 36
 Tuning.FALL_OFF_UP_SPEED = 20
 
 -- Riding a pet (round the hub and down the runway) costs stamina every second, so the more Max Stamina a player has,
--- the longer they can ride. When it runs out, the pet bucks them off. A Normal-sized Common pet costs PET_RIDE_DRAIN a
--- second; rarer and bigger pets cost more (decided 23 Nov 2026; the numbers are proposed): PET_RIDE_RARITY_COST
--- times as much for the pet's rarity, and PET_RIDE_SIZE_COST times that for its size (a pet without a size yet counts
--- as Normal). A player with less than PET_RIDE_MIN_SECONDS of riding left is too tired to get on (PetWorth.rideDrain).
+-- the longer they can ride. When it runs out, the pet bucks them off. A Common pet of a typical weight costs
+-- PET_RIDE_DRAIN a second; rarer and heavier pets cost more (decided 23 Nov 2026; the numbers are proposed):
+-- PET_RIDE_RARITY_COST times as much for the pet's rarity, and Config/Weights.PET_RIDE_COST times that for its weight.
+-- A player with less than PET_RIDE_MIN_SECONDS of riding left is too tired to get on (PetWorth.rideDrain).
 Tuning.PET_RIDE_DRAIN = 5
 Tuning.PET_RIDE_RARITY_COST = {
 	Common = 1,
@@ -172,16 +171,6 @@ Tuning.PET_RIDE_RARITY_COST = {
 	Mythic = 6,
 	Secret = 8,
 	Eternal = 10,
-} :: { [string]: number }
-Tuning.PET_RIDE_SIZE_COST = {
-	Tiny = 0.5,
-	Small = 0.75,
-	Normal = 1,
-	Big = 1.5,
-	Huge = 2,
-	Giant = 3,
-	Colossal = 4,
-	Titanic = 5,
 } :: { [string]: number }
 Tuning.PET_RIDE_MIN_SECONDS = 2
 -- A pet its rider leaves on the runway (leaping off it, bucked off, or onto an egg) keeps running on down the runway,
@@ -198,14 +187,19 @@ Tuning.BUCKED_STAGGER_TIME = 0.8
 -- Obstacles and the sides of the runway (see Config/Obstacles). Nothing on the runway kills: running into
 -- something costs the rider `stamina` (a fraction of the egg's stamina requirement; nothing on an egg already
 -- claimed) and slows the egg for `slow` seconds. "Wall" is steering into the side of the runway.
+-- Every obstacle slows its rider (decided 26 Nov 2026: "they temporarily should slow anyone"), so a Bump does too.
 Tuning.HIT_EFFECTS = {
-	Bump = { stamina = 0.1, slow = 0 },
+	Bump = { stamina = 0.1, slow = 0.6 },
 	Crash = { stamina = 0.2, slow = 1.2 },
 	Slow = { stamina = 0.12, slow = 2 },
 	Wall = { stamina = 0.1, slow = 0.6 },
 } :: { [string]: { stamina: number, slow: number } }
--- How fast a slowed egg rolls, as a fraction of its usual speed.
+-- How fast a slowed egg rolls, and a slowed pet runs, as a fraction of its usual speed.
 Tuning.SLOW_FACTOR = 0.4
+-- A pet rider who runs into an obstacle pays its HIT_EFFECTS share of PET_HIT_BASIS seconds of their pet's riding, as
+-- if the pet were an egg that took that long to claim (proposed): a Bump costs 1.2 seconds of riding (6 stamina on a
+-- Common pet), a Crash 2.4 (12) and a Slow 1.44 (7.2). They are slowed for the same time as an egg would be.
+Tuning.PET_HIT_BASIS = 12
 -- The rider's device spots hits; the server accepts its report if the egg was near the obstacle within this many
 -- seconds of when the report arrived.
 Tuning.HIT_REPORT_SLACK = 0.75

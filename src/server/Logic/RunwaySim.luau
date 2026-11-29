@@ -28,8 +28,17 @@
 -- The runway has no end (Shared/Runway): an egg ridden past the end of the loop is carried back one loop.
 --
 -- Obstacles (Shared/Obstacles): an egg without a rider steers round them on its own. A ridden egg goes wherever
--- its rider steers, and hitting one knocks it aside, costs the rider stamina and may slow the egg down
--- (Tuning.HIT_EFFECTS).
+-- its rider steers, and so does a pet carrying its rider. Running into one, either way, costs the rider stamina and
+-- slows them down for a moment (Tuning.HIT_EFFECTS; the egg rolls on through it), and knocks the obstacle: it shakes,
+-- sinks away and is out of everyone's way until it comes back (decided 26 Nov 2026; Config/Obstacles KNOCK_*). Each
+-- device draws that from when it was hit (an ObstacleKnocked event). Eggs without a rider still steer round where it
+-- was, so every device keeps working their paths out the same way.
+--
+-- Weights (decided 26 Nov 2026; Shared/Weight): every egg is rolled a weight in kg as it drops (a lineup egg keeps its
+-- weight lap after lap), which sets its size and its stamina requirement (Shared/EggSpec). An egg heavy enough to
+-- trample (Config/Weights.TRAMPLE_KG) rolls straight through obstacles instead of steering round them, knocking every
+-- one it rolls into, ridden or not; its rider is neither slowed nor loses stamina. A pet tramples the obstacles around
+-- its size or smaller the same way, but not bigger ones (decided 27 Nov 2026; Shared/Obstacles.petTramples).
 --
 -- This module holds the rules only. It never touches players, parts, or remotes: RunwayService feeds it the
 -- clock and player requests, then turns the events it emits into remotes and saved data. Keeping it free of
@@ -47,6 +56,7 @@ local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
 local StaminaMath = require(Shared.StaminaMath)
 local Tuning = require(Shared.Config.Tuning)
+local Weight = require(Shared.Weight)
 local Zones = require(Shared.Config.Zones)
 
 export type Phase = "Open" | "Warning" | "Closed"
@@ -57,6 +67,7 @@ export type Egg = {
 	rarity: string,
 	-- Which of the zone's eggs it is: a design name such as "MossStag".
 	kind: string,
+	-- Its size, speed and stamina, from its zone, rarity and weight (spec.kg).
 	spec: EggSpec.Spec,
 	spawnTime: number,
 	startZ: number,
@@ -104,6 +115,8 @@ export type Slot = {
 	zone: number,
 	rarity: string,
 	kind: string,
+	-- Its weight in kg, the same every lap.
+	kg: number,
 	nextLaunch: number,
 	-- Seconds from the chute to the fade line.
 	lapTime: number,
@@ -135,7 +148,15 @@ export type Rider = {
 	onPet: boolean,
 	petDrain: number,
 	petEmptyAt: number,
+	-- When their pet last ran into each obstacle, by id, so one hit counts once (the rider's report and the server's
+	-- own check may both see it).
+	petHits: { [number]: number },
 }
+
+-- Where a pet rider is, as the server sees it, for checking pet hits: across the runway (`lateral`) and down it
+-- (`z`), how far the pet reaches each way (Shared/Obstacles.petReach), how fast it can go, and how big it is
+-- (`bulk`, Shared/Obstacles.petBulk: it tramples obstacles around its size or smaller).
+export type PetSpot = { lateral: number, z: number, reachX: number, reachZ: number, speed: number, bulk: number? }
 
 -- Why a ride ended. (ThrownOff: ran out of stamina. FellOff: steered over the edge at a gap.)
 export type RideEndReason = "Dismount" | "ThrownOff" | "FellOff" | "Died" | "Left"
@@ -148,6 +169,8 @@ export type SerializedEgg = {
 	zone: number,
 	rarity: string,
 	kind: string,
+	-- Its weight in kg (Shared/Weight): each device works its size out from it (Shared/EggSpec).
+	kg: number,
 	spawnTime: number,
 	-- Where it landed, down the runway: its zone's chute, unless an admin dropped it somewhere else.
 	startZ: number,
@@ -163,13 +186,13 @@ export type SerializedEgg = {
 
 -- An egg that cracked, waiting to appear at the start of its zone again (mid-cycle eggs;
 -- lineup eggs just leave the start again sooner).
-type Respawn = { zone: number, rarity: string, kind: string, at: number }
+type Respawn = { zone: number, rarity: string, kind: string, kg: number, at: number }
 
 export type Event =
 	-- `announce`: put the on-screen message for a Secret or rarer egg up (each mid-cycle drop, and a lineup egg's
 	-- first lap of the day; not every lap).
 	{ type: "EggSpawned", egg: SerializedEgg, wild: boolean, announce: boolean }
-	| { type: "LineupRolled", eggs: { { zone: number, rarity: string, kind: string } } }
+	| { type: "LineupRolled", eggs: { { zone: number, rarity: string, kind: string, kg: number } } }
 	| { type: "EggRemoved", id: number, reason: EggRemoveReason, by: number? }
 	| { type: "EggMounted", id: number, rider: number, time: number }
 	| { type: "EggLeft", id: number, time: number, lateral: number, cracking: boolean }
@@ -193,20 +216,36 @@ export type Event =
 		kind: string,
 	}
 	| { type: "StaminaChanged", rider: number, value: number, time: number, rate: number, max: number }
+	-- The rider's egg (`id`) ran into an obstacle. `trampled`: the egg is heavy enough to trample it, so it cost nothing.
 	| {
 		type: "ObstacleHit",
 		rider: number,
 		id: number,
 		obstacle: number,
 		tier: Obstacles.Tier,
-		lateral: number,
 		time: number,
+		trampled: boolean,
 	}
+	-- The rider's pet ran into an obstacle: it cost them `cost` stamina, and they are slowed for `slow` seconds (none of
+	-- either when `trampled`: it was around their pet's size or smaller, so the pet trampled it).
+	| {
+		type: "PetHit",
+		rider: number,
+		obstacle: number,
+		tier: Obstacles.Tier,
+		cost: number,
+		slow: number,
+		time: number,
+		trampled: boolean,
+	}
+	-- Someone ran into an obstacle (`obstacle`: its original's id, for it and its copies): it shakes and goes, from
+	-- `time` (Shared/Obstacles.knockLook).
+	| { type: "ObstacleKnocked", obstacle: number, time: number }
 	-- The rider steered the egg into the side of the runway; it bounced back to `lateral`.
 	| { type: "EdgeHit", rider: number, id: number, lateral: number, time: number }
 	-- The egg ran into something and slows down for a moment.
 	| { type: "EggSlowed", id: number, slow: EggMotion.Slow }
-	| { type: "Claimed", rider: number, id: number, zone: number, rarity: string, kind: string }
+	| { type: "Claimed", rider: number, id: number, zone: number, rarity: string, kind: string, kg: number }
 	-- The rider's pet ran their stamina out and bucked them off.
 	| { type: "PetBucked", rider: number }
 
@@ -216,6 +255,8 @@ RunwaySim.__index = RunwaySim
 export type RunwaySim = typeof(setmetatable(
 	{} :: {
 		random: () -> number,
+		-- Rolls a new egg's weight in kg.
+		weigh: () -> number,
 		obstacles: typeof(Obstacles),
 		eggs: { [number]: Egg },
 		riders: { [number]: Rider },
@@ -233,16 +274,22 @@ export type RunwaySim = typeof(setmetatable(
 		spawnRateMultiplier: number,
 		-- Server luck (1 = normal): rarer eggs drop more often. See Shared/LuckBoost.
 		luck: number,
+		-- Obstacles someone ran into that are not back yet: when each was hit, by its original's id.
+		knocked: Obstacles.Knocked,
 		events: { Event },
 	},
 	RunwaySim
 ))
 
 -- `random` returns a number in [0, 1); injected so tests can make drops predictable. `obstacles` is the runway's
--- obstacle layout (Shared/Obstacles unless a test gives its own).
-function RunwaySim.new(random: () -> number, obstacles: typeof(Obstacles)?): RunwaySim
+-- obstacle layout (Shared/Obstacles unless a test gives its own). `weigh` rolls each new egg's weight in kg
+-- (RunwayService uses Shared/Weight.rollEgg); left out, every egg is of a typical weight.
+function RunwaySim.new(random: () -> number, obstacles: typeof(Obstacles)?, weigh: (() -> number)?): RunwaySim
 	local self = setmetatable({
 		random = random,
+		weigh = weigh or function()
+			return Weight.Config.TYPICAL_KG
+		end,
 		obstacles = obstacles or Obstacles,
 		eggs = {},
 		riders = {},
@@ -256,6 +303,7 @@ function RunwaySim.new(random: () -> number, obstacles: typeof(Obstacles)?): Run
 		phase = "Open" :: Phase,
 		spawnRateMultiplier = 1,
 		luck = 1,
+		knocked = {},
 		events = {},
 	}, RunwaySim)
 	return self
@@ -281,6 +329,7 @@ local function serialize(egg: Egg): SerializedEgg
 		zone = egg.zone,
 		rarity = egg.rarity,
 		kind = egg.kind,
+		kg = egg.spec.kg,
 		spawnTime = egg.spawnTime,
 		startZ = egg.startZ,
 		lateral = egg.lateral,
@@ -324,11 +373,13 @@ function RunwaySim.eggCenter(self: RunwaySim, egg: Egg, now: number): (number, n
 	return Runway.worldX(self:eggLateral(egg, now), z), Runway.surfaceY(z) + egg.spec.radius, z
 end
 
--- Sends a riderless egg on its way from where it is now (`lateral`, at `z`), steering round the obstacles ahead.
+-- Sends a riderless egg on its way from where it is now (`lateral`, at `z`), steering round the obstacles ahead (or,
+-- heavy enough to trample them, straight on through them).
 function RunwaySim._setPath(self: RunwaySim, egg: Egg, lateral: number, z: number)
 	egg.lateral = Runway.clampLateral(lateral, egg.spec.halfLength, z)
 	egg.pathZ = z
-	egg.path = self.obstacles.planPath(egg.lateral, z, egg.fadeZ, egg.spec.halfLength, egg.spec.radius)
+	egg.path =
+		self.obstacles.planPath(egg.lateral, z, egg.fadeZ, egg.spec.halfLength, egg.spec.radius, egg.spec.tramples)
 end
 
 function RunwaySim._removeEgg(self: RunwaySim, egg: Egg, reason: EggRemoveReason, by: number?)
@@ -340,19 +391,20 @@ end
 -- left out. Used by the admin panel to drop an egg in front of a player.
 export type Placement = { z: number?, lateral: number? }
 
--- Puts an egg on the ground at the start of its zone, leaving at `spawnTime`, or where `placement` says. `slot` is
--- the lineup slot it comes from, if any.
+-- Puts an egg weighing `kg` on the ground at the start of its zone, leaving at `spawnTime`, or where `placement`
+-- says. `slot` is the lineup slot it comes from, if any.
 function RunwaySim._launch(
 	self: RunwaySim,
 	zoneId: number,
 	rarity: string,
 	kind: string,
+	kg: number,
 	spawnTime: number,
 	wild: boolean,
 	placement: Placement?,
 	slot: Slot?
 ): Egg?
-	local spec = EggSpec.get(zoneId, rarity)
+	local spec = EggSpec.get(zoneId, rarity, kg)
 	if spec == nil then
 		return nil
 	end
@@ -415,14 +467,16 @@ end
 -- Drops an extra egg at the start of a zone, now: a random rarity for the zone (rarer ones more often with server
 -- luck), then one of the zone's eggs of that rarity. It rolls once, like a mid-cycle drop. `forcedRarity` and
 -- `forcedKind` skip the random rolls; a forced egg must belong to the zone. `placement` drops it somewhere else on
--- the runway; it keeps its zone's rarity, size and stamina wherever it lands.
+-- the runway; it keeps its zone's rarity, size and stamina wherever it lands. `forcedKg` gives it that weight instead
+-- of a rolled one.
 function RunwaySim.spawnEgg(
 	self: RunwaySim,
 	zoneId: number,
 	now: number,
 	forcedRarity: string?,
 	forcedKind: string?,
-	placement: Placement?
+	placement: Placement?,
+	forcedKg: number?
 ): Egg?
 	local rarity: string
 	local kind: string?
@@ -439,7 +493,8 @@ function RunwaySim.spawnEgg(
 	if kind == nil then
 		return nil
 	end
-	return self:_launch(zoneId, rarity, kind, now, true, placement)
+	local kg = if forcedKg then Weight.clean(forcedKg) else self.weigh()
+	return self:_launch(zoneId, rarity, kind, kg, now, true, placement)
 end
 
 -- Seconds a lineup egg of this spec takes from its zone's chute to its fade line.
@@ -471,17 +526,18 @@ function RunwaySim._rollSlots(
 	for index = 1, count do
 		local rarity = EggSpec.rollRarity(zoneId, self.random(), self.luck)
 		local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
-		local spec = EggSpec.get(zoneId, rarity)
+		local spec = EggSpec.get(zoneId, rarity, self.weigh())
 		if kind and spec then
 			table.insert(into, {
 				zone = zoneId,
 				rarity = rarity,
 				kind = kind,
+				kg = spec.kg,
 				nextLaunch = firstLaunch + (index - 1) * gap,
 				lapTime = lapTimeOf(zoneId, spec),
 				extra = if extra then true else nil,
 			})
-			table.insert(rolled, { zone = zoneId, rarity = rarity, kind = kind })
+			table.insert(rolled, { zone = zoneId, rarity = rarity, kind = kind, kg = spec.kg })
 		end
 	end
 end
@@ -500,15 +556,16 @@ function RunwaySim._rollSunriseRares(self: RunwaySim, zoneId: number, lineup: { 
 		end
 		if EggSpec.hasRare(zoneId, rarity) and self.random() < EggSpec.sunriseRareChance(rarity, self.luck) then
 			local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
-			local spec = EggSpec.get(zoneId, rarity)
-			if kind and spec then
+			if kind and EggSpec.get(zoneId, rarity) then
 				local pick = math.clamp(math.floor(self.random() * #ordinary) + 1, 1, #ordinary)
 				local index = table.remove(ordinary, pick) :: number
 				local slot = lineup[index]
+				-- It keeps the weight the ordinary egg was rolled.
+				local spec = EggSpec.get(zoneId, rarity, slot.kg) :: EggSpec.Spec
 				slot.rarity = rarity
 				slot.kind = kind
 				slot.lapTime = lapTimeOf(zoneId, spec)
-				rolled[index] = { zone = zoneId, rarity = rarity, kind = kind }
+				rolled[index] = { zone = zoneId, rarity = rarity, kind = kind, kg = slot.kg }
 			end
 		end
 	end
@@ -537,7 +594,7 @@ function RunwaySim._rollDaytimeRares(self: RunwaySim, now: number)
 			if EggSpec.hasRare(zoneId, rarity) and self.random() < EggSpec.daytimeRareChance(rarity, self.luck) then
 				local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
 				if kind then
-					self:_launch(zoneId, rarity, kind, now, true)
+					self:_launch(zoneId, rarity, kind, self.weigh(), now, true)
 				end
 			end
 		end
@@ -604,7 +661,10 @@ function RunwaySim._respawnSoon(self: RunwaySim, egg: Egg, now: number)
 	if slot and self.lineup and table.find(self.lineup, slot) then
 		slot.nextLaunch = math.min(slot.nextLaunch, at)
 	elseif slot == nil then
-		table.insert(self.respawns, { zone = egg.zone, rarity = egg.rarity, kind = egg.kind, at = at })
+		table.insert(
+			self.respawns,
+			{ zone = egg.zone, rarity = egg.rarity, kind = egg.kind, kg = egg.spec.kg, at = at }
+		)
 	end
 end
 
@@ -696,6 +756,7 @@ function RunwaySim.addRider(self: RunwaySim, riderId: number, maxStamina: number
 		onPet = false,
 		petDrain = Tuning.PET_RIDE_DRAIN,
 		petEmptyAt = math.huge,
+		petHits = {},
 	}
 	self.riders[riderId] = rider
 	self:_setStamina(rider, maxStamina, now, self:_regenRate(rider))
@@ -749,6 +810,7 @@ function RunwaySim.setOnPet(self: RunwaySim, riderId: number, onPet: boolean, no
 	rider.onPet = onPet
 	if onPet then
 		rider.petDrain = cost
+		rider.petHits = {}
 	end
 	self:_restartStamina(rider, stamina, now)
 	return true
@@ -818,6 +880,7 @@ function RunwaySim._claim(self: RunwaySim, rider: Rider, ride: Ride, now: number
 		zone = egg.zone,
 		rarity = egg.rarity,
 		kind = egg.kind,
+		kg = egg.spec.kg,
 	})
 end
 
@@ -1049,27 +1112,66 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Obstacles
 
--- A ridden egg ran into an obstacle: it is knocked clear of the obstacle's row, and the rider pays for it (stamina,
--- and maybe a slow-down; never their life).
+-- Someone ran into an obstacle: it (and its copies) shakes and goes, and is out of everyone's way until it comes back.
+-- Hit again before then (two riders at about the same moment), it goes from the first hit.
+function RunwaySim._knock(self: RunwaySim, obstacle: Obstacles.Obstacle, now: number)
+	if Obstacles.isKnocked(obstacle, self.knocked, now) then
+		return
+	end
+	self.knocked[obstacle.original] = now
+	self:_emit({ type = "ObstacleKnocked", obstacle = obstacle.original, time = now })
+end
+
+-- Whether an obstacle was out of the way `slack` seconds ago: a rider's device that saw them hit it may not have
+-- heard yet that someone else knocked it a moment before.
+function RunwaySim._goneBefore(self: RunwaySim, obstacle: Obstacles.Obstacle, now: number, slack: number): boolean
+	return Obstacles.isKnocked(obstacle, self.knocked, now - slack)
+end
+
+-- A ridden egg ran into an obstacle: the rider pays for it (stamina, and a slow-down; never their life), and the
+-- obstacle is knocked. The egg rolls on through it, slowed, where its rider steered it. An egg heavy enough to trample
+-- it knocks it flat and rolls on as before, which costs its rider nothing.
 function RunwaySim._hitObstacle(self: RunwaySim, rider: Rider, egg: Egg, obstacle: Obstacles.Obstacle, now: number)
 	local ride = rider.ride
 	if ride == nil then
 		return
 	end
 	ride.hits[obstacle.id] = true
-	egg.lateral = self.obstacles.clearLane(obstacle.row, egg.lateral, egg.spec.halfLength)
-	ride.lateralTime = now
+	self:_knock(obstacle, now)
+	local trampled = egg.spec.tramples
 	self:_emit({
 		type = "ObstacleHit",
 		rider = rider.id,
 		id = egg.id,
 		obstacle = obstacle.id,
 		tier = obstacle.tier,
-		lateral = egg.lateral,
 		time = now,
+		trampled = trampled,
 	})
 
-	self:_payForHit(rider, egg, obstacle.tier, now)
+	if not trampled then
+		self:_payForHit(rider, egg, obstacle.tier, now)
+	end
+end
+
+-- Eggs heavy enough to trample obstacles, with nobody on them, roll straight through every obstacle in their way,
+-- knocking it flat. (A ridden one is checked like any ridden egg: _checkObstacles.)
+function RunwaySim._trampleObstacles(self: RunwaySim, now: number)
+	for _, egg in self.eggs do
+		if egg.spec.tramples and egg.riderId == nil and egg.crackAt == nil then
+			local z = self:_eggZ(egg, now)
+			local lateral = self:eggLateral(egg, now)
+			-- One at a time: a knocked obstacle is no longer found, so the next one in the way is.
+			for _ = 1, 8 do
+				local obstacle =
+					self.obstacles.hitAt(lateral, z, egg.spec.halfLength, egg.spec.radius, now, 0, self.knocked)
+				if obstacle == nil then
+					break
+				end
+				self:_knock(obstacle, now)
+			end
+		end
+	end
 end
 
 -- The rider's device says their egg hit an obstacle. It is believed if the egg was near the obstacle about then
@@ -1089,7 +1191,7 @@ function RunwaySim.reportHit(self: RunwaySim, riderId: number, obstacleId: numbe
 	if math.abs(z - obstacle.z) > obstacle.hz + reachZ or math.abs(egg.lateral - obstacle.x) > obstacle.hx + reachX then
 		return false
 	end
-	if not self.obstacles.activeAround(obstacle, now, slack) then
+	if not self.obstacles.activeAround(obstacle, now, slack) or self:_goneBefore(obstacle, now, slack) then
 		return false
 	end
 	self:_hitObstacle(rider, egg, obstacle, now)
@@ -1108,12 +1210,125 @@ function RunwaySim._checkObstacles(self: RunwaySim, now: number)
 				ride.hits = {}
 			end
 			ride.lastZ = z
-			local obstacle =
-				self.obstacles.hitAt(egg.lateral, z, egg.spec.halfLength, egg.spec.radius, now, Tuning.HIT_BACKUP_INSET)
+			local obstacle = self.obstacles.hitAt(
+				egg.lateral,
+				z,
+				egg.spec.halfLength,
+				egg.spec.radius,
+				now,
+				Tuning.HIT_BACKUP_INSET,
+				self.knocked
+			)
 			if obstacle and not ride.hits[obstacle.id] then
 				self:_hitObstacle(rider, egg, obstacle, now)
 			end
 		end
+	end
+end
+
+-- Obstacles back where they were: forgotten.
+function RunwaySim._returnKnocked(self: RunwaySim, now: number)
+	for original, at in self.knocked do
+		if now >= at + Obstacles.Config.KNOCK_RETURN then
+			self.knocked[original] = nil
+		end
+	end
+end
+
+-- Every obstacle knocked and not back yet, for a player who has just joined: { obstacle = original id, time }.
+function RunwaySim.knockedObstacles(self: RunwaySim, now: number): { { obstacle: number, time: number } }
+	local list = {}
+	for original, at in self.knocked do
+		if now < at + Obstacles.Config.KNOCK_RETURN then
+			table.insert(list, { obstacle = original, time = at })
+		end
+	end
+	return list
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Pets running into obstacles (decided 26 Nov 2026)
+
+-- Whether a rider is on their pet (and not on an egg), where it can run into things.
+local function onPetNow(rider: Rider?): boolean
+	return rider ~= nil and rider.onPet and rider.eggId == nil
+end
+
+-- Whether the rider's pet ran into this obstacle a moment ago, so this is the same hit.
+local function petHitRecently(rider: Rider, obstacle: Obstacles.Obstacle, now: number): boolean
+	local at = rider.petHits[obstacle.id]
+	return at ~= nil and now - at < Obstacles.Config.KNOCK_RETURN
+end
+
+-- A rider's pet ran into an obstacle: it costs them its share of PET_HIT_BASIS seconds of their pet's riding
+-- (Tuning.HIT_EFFECTS; out of stamina, the pet bucks them off on the next step), their device slows the pet for the
+-- tier's time, and the obstacle is knocked. A pet `petBulk` studs big tramples an obstacle around its size or smaller
+-- (Shared/Obstacles.petTramples, decided 27 Nov 2026): it knocks it flat, which costs nothing.
+function RunwaySim._petHit(self: RunwaySim, rider: Rider, obstacle: Obstacles.Obstacle, now: number, petBulk: number?)
+	local effect = Tuning.HIT_EFFECTS[obstacle.tier]
+	if effect == nil then
+		return
+	end
+	rider.petHits[obstacle.id] = now
+	self:_knock(obstacle, now)
+	local trampled = Obstacles.petTramples(obstacle, petBulk)
+	local cost = if trampled then 0 else rider.petDrain * effect.stamina * Tuning.PET_HIT_BASIS
+	if cost > 0 then
+		self:_restartStamina(rider, math.max(0, self:getStamina(rider.id, now) - cost), now)
+	end
+	self:_emit({
+		type = "PetHit",
+		rider = rider.id,
+		obstacle = obstacle.id,
+		tier = obstacle.tier,
+		cost = cost,
+		slow = if trampled then 0 else effect.slow,
+		time = now,
+		trampled = trampled,
+	})
+end
+
+-- The rider's device says their pet ran into an obstacle, and the server sees their pet at `spot`. It is believed if
+-- the pet was near the obstacle about then (the report has crossed the network, and the server's view of the pet
+-- lags a little) and the obstacle was in the way. Returns whether the hit counted.
+function RunwaySim.reportPetHit(
+	self: RunwaySim,
+	riderId: number,
+	obstacleId: number,
+	spot: PetSpot,
+	now: number
+): boolean
+	local rider = self.riders[riderId]
+	local obstacle = self.obstacles.get(obstacleId)
+	if rider == nil or not onPetNow(rider) or obstacle == nil or petHitRecently(rider, obstacle, now) then
+		return false
+	end
+	local slack = Tuning.HIT_REPORT_SLACK
+	local reach = spot.speed * slack + 3
+	if
+		math.abs(spot.z - obstacle.z) > obstacle.hz + spot.reachZ + reach
+		or math.abs(spot.lateral - obstacle.x) > obstacle.hx + spot.reachX + reach
+	then
+		return false
+	end
+	if not self.obstacles.activeAround(obstacle, now, slack) or self:_goneBefore(obstacle, now, slack) then
+		return false
+	end
+	self:_petHit(rider, obstacle, now, spot.bulk)
+	return true
+end
+
+-- The server's own check of a pet rider at `spot`: a pet well inside an obstacle has hit it, whatever its rider's
+-- device says.
+function RunwaySim.checkPet(self: RunwaySim, riderId: number, spot: PetSpot, now: number)
+	local rider = self.riders[riderId]
+	if rider == nil or not onPetNow(rider) then
+		return
+	end
+	local obstacle =
+		self.obstacles.hitAt(spot.lateral, spot.z, spot.reachX, spot.reachZ, now, Tuning.HIT_BACKUP_INSET, self.knocked)
+	if obstacle and not petHitRecently(rider, obstacle, now) then
+		self:_petHit(rider, obstacle, now, spot.bulk)
 	end
 end
 
@@ -1176,7 +1391,7 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 			while now >= slot.nextLaunch + slot.lapTime do
 				slot.nextLaunch += slot.lapTime
 			end
-			self:_launch(slot.zone, slot.rarity, slot.kind, slot.nextLaunch, false, nil, slot)
+			self:_launch(slot.zone, slot.rarity, slot.kind, slot.kg, slot.nextLaunch, false, nil, slot)
 			slot.nextLaunch += slot.lapTime
 		end
 	end
@@ -1194,7 +1409,7 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 				end
 			end
 			if soonest then
-				self:_launch(zoneId, soonest.rarity, soonest.kind, now, false, nil, soonest)
+				self:_launch(zoneId, soonest.rarity, soonest.kind, soonest.kg, now, false, nil, soonest)
 				soonest.nextLaunch = now + soonest.lapTime
 			end
 		end
@@ -1203,7 +1418,7 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 	local waiting = {}
 	for _, respawn in self.respawns do
 		if now >= respawn.at then
-			self:_launch(respawn.zone, respawn.rarity, respawn.kind, now, true)
+			self:_launch(respawn.zone, respawn.rarity, respawn.kind, respawn.kg, now, true)
 		else
 			table.insert(waiting, respawn)
 		end
@@ -1222,7 +1437,7 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 				local rarity = EggSpec.rollRarity(zoneId, self.random(), self.luck)
 				local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
 				if kind then
-					self:_launch(zoneId, rarity, kind, now, true)
+					self:_launch(zoneId, rarity, kind, self.weigh(), now, true)
 				end
 			end
 			self.nextWildAt[zoneId] = now + interval * (0.7 + 0.6 * self.random())
@@ -1247,7 +1462,9 @@ function RunwaySim.step(self: RunwaySim, now: number)
 		self:_launchEggs(now)
 	end
 
+	self:_returnKnocked(now)
 	self:_checkObstacles(now)
+	self:_trampleObstacles(now)
 
 	-- Pets that have run their riders' stamina out buck them off.
 	for _, rider in self.riders do

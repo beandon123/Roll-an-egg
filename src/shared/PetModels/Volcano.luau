@@ -1,6 +1,7 @@
 --!strict
--- The Volcano's pets: the Obsidian Goat, Cinder Boar, Volcano Tortoise, Fire Salamander, Chimera, Lava Golem,
--- Cerberus and Lava Dragon. See PetModels/Designs for the style they are drawn in.
+-- The Volcano's pets: the Obsidian Goat, Blaze Stallion, Volcano Tortoise, Fire Salamander, Chimera, Molten Rhino,
+-- Cerberus and Lava Dragon, and the shelved Cinder Boar. The Lava Golem went to the Golem Egg (Config/GolemEgg) and is
+-- drawn with its golems in PetModels/Golems. See PetModels/Designs for the style they are drawn in.
 
 local Kit = require(script.Parent.Kit)
 local Segmented = require(script.Parent.Segmented)
@@ -34,7 +35,6 @@ local frame = Segmented.frame
 local place = Segmented.place
 local turn = Segmented.turn
 
-local T1 = Common.T1
 local band = Common.band
 local toes = Common.toes
 local flame = Common.flame
@@ -42,202 +42,6 @@ local glare = Common.glare
 local on = Common.on
 
 local Volcano: { [string]: Design } = {}
-
-----------------------------------------------------------------------------------------------------------------
--- Lava Golem: the shape of the game's first golem, a quarter bigger, built of hewn slabs of basalt over molten rock
--- that glows through every gap between them and through cracks across them. A great hunched back, a small head with
--- no face at all under a heavy brow, obsidian crystal horns, the molten core blazing in a hollow of its chest behind
--- bars of rock, magma dripping from it, boulder shoulders on fire, huge arms with obsidian crystals on the forearms
--- and great fists of dark rock, and short thick legs.
-
-Volcano.LavaGolem = {
-	name = "Lava Golem",
-	skeleton = "Giant",
-	gait = "Stomp",
-	scale = 1,
-	draw = function(pet)
-		local ROCK = rgb(80, 70, 66)
-		local ROCK_TOP = rgb(116, 104, 96)
-		local ROCK_DARK = rgb(54, 47, 46)
-		local ROCK_UNDER = rgb(40, 34, 34)
-		local MAGMA = rgb(140, 40, 22)
-		local LAVA = rgb(255, 128, 30)
-		local CORE = rgb(255, 220, 90)
-		local OBSIDIAN = rgb(44, 34, 54)
-		local GLOW = rgb(255, 150, 40)
-		local FLAME = rgb(255, 100, 20)
-		local FLAME_HOT = rgb(255, 214, 70)
-
-		-- Drawn on the first golem's lines (in its studs), a quarter bigger.
-		local S = 1.25
-		local G = frame({ 0, 0, 0 }, nil, nil, nil, nil, S)
-		local function at(p: Vec): Vec
-			return place(G, p)
-		end
-		-- Where a slab is, in the first golem's studs.
-		local function spot(t: Tile): Vec
-			return vscale(t.at, 1 / S)
-		end
-
-		-- Slabs of basalt, lit from above, in patches of darker rock and of rock still red-hot.
-		local function stone(t: Tile): (Color?, string?)
-			local heat = Kit.patches(t.at, 3.2)
-			if heat > 0.76 then
-				return MAGMA, nil
-			elseif t.normal[2] > 0.55 then
-				return ROCK_TOP, nil
-			elseif t.normal[2] < -0.55 then
-				return ROCK_UNDER, nil
-			elseif heat < 0.3 then
-				return ROCK_DARK, nil
-			end
-			return ROCK, nil
-		end
-		-- Darker still, for its fists and feet.
-		local function dark(t: Tile): (Color?, string?)
-			local heat = Kit.patches(t.at, 2.6)
-			if heat > 0.72 then
-				return MAGMA, nil
-			elseif t.normal[2] > 0.55 then
-				return ROCK, nil
-			elseif heat < 0.45 then
-				return ROCK_UNDER, nil
-			end
-			return ROCK_DARK, nil
-		end
-		local function rock(thick: number, seed: number, pick: ((Tile) -> (Color?, string?))?): RockStyle
-			return {
-				thick = thick,
-				gap = 0.26,
-				core = LAVA,
-				crack = LAVA,
-				crackShare = 0.42,
-				seed = seed,
-				pick = pick or stone,
-			}
-		end
-
-		-- The body: a great hunched back with a hollow in the chest (its rim red-hot), a waist and hips.
-		local body = pet:limb("Body", at({ 0, 7.5, 0 }))
-		Segmented.boulder(
-			body,
-			G,
-			{ 0, 12.9, 0.34 },
-			{ 4.5, 3.1, 2.9 },
-			6,
-			13,
-			rock(0.8, 1, function(t)
-				local p = spot(t)
-				local front = t.normal[3] > 0.45
-				if front and math.abs(p[1]) < 1.6 and p[2] > 11.0 and p[2] < 14.3 then
-					return nil, nil
-				elseif front and math.abs(p[1]) < 2.9 and p[2] > 10.4 and p[2] < 15.0 then
-					return MAGMA, nil
-				end
-				return stone(t)
-			end)
-		)
-		Segmented.boulder(
-			body,
-			G,
-			{ 0, 9.5, 0.34 },
-			{ 3.1, 2.5, 2.3 },
-			4,
-			10,
-			rock(0.6, 2, function(t)
-				if spot(t)[2] > 10.8 then
-					return nil, nil
-				end
-				return stone(t)
-			end)
-		)
-		Segmented.boulder(
-			body,
-			G,
-			{ 0, 7.5, 0 },
-			{ 3.2, 1.3, 2.3 },
-			3,
-			10,
-			rock(0.5, 3, function(t)
-				if spot(t)[2] > 8.6 then
-					return nil, nil
-				end
-				return stone(t)
-			end)
-		)
-		-- The molten core blazing in the hollow of its chest, behind two bars of rock.
-		Kit.egg(body, at({ 0, 12.6, 1.9 }), vscale({ 2.8, 3.0, 1.7 }, S), nil, GLOW, NEON)
-		Kit.egg(body, at({ 0, 12.6, 2.35 }), vscale({ 1.6, 1.7, 1.0 }, S), nil, CORE, NEON)
-		for _, x in { -0.75, 0.75 } do
-			seg(body, G, { x, 14.6, 2.85 }, { x * 1.2, 10.7, 2.95 }, 0.6, 0.6, ROCK_DARK, nil, { 0, 0, 1 }, 0.3)
-		end
-		-- Magma dripping from below the hollow.
-		for _, d in { { -0.88, 10.6, 2.45, 1.3 }, { 0.75, 10.2, 2.5, 1.0 } } do
-			spike(body, G, { d[1], d[2], d[3] }, { d[1], d[2] - d[4], d[3] + 0.1 }, 0.5, 0.45, { 0, 0, 1 }, GLOW, NEON)
-		end
-
-		-- The head, small and low on the front of the hunch: no eyes and no mouth, only a heavy brow of dark rock
-		-- across its front and two obsidian horns.
-		local head = pet:limb("Head", at({ 0, 15.6, 0.68 }))
-		Segmented.boulder(head, G, { 0, 16.5, 1.3 }, { 1.8, 1.6, 1.6 }, 4, 8, rock(0.5, 7))
-		block(head, G, { 0, 17.3, 2.5 }, { 3.3, 0.85, 1.2 }, ROCK_DARK, nil, 0, -0.35)
-		block(head, G, { 0, 17.7, 2.35 }, { 2.8, 0.2, 0.9 }, ROCK, nil, 0, -0.35)
-		for _, s in { 1, -1 } do
-			Kit.crystal(
-				head,
-				T1,
-				at({ 1.2 * s, 17.5, 0.8 }),
-				{ 0.6 * s, 1, -0.4 },
-				2.0 * S,
-				0.62 * S,
-				OBSIDIAN,
-				GLOW,
-				nil,
-				NEON
-			)
-		end
-
-		-- Boulder shoulders on fire, the upper arm in slabs.
-		pet:limbPair("LeftArm", "RightArm", at({ 4.76, 15, 0 }), function(arm)
-			Segmented.boulder(arm, G, { 4.76, 15, 0 }, { 2.2, 2.1, 2.2 }, 5, 10, rock(0.6, 11))
-			Segmented.pillar(arm, G, { 4.96, 14.3, 0.14 }, { 6.1, 10.5, 0.7 }, 1.56, 1.5, 2, 7, rock(0.55, 12))
-			arm:fire(at({ 4.9, 17.3, 0 }), 3.4, FLAME, FLAME_HOT)
-		end)
-		-- The forearm, obsidian crystals bursting from it, and a great fist of dark rock dripping magma.
-		pet:limbPair("LeftForearm", "RightForearm", at({ 6.1, 10.5, 0.7 }), function(forearm)
-			Segmented.pillar(forearm, G, { 6.1, 10.5, 0.7 }, { 6.6, 6.5, 1.36 }, 1.7, 2.0, 3, 8, rock(0.6, 13))
-			Kit.crystalCluster(
-				forearm,
-				T1,
-				at({ 7.8, 8.5, 0.9 }),
-				{ 1, 0.4, -0.3 },
-				2.6 * S,
-				3,
-				OBSIDIAN,
-				GLOW,
-				nil,
-				NEON,
-				4
-			)
-			Segmented.boulder(forearm, G, { 6.66, 4.4, 1.7 }, { 2.0, 1.9, 2.0 }, 4, 9, rock(0.6, 14, dark))
-			spike(forearm, G, { 6.66, 2.8, 1.75 }, { 6.66, 1.6, 1.8 }, 0.55, 0.5, { 0, 0, 1 }, GLOW, NEON)
-		end, "LeftArm")
-
-		-- Short thick legs and broad feet.
-		pet:limbPair("LeftLeg", "RightLeg", at({ 2.04, 7.5, 0 }), function(leg)
-			Segmented.pillar(leg, G, { 2.04, 7.5, 0 }, { 2.4, 3.4, 0.34 }, 2.0, 1.84, 2, 8, rock(0.6, 15))
-		end)
-		pet:limbPair("LeftShin", "RightShin", at({ 2.4, 3.4, 0.34 }), function(shin)
-			Segmented.pillar(shin, G, { 2.4, 3.4, 0.34 }, { 2.5, 1.84, 0.54 }, 1.82, 1.7, 1, 8, rock(0.55, 16))
-			Segmented.boulder(shin, G, { 2.6, 0.95, 1.0 }, { 1.9, 0.95, 2.4 }, 3, 9, rock(0.45, 17, dark))
-		end, "LeftLeg")
-
-		pet:light(GLOW, 3, 30)
-		pet:particles("Embers", rgb(255, 180, 60), 16)
-		pet:aura(rgb(255, 100, 30), rgb(255, 220, 120))
-		pet:seat(0, 16 * S, -1.8 * S)
-	end,
-}
 
 ----------------------------------------------------------------------------------------------------------------
 -- Lava Dragon: a menacing dragon of dark crimson scales split by glowing lava cracks, molten belly plates,
@@ -1099,6 +903,7 @@ Volcano.ObsidianGoat = {
 	name = "Obsidian Goat",
 	skeleton = "Quadruped",
 	gait = "Hop",
+	run = "GallopRun",
 	scale = 1,
 	draw = function(pet)
 		local OBSIDIAN = rgb(30, 24, 34)
@@ -1245,10 +1050,11 @@ Volcano.ObsidianGoat = {
 ----------------------------------------------------------------------------------------------------------------
 -- Cinder Boar: a hulking charcoal boar split by glowing lava, a crest of fire along its neck and a tuft
 -- of it on its rump, coarse bristles, great curving tusks tipped with lava, a broad snout, small eyes glaring orange,
--- and heavy hooves.
+-- and heavy hooves. Shelved when the Blaze Stallion took its place (decided 26 Nov 2026): players keep theirs.
 
 Volcano.CinderBoar = {
 	name = "Cinder Boar",
+	shelved = "Epic",
 	skeleton = "Quadruped",
 	gait = "Stomp",
 	scale = 1,
@@ -1609,6 +1415,378 @@ Volcano.FireSalamander = {
 		pet:particles("Embers", rgb(255, 180, 60), 14)
 		pet:aura(rgb(255, 110, 30), rgb(255, 220, 120))
 		pet:seat(0, 4.0, 0)
+	end,
+}
+
+----------------------------------------------------------------------------------------------------------------
+-- Molten Rhino: a great armoured rhino of dark basalt, its hide in heavy plates of black obsidian with molten rock
+-- glowing in the seams between them and in cracks across them, a belly of magma, a towering curved horn of
+-- obsidian ringed with lava and white-hot at its tip with a second horn behind it, small fierce eyes, lava dripping
+-- from its mouth, obsidian crystals bursting from its shoulder hump, a little volcano smoking on its rump, armoured
+-- shoulders and pillar legs on three-toed hooves, and a short tail ending in fire.
+
+Volcano.MoltenRhino = {
+	name = "Molten Rhino",
+	skeleton = "Strider",
+	gait = "Stomp",
+	run = "HeavyRun",
+	scale = 1,
+	draw = function(pet)
+		local HIDE = rgb(50, 42, 46)
+		local TOP = rgb(84, 72, 72)
+		local PLATE = rgb(30, 24, 34)
+		local PLATE_TOP = rgb(74, 58, 82)
+		local DARK = rgb(20, 16, 20)
+		local LAVA = rgb(255, 110, 26)
+		local HOT = rgb(255, 214, 80)
+		local MAGMA = rgb(232, 76, 20)
+		local HORN = rgb(46, 36, 52)
+		local NAIL = rgb(126, 112, 108)
+		local EYE = rgb(255, 170, 40)
+		local CRYSTAL = rgb(44, 34, 54)
+
+		local body = pet:limb("Body", { 0, 9.4, 0 })
+		local trunk = chain(body, W, {
+			{ 0, 10.6, 7.6, 7.6, 8.2 },
+			{ 0, 11.0, 3.6, 9.4, 9.6 },
+			{ 0, 10.2, -1.4, 9.8, 9.0 },
+			{ 0, 9.6, -6.2, 9.2, 8.2 },
+			{ 0, 9.2, -9.8, 7.2, 6.6 },
+		}, {
+			color = HIDE,
+			top = TOP,
+			belly = MAGMA,
+			bellyMaterial = NEON,
+		})
+		-- A great plate of obsidian on each flank of each block, bevelled top and bottom, lava glowing in the seams
+		-- sunk between the plates and in a crack zigzagging down each.
+		for i, b in trunk do
+			local axes, size = b[2], b[3]
+			for _, s in { 1, -1 } do
+				local out = s * (size[1] * 0.5 + 0.16)
+				body:part(on(b, out, size[2] * 0.04, 0), { 0.66, size[2] * 0.62, size[3] * 0.84 }, axes, PLATE)
+				body:part(on(b, out + s * 0.04, size[2] * 0.37, 0), { 0.74, 0.4, size[3] * 0.86 }, axes, PLATE_TOP)
+				body:part(on(b, out - s * 0.06, -size[2] * 0.29, 0), { 0.6, 0.36, size[3] * 0.8 }, axes, DARK)
+				body:part(
+					on(b, s * (size[1] * 0.5 + 0.08), size[2] * 0.04, -size[3] * 0.47),
+					{ 0.4, size[2] * 0.56, size[3] * 0.14 },
+					axes,
+					LAVA,
+					NEON
+				)
+				local points = {}
+				for k = 0, 3 do
+					local sway = (Kit.noise({ i * 3, k, s }) - 0.5) * size[3] * 0.5
+					table.insert(points, on(b, out + s * 0.36, size[2] * (0.3 - k * 0.17), sway))
+				end
+				for k = 1, 3 do
+					seg(body, W, points[k], points[k + 1], 0.3, 0.2, LAVA, NEON, vscale(axes[1], s), 0.22)
+				end
+			end
+		end
+		Common.scutes(body, trunk, PLATE, function(i)
+			return i == 2 or i == 3
+		end)
+		-- Obsidian crystals bursting from the shoulder hump.
+		Common.crystals(body, trunk, 0.34, CRYSTAL, LAVA, 5, function(i)
+			return i == 1
+		end)
+		-- A little volcano on its rump, its crater full of lava and on fire.
+		do
+			local b = trunk[4]
+			local axes, size = b[2], b[3]
+			for k = 0, 3 do
+				body:part(
+					on(b, 0, size[2] * 0.5 + 0.4 + k * 0.8, size[3] * 0.1),
+					{ 5.2 - k * 1.1, 0.9, 4.6 - k * 1.0 },
+					axes,
+					if k == 3 then PLATE_TOP else PLATE
+				)
+			end
+			local crater = on(b, 0, size[2] * 0.5 + 0.4 + 3 * 0.8 + 0.48, size[3] * 0.1)
+			body:part(crater, { 1.6, 0.24, 1.4 }, axes, HOT, NEON)
+			for _, s in { 1, -1 } do
+				for _, d in { { 1, 0 }, { 0, 1 } } do
+					local dir = vadd(vscale(axes[1], s * d[1]), vscale(axes[3], s * d[2]))
+					spike(
+						body,
+						W,
+						vadd(crater, vscale(dir, 0.6)),
+						vadd(on(b, 0, size[2] * 0.5 + 0.5, size[3] * 0.1), vscale(dir, 2.4)),
+						0.42,
+						0.3,
+						vcross(dir, axes[2]),
+						LAVA,
+						NEON
+					)
+				end
+			end
+			body:fire(vadd(crater, { 0, 0.4, 0 }), 3.2, rgb(255, 96, 20), rgb(255, 214, 70))
+		end
+
+		-- The head, long and low: a towering curved horn ringed with lava and a second behind it, small fierce eyes,
+		-- tall ears glowing inside, armoured cheeks, and lava in its mouth dripping from its lips.
+		local head = pet:limb("Head", { 0, 9.8, 9.4 })
+		local H = frame({ 0, 8.4, 12.2 }, 0, -0.22)
+		seg(head, W, { 0, 10.4, 7.6 }, place(H, { 0, 0.9, -2.0 }), 6.0, 6.4, HIDE, nil, nil, 0.8)
+		seg(head, W, { 0, 13.0, 7.4 }, place(H, { 0, 3.0, -2.2 }), 3.6, 0.6, TOP, nil, nil, 0.4)
+		band(head, { 0, 10.4, 7.6 }, place(H, { 0, 0.9, -2.0 }), 0.5, 6.0, 6.4, LAVA)
+		block(head, H, { 0, 0.6, 0 }, { 5.0, 4.6, 5.0 }, HIDE)
+		block(head, H, { 0, 2.95, -0.3 }, { 4.0, 0.4, 4.2 }, TOP)
+		block(head, H, { 0, 2.1, 2.3 }, { 4.6, 1.0, 1.0 }, PLATE, nil, 0, -0.2)
+		block(head, H, { 0, -0.2, 4.0 }, { 4.0, 3.6, 3.6 }, HIDE)
+		block(head, H, { 0, 1.65, 3.9 }, { 3.2, 0.3, 3.2 }, TOP)
+		block(head, H, { 0, -0.6, 6.2 }, { 3.4, 2.8, 1.4 }, HIDE)
+		block(head, H, { 0, -1.55, 6.7 }, { 2.0, 1.0, 1.0 }, DARK)
+		block(head, H, { 0, -1.8, 4.6 }, { 3.6, 0.32, 3.6 }, LAVA, NEON)
+		block(head, H, { 0, -2.4, 4.2 }, { 3.4, 1.0, 3.4 }, HIDE)
+		for _, s in { 1, -1 } do
+			block(head, H, { 0.8 * s, -0.2, 6.95 }, { 0.5, 0.6, 0.14 }, DARK)
+			glare(head, frame({ 2.55 * s, 0.9, 1.4 }, -0.25 * s, 0, 0, H), s, DARK, EYE, 0.9, 0.34)
+			block(head, H, { 2.5 * s, -0.7, 2.2 }, { 0.5, 2.6, 3.6 }, PLATE)
+			seg(head, H, { 2.75 * s, 0.2, 1.0 }, { 2.75 * s, -1.4, 2.8 }, 0.24, 0.2, LAVA, NEON, { s, 0, 0 })
+			seg(head, H, { 0.9 * s, 3.18, -1.4 }, { 1.6 * s, 3.0, 1.2 }, 0.26, 0.2, LAVA, NEON, { 0, 1, 0 })
+			spike(head, H, { 1.6 * s, 2.8, -1.8 }, { 2.5 * s, 5.2, -2.6 }, 1.3, 0.5, { 0, 0, 1 }, HIDE)
+			spike(head, H, { 1.65 * s, 3.0, -1.5 }, { 2.4 * s, 4.7, -2.2 }, 0.7, 0.3, { 0, 0, 1 }, LAVA, NEON)
+			spike(head, H, { 1.0 * s, -2.0, 5.8 }, { 1.05 * s, -3.4, 5.9 }, 0.45, 0.4, { 0, 0, 1 }, LAVA, NEON)
+		end
+		horn(
+			head,
+			H,
+			{ { 0, 1.4, 5.0 }, { 0, 3.6, 6.2 }, { 0, 6.0, 6.5 }, { 0, 8.2, 5.8 }, { 0, 9.6, 4.4 } },
+			2.6,
+			HORN,
+			LAVA,
+			HOT,
+			NEON
+		)
+		horn(head, H, { { 0, 2.2, 2.6 }, { 0, 3.8, 3.1 }, { 0, 5.1, 2.6 } }, 1.6, HORN, nil, HOT, NEON)
+
+		-- Pillar legs under armoured shoulders and hips, lava glowing at the knees and ankles, on three-toed hooves.
+		local function leg(name: string, hip: Vec, knee: Vec, foot: Vec, w: number, w2: number)
+			pet:limbPair(name, (string.gsub(name, "Left", "Right")), hip, function(limb)
+				seg(limb, W, vadd(hip, { 0, 1.2, 0 }), knee, w, w, HIDE, nil, { 0, 0, 1 }, w * 0.4)
+				block(limb, W, vadd(hip, { 1.55, -0.8, 0.2 }), { 0.6, 4.4, w + 1.0 }, PLATE, nil, 0, 0, 0.12)
+				block(limb, W, vadd(hip, { 1.75, 1.4, 0.2 }), { 0.7, 0.36, w + 1.1 }, PLATE_TOP, nil, 0, 0, 0.12)
+				seg(
+					limb,
+					W,
+					vadd(hip, { 1.9, 0.6, -0.8 }),
+					vadd(hip, { 1.9, -2.2, 0.9 }),
+					0.26,
+					0.2,
+					LAVA,
+					NEON,
+					{ 1, 0, 0 }
+				)
+				band(limb, vadd(hip, { 0, 1.2, 0 }), knee, 0.94, w, w, LAVA, { 0, 0, 1 })
+			end)
+			pet:limbPair(
+				(string.gsub(name, "Leg", "Shin")),
+				(string.gsub((string.gsub(name, "Leg", "Shin")), "Left", "Right")),
+				knee,
+				function(limb)
+					seg(limb, W, knee, foot, w2, w2, HIDE, nil, { 0, 0, 1 }, w2 * 0.4)
+					band(limb, knee, foot, 0.78, w2, w2, LAVA, { 0, 0, 1 })
+					block(limb, W, { foot[1], 0.6, foot[3] + 0.3 }, { w2 + 0.8, 1.2, w2 + 0.8 }, DARK)
+					for k = -1, 1 do
+						block(
+							limb,
+							W,
+							{ foot[1] + k * 1.1, 0.45, foot[3] + 0.3 + (w2 + 0.8) / 2 },
+							{ 0.9, 0.9, 0.7 },
+							NAIL
+						)
+					end
+				end,
+				name
+			)
+		end
+		leg("FrontLeftLeg", { 3.2, 8.4, 6.4 }, { 3.5, 4.4, 6.8 }, { 3.5, 1.2, 6.9 }, 3.2, 2.8)
+		leg("BackLeftLeg", { 3.2, 8.4, -7.6 }, { 3.5, 4.6, -8.2 }, { 3.5, 1.2, -7.6 }, 3.6, 3.0)
+
+		-- A short tail ending in a tuft of fire.
+		local tail = pet:limb("Tail", { 0, 10.2, -10.4 })
+		seg(tail, W, { 0, 10.6, -10.0 }, { 0, 9.0, -11.6 }, 1.2, 1.2, HIDE, nil, nil, 0.4)
+		seg(tail, W, { 0, 9.0, -11.6 }, { 0, 7.5, -12.0 }, 0.9, 0.9, HIDE, nil, nil, 0.3)
+		Common.tuft(
+			tail,
+			{ 0, 7.6, -12.0 },
+			{ 0, -1, -0.4 },
+			{ 1, 0, 0 },
+			3,
+			0.3,
+			1.2,
+			0.5,
+			{ 0, 0, 1 },
+			{ LAVA, HOT },
+			9,
+			NEON
+		)
+		tail:fire({ 0, 7.2, -12.2 }, 1.6, rgb(255, 96, 20), rgb(255, 214, 70))
+
+		pet:light(LAVA, 2.4, 26)
+		pet:particles("Embers", rgb(255, 180, 60), 14)
+		pet:aura(rgb(255, 100, 30), rgb(255, 220, 120))
+		pet:seat(0, 15.0, -1.0)
+	end,
+}
+
+----------------------------------------------------------------------------------------------------------------
+-- Blaze Stallion: a powerful coal-black horse, its mane and tail streaming fire, a white-hot blaze down its face,
+-- glowing eyes and nostrils, a few cracks of lava across its coat, muscled shoulders and hindquarters, and hooves
+-- burning at the fetlock. An Epic: no light, sparkles or aura of its own (those are for Legendary and rarer).
+
+Volcano.BlazeStallion = {
+	name = "Blaze Stallion",
+	skeleton = "Strider",
+	run = "GallopRun",
+	scale = 1,
+	draw = function(pet)
+		local COAT = rgb(38, 32, 36)
+		local COAT_TOP = rgb(68, 58, 62)
+		local BELLY = rgb(26, 22, 26)
+		local MUZZLE = rgb(20, 16, 18)
+		local HOOF = rgb(30, 24, 26)
+		local LAVA = rgb(255, 110, 26)
+		local HOT = rgb(255, 214, 80)
+		local RED = rgb(255, 64, 20)
+		local EYE = rgb(255, 180, 40)
+		local FIRE = { RED, LAVA, HOT }
+
+		local body = pet:limb("Body", { 0, 8.6, 0 })
+		local trunk = chain(body, W, {
+			{ 0, 9.2, 4.6, 3.4, 4.0 },
+			{ 0, 9.0, 1.6, 4.0, 4.4 },
+			{ 0, 8.8, -1.8, 4.0, 4.2 },
+			{ 0, 9.0, -4.8, 3.8, 4.0 },
+		}, { color = COAT, top = COAT_TOP, belly = BELLY })
+		Common.cracks(body, trunk, LAVA, 0.3, 7, function(i)
+			return i == 1 or i == 3
+		end)
+		-- The neck rising to the head, a mane of fire streaming back along it.
+		local neck = chain(body, W, {
+			{ 0, 13.0, 7.4, 2.0, 2.6 },
+			{ 0, 11.6, 6.4, 2.6, 3.2 },
+			{ 0, 10.0, 5.2, 3.2, 3.8 },
+		}, { color = COAT, top = COAT_TOP, belly = BELLY, dorsal = { 0, 0.6, -1 } })
+		Common.mane(body, neck, 4, 1.7, 0.8, { RED, LAVA, RED, LAVA }, 5, nil, NEON)
+		for _, b in neck do
+			local axes, size = b[2], b[3]
+			flame(body, on(b, 0, size[2] * 0.5, 0), axes[3], axes[2], size[3] * 1.6, size[2] * 1.4, 0.4, FIRE)
+		end
+		body:fire(on(neck[1], 0, neck[1][3][2] * 0.6, 0), 3.0, rgb(255, 96, 20), rgb(255, 214, 70))
+		body:fire(on(neck[2], 0, neck[2][3][2] * 0.6, 0), 2.6, rgb(255, 96, 20), rgb(255, 214, 70))
+		-- Muscled shoulders and hindquarters.
+		for _, s in { 1, -1 } do
+			block(body, W, { 1.5 * s, 8.4, 4.0 }, { 1.2, 3.4, 2.8 }, COAT, nil, 0, 0, 0.1 * s)
+			block(body, W, { 1.5 * s, 8.6, -4.4 }, { 1.4, 3.6, 3.2 }, COAT, nil, 0, 0, 0.08 * s)
+			block(body, W, { 1.7 * s, 10.0, -4.4 }, { 1.0, 0.4, 3.0 }, COAT_TOP, nil, 0, 0, 0.08 * s)
+		end
+
+		-- The head, long and drooping to the nose: a white-hot blaze down its face, glowing eyes, nostrils of fire,
+		-- pricked ears and a forelock of flame.
+		local head = pet:limb("Head", { 0, 13.4, 7.6 })
+		local H = frame({ 0, 14.2, 8.6 }, 0, -0.9)
+		seg(head, W, { 0, 13.0, 7.2 }, place(H, { 0, 0, -0.4 }), 2.2, 2.6, COAT, nil, nil, 0.4)
+		block(head, H, { 0, 0, 0 }, { 2.4, 2.6, 2.8 }, COAT)
+		block(head, H, { 0, 1.35, -0.1 }, { 1.8, 0.3, 2.4 }, COAT_TOP)
+		block(head, H, { 0, -0.2, 2.6 }, { 2.0, 2.1, 2.8 }, COAT)
+		block(head, H, { 0, -0.3, 4.2 }, { 1.8, 1.8, 0.7 }, MUZZLE)
+		block(head, H, { 0, -1.15, 3.1 }, { 1.7, 0.24, 2.0 }, MUZZLE)
+		block(head, H, { 0, 1.32, 1.7 }, { 0.5, 0.14, 4.2 }, HOT, NEON)
+		block(head, H, { 0, 0.85, 4.25 }, { 0.6, 0.6, 0.6 }, HOT, NEON)
+		for _, s in { 1, -1 } do
+			block(head, H, { 0.5 * s, -0.1, 4.6 }, { 0.36, 0.44, 0.12 }, LAVA, NEON)
+			glare(head, frame({ 1.25 * s, 0.5, 0.4 }, -0.2 * s, 0, 0, H), s, MUZZLE, EYE, 0.7, 0.3)
+			block(head, H, { 1.1 * s, -0.5, 0.6 }, { 0.3, 1.4, 1.6 }, COAT_TOP)
+			spike(head, H, { 0.6 * s, 1.2, -1.2 }, { 0.75 * s, 2.5, -2.8 }, 0.8, 0.4, { 0, 0, 1 }, COAT)
+			spike(head, H, { 0.6 * s, 1.25, -1.05 }, { 0.72 * s, 2.25, -2.3 }, 0.4, 0.2, { 0, 0, 1 }, LAVA, NEON)
+		end
+		flame(head, place(H, { 0, 1.4, -0.6 }), H.z, vadd(H.y, vscale(H.z, -0.5)), 1.6, 1.8, 0.3, FIRE)
+		head:fire(place(H, { 0, 1.8, -0.8 }), 1.4, rgb(255, 96, 20), rgb(255, 214, 70))
+
+		-- Long legs, the hind ones bending at the hock, on hooves burning at the fetlock.
+		local function hoof(foot: Vec)
+			return function(limb: Limb)
+				block(limb, W, { foot[1], 0.45, foot[3] + 0.1 }, { 1.4, 0.9, 1.5 }, HOOF)
+				band(limb, { foot[1], 2.0, foot[3] }, { foot[1], 0.8, foot[3] }, 0.8, 1.1, 1.1, LAVA)
+				flame(limb, { foot[1], 1.2, foot[3] - 0.2 }, { 0, 0, -1 }, { 0, 1, 0 }, 1.2, 1.3, 0.24, FIRE)
+			end
+		end
+		Common.legPair(
+			pet,
+			"FrontLeftLeg",
+			{ 1.4, 8.2, 4.4 },
+			{ 1.5, 4.4, 4.8 },
+			{ 1.5, 0.9, 4.5 },
+			1.5,
+			1.0,
+			COAT,
+			hoof({ 1.5, 0.9, 4.5 }),
+			"FrontLeftShin"
+		)
+		Common.legPair(
+			pet,
+			"BackLeftLeg",
+			{ 1.4, 8.6, -4.4 },
+			{ 1.5, 4.8, -5.4 },
+			{ 1.5, 0.9, -4.6 },
+			1.8,
+			1.0,
+			COAT,
+			hoof({ 1.5, 0.9, -4.6 }),
+			"BackLeftShin"
+		)
+
+		-- A tail of fire streaming back.
+		local tail = pet:limb("Tail", { 0, 9.6, -6.4 })
+		seg(tail, W, { 0, 10.2, -4.8 }, { 0, 9.2, -7.4 }, 1.0, 1.0, COAT, nil, nil, 0.3)
+		Common.tuft(
+			tail,
+			{ 0, 9.2, -7.3 },
+			{ 0, -0.6, -1 },
+			{ 1, 0, 0 },
+			4,
+			0.45,
+			4.4,
+			1.5,
+			{ 0, 1, 0 },
+			{ RED, LAVA, RED, LAVA },
+			11,
+			NEON
+		)
+		Common.tuft(
+			tail,
+			{ 0, 9.4, -7.2 },
+			{ 0, -0.2, -1 },
+			{ 1, 0, 0 },
+			3,
+			0.5,
+			3.2,
+			1.2,
+			{ 0, 1, 0 },
+			{ LAVA, RED, HOT },
+			12,
+			NEON
+		)
+		Common.tuft(
+			tail,
+			{ 0, 9.0, -7.2 },
+			{ 0, -1, -0.6 },
+			{ 1, 0, 0 },
+			2,
+			0.6,
+			3.0,
+			1.0,
+			{ 0, 1, 0 },
+			{ RED, LAVA },
+			13,
+			NEON
+		)
+		tail:fire({ 0, 8.6, -8.6 }, 3.0, rgb(255, 96, 20), rgb(255, 214, 70))
+
+		pet:seat(0, 11.2, -0.8)
 	end,
 }
 

@@ -2,8 +2,10 @@
 -- Where every obstacle on the runway is, and what that means for eggs:
 --     * the layout: zone-themed obstacles in rows across the runway (kinds and sizes in Config/Obstacles)
 --     * paths: how an egg without a rider steers round them, so it never rolls through one
---     * hits: whether a ridden egg, which goes wherever its rider steers, has run into one
+--     * hits: whether a ridden egg, which goes wherever its rider steers, or a pet carrying its rider, has run into one
 --     * timing: when obstacles that go off now and then (geysers, lava vents, flytraps) are in the way
+--     * knocks: an obstacle someone ran into shakes, sinks away and is out of everyone's way for a while
+--       (Config.KNOCK_*); the server keeps when each was hit, by its `original` (see below)
 -- The layout comes from a fixed seed per zone, so the server, every client and the map builder all get the same
 -- runway without sending it anywhere. Pure math (no Roblox APIs) so the test runner can load it outside Studio.
 
@@ -14,6 +16,9 @@ export type Tier = Config.Tier
 
 export type Obstacle = {
 	id: number,
+	-- The obstacle this one copies in the endless last zone's repeats (its own id if it is not a copy). Knocking one
+	-- knocks all of them, so being carried back one loop never brings a knocked obstacle back early.
+	original: number,
 	kind: string,
 	zone: number,
 	tier: Tier,
@@ -226,6 +231,7 @@ local function layOutZone(zoneId: number)
 				local obstacleZ = z + (random() * 2 - 1) * Config.ROW_JITTER
 				local obstacle: Obstacle = {
 					id = #byId + 1,
+					original = #byId + 1,
 					kind = kindName,
 					zone = zoneId,
 					tier = kind.tier,
@@ -273,6 +279,7 @@ do
 		for _, row in finalRows do
 			local newRow: Row = { zMin = row.zMin + shift, zMax = row.zMax + shift, obstacles = {} }
 			for _, original in row.obstacles do
+				-- (Its `original` stays the one it copies.)
 				local obstacle = table.clone(original)
 				obstacle.id = #byId + 1
 				obstacle.z += shift
@@ -295,6 +302,21 @@ end
 
 function Obstacles.get(id: number): Obstacle?
 	return byId[id]
+end
+
+-- Every obstacle that is `original` or one of its copies, by the original's id.
+local families: { [number]: { Obstacle } } = {}
+for _, obstacle in byId do
+	local family = families[obstacle.original]
+	if family == nil then
+		family = {}
+		families[obstacle.original] = family
+	end
+	table.insert(family, obstacle)
+end
+
+function Obstacles.family(original: number): { Obstacle }
+	return families[original] or {}
 end
 
 -- The rows that reach into the stretch of runway from zLow to zHigh, in order.
@@ -357,6 +379,88 @@ function Obstacles.activeAround(obstacle: Obstacle, now: number, slack: number):
 end
 
 ----------------------------------------------------------------------------------------------------------------
+-- Knocks
+
+-- When each knocked obstacle was hit (server time), by its original's id. The server's list is the one that counts;
+-- every device keeps a copy of it.
+export type Knocked = { [number]: number }
+
+-- How a knocked obstacle looks, from the time since it was hit:
+--     Shaking   for Config.KNOCK_SHAKE seconds
+--     Sinking   then into the ground as it fades away, over Config.KNOCK_SINK
+--     Gone      until it starts to come back
+--     Rising    back out of the ground over the last Config.KNOCK_RISE seconds before Config.KNOCK_RETURN
+-- and how far through that it is (0 to 1). nil: it is back (or was never hit).
+export type KnockPhase = "Shaking" | "Sinking" | "Gone" | "Rising"
+
+function Obstacles.knockLook(knockedAt: number?, now: number): (KnockPhase?, number)
+	if knockedAt == nil then
+		return nil, 0
+	end
+	local t = math.max(0, now - knockedAt)
+	local shake, sink = Config.KNOCK_SHAKE, Config.KNOCK_SINK
+	local back, rise = Config.KNOCK_RETURN, Config.KNOCK_RISE
+	if t < shake then
+		return "Shaking", t / shake
+	elseif t < shake + sink then
+		return "Sinking", (t - shake) / sink
+	elseif t < back - rise then
+		return "Gone", (t - shake - sink) / math.max(1e-6, back - rise - shake - sink)
+	elseif t < back then
+		return "Rising", (t - (back - rise)) / rise
+	end
+	return nil, 0
+end
+
+-- Whether an obstacle is knocked out of the way at `now`: hit, and not back yet.
+function Obstacles.isKnocked(obstacle: Obstacle, knocked: Knocked?, now: number): boolean
+	local at = knocked and knocked[obstacle.original]
+	return at ~= nil and now >= at and now < at + Config.KNOCK_RETURN
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Pets
+
+-- How far a pet reaches across the runway (world x) and along it (world z) from its middle, for hits: a body
+-- `sizeX` wide and `sizeZ` long (the size of its root part), facing (`lookX`, `lookZ`) across the ground. Turned
+-- sideways, its length reaches across the runway.
+function Obstacles.petReach(sizeX: number, sizeZ: number, lookX: number, lookZ: number): (number, number)
+	local halfWidth = math.max(Config.PET_BODY_MIN, sizeX / 2 * Config.PET_BODY_SHARE)
+	local halfLength = math.max(Config.PET_BODY_MIN, sizeZ / 2 * Config.PET_BODY_SHARE)
+	local length = math.sqrt(lookX * lookX + lookZ * lookZ)
+	if length < 1e-6 then
+		return halfWidth, halfLength
+	end
+	local alongX, alongZ = math.abs(lookX / length), math.abs(lookZ / length)
+	return alongX * halfLength + alongZ * halfWidth, alongZ * halfLength + alongX * halfWidth
+end
+
+-- How big a pet is, for trampling: the cube root of its box (the size of its root part: width x height x length), in
+-- studs, the way Config/Weights sizes pets.
+function Obstacles.petBulk(sizeX: number, sizeY: number, sizeZ: number): number
+	return (math.max(0, sizeX) * math.max(0, sizeY) * math.max(0, sizeZ)) ^ (1 / 3)
+end
+
+-- How big an obstacle is, for trampling: its bulk as built (Config.BULK), in studs.
+function Obstacles.bulk(obstacle: Obstacle): number
+	local kind = Config.Kinds[obstacle.kind]
+	local measured = Config.BULK[obstacle.kind]
+	if kind == nil or measured == nil then
+		return math.huge
+	end
+	return measured.bulk * (obstacle.hx / kind.hx) ^ measured.growth
+end
+
+-- Whether a pet `petBulk` studs big tramples this obstacle (decided 27 Nov 2026): it is around the pet's size or
+-- smaller (up to Config.PET_TRAMPLE_MARGIN times its bulk), and not one no pet can trample (the giant trees).
+function Obstacles.petTramples(obstacle: Obstacle, petBulk: number?): boolean
+	if petBulk == nil or petBulk ~= petBulk or Config.NEVER_TRAMPLED[obstacle.kind] then
+		return false
+	end
+	return Obstacles.bulk(obstacle) <= petBulk * Config.PET_TRAMPLE_MARGIN
+end
+
+----------------------------------------------------------------------------------------------------------------
 -- Paths for eggs without a rider
 
 -- The nearest spot to `x` where an egg of this half-length can pass a row without touching any of it.
@@ -409,10 +513,21 @@ function Obstacles.clearLane(row: Row, x: number, halfLength: number, beside: { 
 end
 
 -- The way an egg without a rider rolls from `fromZ` to `toZ`, starting at `lane`: whenever a row of obstacles is
--- in its way, it slides over to the nearest gap in good time and carries on along its new lane.
-function Obstacles.planPath(lane: number, fromZ: number, toZ: number, halfLength: number, radius: number): Path
+-- in its way, it slides over to the nearest gap in good time and carries on along its new lane. An egg heavy enough to
+-- trample obstacles (`tramples`, Shared/Weight) rolls straight on through them instead.
+function Obstacles.planPath(
+	lane: number,
+	fromZ: number,
+	toZ: number,
+	halfLength: number,
+	radius: number,
+	tramples: boolean?
+): Path
 	local current = Runway.clampLateral(lane, halfLength, fromZ)
 	local path: Path = { lane = current, fromZ = fromZ, moves = {}, halfLength = halfLength }
+	if tramples then
+		return path
+	end
 	-- No lane change starts before the egg is clear of the last row it passed.
 	local readyFrom = fromZ
 	for _, row in Obstacles.rowsBetween(fromZ - radius, toZ + radius) do
@@ -473,16 +588,18 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Hits
 
--- The obstacle a ridden egg at (x, z) is touching right now, if any. `inset` shrinks the egg's footprint by that
--- many studs on every side: a little, to forgive grazes; more, for the server's own check, which only knows
--- where the egg was a moment ago.
+-- The obstacle a ridden egg at (x, z) is touching right now, if any: `halfLength` is how far it reaches across the
+-- runway, `radius` along it (for a pet, Obstacles.petReach). `inset` shrinks that footprint by that many studs on
+-- every side: a little, to forgive grazes; more, for the server's own check, which only knows where the egg was a
+-- moment ago. Obstacles in `knocked` that are not back yet are out of the way.
 function Obstacles.hitAt(
 	x: number,
 	z: number,
 	halfLength: number,
 	radius: number,
 	now: number,
-	inset: number
+	inset: number,
+	knocked: Knocked?
 ): Obstacle?
 	local reachX = math.max(0.5, halfLength - inset)
 	local reachZ = math.max(0.5, radius - inset)
@@ -492,6 +609,7 @@ function Obstacles.hitAt(
 				math.abs(x - obstacle.x) < obstacle.hx + reachX
 				and math.abs(z - obstacle.z) < obstacle.hz + reachZ
 				and Obstacles.activity(obstacle, now) == "Active"
+				and not Obstacles.isKnocked(obstacle, knocked, now)
 			then
 				return obstacle
 			end

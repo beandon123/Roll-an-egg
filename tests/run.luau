@@ -19,6 +19,8 @@ local specs = {
 	"./specs/pens.spec",
 	"./specs/stalls.spec",
 	"./specs/fuse.spec",
+	"./specs/weights.spec",
+	"./specs/eggDust.spec",
 	"./specs/training.spec",
 	"./specs/packs.spec",
 	"./specs/offline.spec",

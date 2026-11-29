@@ -15,13 +15,15 @@ local EVENTS = {
 	"EggLeft", -- (eggId, time, lateral, cracking): rider gone; if cracking, the egg bounces once then cracks
 	"EggClaimed", -- (eggId, userId, rarity, kind): in that player's inventory now; they may still be riding it
 	"EggSlowed", -- (eggId, slow): the egg ran into something and slows down for a moment (Shared/EggMotion)
+	"ObstacleKnocked", -- (originalId, time): someone ran into it; it and its copies shake and go (Shared/Obstacles)
 	"Announce", -- (text, colorRgb?)
 	"LuckChanged", -- (boosts): see LuckBoost
 	-- Server -> one player
 	"RideStarted", -- (eggId, { startTime, startStamina, drain, claimTime, combo })
 	"RideEnded", -- (reason, { eggId, zone, rarity, kind }): Dismount, ThrownOff, FellOff (over the edge), Died, Left
 	"StaminaChanged", -- (value, time, rate, max): see StaminaMath
-	"ObstacleHit", -- (obstacleId, tier, lateral): the rider's egg hit an obstacle (Shared/Obstacles)
+	"ObstacleHit", -- (obstacleId, tier): the rider's egg hit an obstacle (Shared/Obstacles)
+	"PetHit", -- (obstacleId, tier): the player's pet ran into an obstacle; their device slows it for a moment
 	"EdgeHit", -- (lateral): the rider's egg bounced off the side of the runway, back to `lateral`
 	"InventoryChanged", -- ({ eggs, hatching, pets, penLevel, ... }): see Logic/Hatchery's state()
 	"PetHatched", -- (pet): one of the player's eggs has hatched
@@ -43,7 +45,7 @@ local EVENTS = {
 	-- Player -> server
 	"RequestMount", -- (eggId)
 	"RequestDismount", -- ()
-	"ReportHit", -- (obstacleId): the rider's device saw their egg hit an obstacle
+	"ReportHit", -- (obstacleId): the player's device saw their egg, or the pet they ride, hit an obstacle
 	"ReportEdge", -- (): the rider's device saw their egg hit the side of the runway (or go over it at a gap)
 	"PlaceEgg", -- (eggUid, x, z): put an egg from the inventory down at that spot in the player's pen
 	"SetInPen", -- (petUid, inPen): put a pet in the pen or take it out
@@ -68,7 +70,7 @@ local UNRELIABLE_EVENTS = {
 }
 
 local FUNCTIONS = {
-	"GetSnapshot", -- player -> server: () -> { eggs, inventory, ... }
+	"GetSnapshot", -- player -> server: () -> { eggs, knocked, inventory, ... }
 	"GetShopState", -- player -> server: () -> { dollars, penLevel, stickLevel, passes, luck }
 	"GetSettings", -- player -> server: () -> { [key]: value }
 	"AdminCommand", -- player -> server: (command, args) -> (ok, message, data?); admins only (see AdminService)

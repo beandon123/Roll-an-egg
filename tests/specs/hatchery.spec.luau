@@ -396,6 +396,43 @@ return function(harness)
 			end
 		end)
 
+		it("swaps a save's unhatched golem, Cinder Boar and Treant eggs for the eggs that took their places", function()
+			local data = {
+				Eggs = {
+					{ uid = "e1", zone = 6, rarity = "Mythic", kind = "LavaGolem", claimedAt = 0 },
+					{ uid = "e2", zone = 6, rarity = "Epic", kind = "CinderBoar", claimedAt = 0 },
+					{ uid = "e3", zone = 6, rarity = "Mythic", kind = "Chimera", claimedAt = 0 },
+				},
+				Hatching = {
+					{ uid = "h1", zone = 4, rarity = "Eternal", kind = "JadeGuardian", placedAt = 0, bonus = 0 },
+					{ uid = "h2", zone = 1, rarity = "Mythic", kind = "Treant", placedAt = 0, bonus = 0 },
+				},
+				Pets = {
+					{
+						uid = "p",
+						kind = "LavaGolem",
+						egg = "LavaGolem",
+						zone = 6,
+						rarity = "Mythic",
+						variant = "Normal",
+						inPen = true,
+					},
+				},
+			}
+			for _ = 1, 2 do
+				Hatchery.migrate(data, 3)
+				expect.equal(data.Eggs[1].kind, "MoltenRhino", "a Lava Golem egg")
+				expect.equal(data.Eggs[1].rarity, "Mythic")
+				expect.equal(data.Eggs[2].kind, "BlazeStallion", "a Cinder Boar egg")
+				expect.equal(data.Eggs[3].kind, "Chimera", "other eggs stay")
+				expect.equal(data.Hatching[1].kind, "EclipseJaguar", "a Jade Guardian egg hatching")
+				expect.equal(data.Hatching[2].kind, "ToadstoolKing", "a Treant egg hatching (27 Nov 2026)")
+				expect.equal(Hatchery.petOf("ToadstoolKing"), "ToadstoolKing")
+				expect.equal(Hatchery.petOf("EclipseJaguar"), "EclipseJaguar")
+				expect.equal(data.Pets[1].kind, "LavaGolem", "a golem already hatched is kept")
+			end
+		end)
+
 		it("moves an older save's eggs and pets from the Ocean on one zone along, past the new Jungle", function()
 			local function save()
 				return {

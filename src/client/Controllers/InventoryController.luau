@@ -13,6 +13,7 @@ local Load = require(script.Parent.Parent.Load)
 local EggRig = Load.shared("EggRig")
 local Net = Load.shared("Net")
 local PetRig = Load.shared("PetRig")
+local Weight = Load.shared("Weight")
 
 local Panels = require(script.Parent.Parent.Ui.Panels)
 local UiState = require(script.Parent.Parent.Ui.UiState)
@@ -108,8 +109,9 @@ local function onHatched(pet)
 		return
 	end
 	local variant = if pet.variant and pet.variant ~= "Normal" then `{pet.variant} ` else ""
+	local weight = if typeof(pet.kg) == "number" then `, {Weight.format(pet.kg)}` else ""
 	UiState.showToast(
-		`Your {Panels.fullPetName(pet.kind, pet.variant)} hatched! ({variant}{pet.rarity})`,
+		`Your {Panels.fullPetName(pet.kind, pet.variant)} hatched! ({variant}{pet.rarity}{weight})`,
 		Panels.rarityColor(pet.rarity),
 		4
 	)

@@ -73,6 +73,7 @@ local function describe(model, slot: number?)
 		name = model.name,
 		hatches = model.hatches,
 		stamina = if zone then zone.stamina[model.rarity] else nil,
+		-- Its rarity's size on top of its weight's (Shared/EggSpec).
 		size = Rarities.Info[model.rarity].size,
 		pet = PetModels.fromEgg(model.kind),
 		boxes = exportBoxes(model.boxes),

@@ -3,20 +3,21 @@
 -- turn up in which zone. Shared/Obstacles lays them out; MapService builds them (src/server/Map/ObstacleModels).
 -- Pure data (no Roblox APIs) so the test runner can load it outside Studio.
 --
--- Nothing on the runway kills anyone. Hitting something costs the rider stamina and may slow their egg down
--- (Tuning.HIT_EFFECTS has the numbers for each tier):
--- tier:    what happens to the rider of an egg that hits it.
---              Bump   small things: the egg is knocked aside and the rider loses a little stamina
---              Crash  big, solid things: knocked aside, more stamina lost, and the egg slowed for a moment
---              Slow   lava, tar and the like: the egg slowed for longer and a little stamina lost; players riding a
---                     pet (or leaping) through one wade through it slowly
+-- Nothing on the runway kills anyone. Running into something, on an egg or on a pet, costs the rider stamina and
+-- slows them down for a moment, and the obstacle shakes, then sinks away and is gone for a while (decided 26 Nov
+-- 2026; KNOCK_* below, Tuning.HIT_EFFECTS has the numbers for each tier). Obstacles are solid to nobody: the rules
+-- spot the hits (Shared/Obstacles), so nothing can climb onto one or be thrown into the air off it.
+-- tier:    what happens to anyone who runs into it.
+--              Bump   small things: a little stamina lost, and slowed for a moment
+--              Crash  big, solid things: more stamina lost, and slowed for longer
+--              Slow   lava, tar and the like: a little stamina lost, and slowed for longer still
 -- hx, hz:  half its footprint in studs: hx across the runway, hz along it. Eggs without a rider steer round it.
 -- grow:    how much this kind can grow, so no two look alike: each one is from SIZE_MIN times its footprint up to
 --          grow + GROW_BONUS times it (see sizeScale), most of them near the small end, a few of them huge.
 -- timing:  for obstacles that go off now and then (a geyser, a lava vent, a snapping clam or flytrap): every `period`
 --          seconds it gives `warn` seconds of warning, then is in the way for `active` seconds. The rest of the
 --          time it is harmless. Eggs without a rider steer round it all the same.
--- flat:    lies in the ground rather than standing on it, so players riding a pet go over it.
+-- flat:    lies in the ground rather than standing on it (a pool or a vent).
 -- name:    how a toast refers to it ("Crashed into a boulder!").
 -- hitText: what the toast says instead, for kinds that need their own words ("Stuck in the tar pit!").
 
@@ -195,6 +196,95 @@ Obstacles.ROW_JITTER = 4
 Obstacles.MIN_GAP = 28
 -- Room kept between an egg without a rider and an obstacle it steers round, in studs.
 Obstacles.STEER_MARGIN = 1.5
+
+-- What happens to an obstacle someone runs into (decided 26 Nov 2026: "they should also shake and then disappear after
+-- being hit, regardless whether on an egg or riding a pet"; the times are proposed): it shakes for KNOCK_SHAKE seconds,
+-- then sinks into the ground as it fades away over KNOCK_SINK, and is gone until KNOCK_RETURN seconds after the hit,
+-- rising back out of the ground over the last KNOCK_RISE of them. From the moment it is hit until it is back, it is in
+-- nobody's way. Everyone sees it go (Shared/Obstacles.knockLook works out how it looks from the time of the hit).
+Obstacles.KNOCK_SHAKE = 0.45
+Obstacles.KNOCK_SINK = 0.35
+Obstacles.KNOCK_RETURN = 30
+Obstacles.KNOCK_RISE = 0.8
+
+-- A pet runs into obstacles with its body: PET_BODY_SHARE of its size each way from its middle (its tail, wings and
+-- horns reach past that), and never less than PET_BODY_MIN studs.
+Obstacles.PET_BODY_SHARE = 0.6
+Obstacles.PET_BODY_MIN = 1.5
+
+-- Pets trample obstacles around their size or smaller (decided 27 Nov 2026: "pets can trample any obstacle that is
+-- around their size or smaller, any obstacles bigger, would have the normal effect"): the obstacle is knocked flat as
+-- usual, and the pet is neither slowed nor costs its rider stamina. Size here is bulk: the cube root of width x length x
+-- height, in studs, the way Config/Weights sizes pets. A pet tramples an obstacle up to PET_TRAMPLE_MARGIN times its
+-- own bulk ("around their size"; proposed). Kinds in NEVER_TRAMPLED are too big for any pet, however heavy (the owner:
+-- "the giant trees in prehistoric, would not have any pets large enough to trample them").
+Obstacles.PET_TRAMPLE_MARGIN = 1.2
+Obstacles.NEVER_TRAMPLED = { GiantTree = true } :: { [string]: boolean }
+
+-- Each kind's bulk as built (Map/ObstacleModels: its box, crowns and all, measured on 27 Nov 2026 at many sizes):
+-- `bulk` studs at its own footprint (hx, hz), times its size ^ `growth` for one bigger or smaller (1: everything grows
+-- with it; less: its height stays about the same; 0: a tree whose crown is the same size whatever its trunk). Each is
+-- within 15% of the measured bulk. Measure again if a kind's model changes much.
+Obstacles.BULK = {
+	-- Forest
+	Log = { bulk = 7.5, growth = 0.9 },
+	Boulder = { bulk = 7.6, growth = 1 },
+	Stump = { bulk = 4.7, growth = 0.65 },
+	Oak = { bulk = 30.1, growth = 0 },
+	Bush = { bulk = 6.1, growth = 0.97 },
+	Toadstools = { bulk = 5.5, growth = 1 },
+	GiantStump = { bulk = 16.8, growth = 0.89 },
+	Outcrop = { bulk = 20.1, growth = 0.88 },
+	-- Desert
+	Cactus = { bulk = 5.8, growth = 0.34 },
+	Sandstone = { bulk = 10.9, growth = 0.67 },
+	Tumbleweed = { bulk = 4.3, growth = 0.99 },
+	SandGeyser = { bulk = 4, growth = 0.63 },
+	Skull = { bulk = 4.8, growth = 0.64 },
+	Butte = { bulk = 22.9, growth = 0.83 },
+	-- Snow
+	Pine = { bulk = 10.4, growth = 0.67 },
+	IceBoulder = { bulk = 8.3, growth = 0.81 },
+	Snowdrift = { bulk = 7.4, growth = 0.67 },
+	Snowman = { bulk = 9.1, growth = 1 },
+	IceBlocks = { bulk = 17.8, growth = 0.94 },
+	IceCrystals = { bulk = 12.9, growth = 0.99 },
+	-- Jungle
+	GiantLeaves = { bulk = 5.4, growth = 0.54 },
+	Bamboo = { bulk = 9.5, growth = 0.5 },
+	JungleTree = { bulk = 23.9, growth = 0 },
+	MudPit = { bulk = 8.9, growth = 0.58 },
+	Flytrap = { bulk = 7.4, growth = 0.9 },
+	TempleRuin = { bulk = 17.9, growth = 0.79 },
+	PurpleRocks = { bulk = 16.8, growth = 0.98 },
+	-- Ocean
+	Coral = { bulk = 5.6, growth = 0.77 },
+	SeaRock = { bulk = 10.9, growth = 0.96 },
+	GiantClam = { bulk = 8.5, growth = 0.91 },
+	Barrel = { bulk = 3.7, growth = 0.99 },
+	Wreck = { bulk = 16.7, growth = 0.65 },
+	Kelp = { bulk = 7.5, growth = 0.45 },
+	SeaBoulders = { bulk = 7.4, growth = 0.99 },
+	ReefRock = { bulk = 19.6, growth = 0.97 },
+	Anchor = { bulk = 10.7, growth = 1 },
+	SunkenBow = { bulk = 11.8, growth = 1.03 },
+	-- Volcano
+	LavaPool = { bulk = 5.8, growth = 0.58 },
+	Basalt = { bulk = 8.7, growth = 0.52 },
+	LavaVent = { bulk = 4.6, growth = 0.54 },
+	ObsidianSpikes = { bulk = 5.3, growth = 0.42 },
+	MagmaRock = { bulk = 7.2, growth = 1 },
+	Crag = { bulk = 14.9, growth = 0.65 },
+	LavaCone = { bulk = 16.3, growth = 0.97 },
+	-- Prehistoric
+	TarPit = { bulk = 8.3, growth = 0.58 },
+	Fern = { bulk = 6.9, growth = 0.94 },
+	Ribcage = { bulk = 10.1, growth = 0.62 },
+	MossyBoulder = { bulk = 8, growth = 0.94 },
+	DinoSkull = { bulk = 5.4, growth = 0.67 },
+	GiantRock = { bulk = 19.9, growth = 0.91 },
+	GiantTree = { bulk = 78, growth = 0.88 },
+} :: { [string]: { bulk: number, growth: number } }
 
 -- How much obstacles vary in size (decided 24 Nov 2026: "vary in size more, be potentially larger"): from SIZE_MIN
 -- times a kind's footprint up to its grow plus GROW_BONUS times it. SIZE_SKEW keeps most of them near the small end

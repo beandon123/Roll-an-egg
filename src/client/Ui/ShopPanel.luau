@@ -7,6 +7,7 @@ local Net = Load.shared("Net")
 local NumberFormat = Load.shared("NumberFormat")
 local PetWorth = Load.shared("PetWorth")
 local Shop = Load.shared("Config", "Shop")
+local Weights = Load.shared("Config", "Weights")
 local Trails = Load.shared("Config", "Trails")
 
 local Panels = require(script.Parent.Panels)
@@ -591,7 +592,12 @@ local function packCard(scope, pack)
 	end)
 	local origin = Shop.petOrigin(pack.pet.kind)
 	local income = if origin
-		then PetWorth.income({ zone = origin.zone, rarity = origin.rarity, variant = pack.pet.variant })
+		then PetWorth.income({
+			zone = origin.zone,
+			rarity = origin.rarity,
+			variant = pack.pet.variant,
+			kg = Weights.PACK_KG,
+		})
 		else 0
 	local trail = Trails.ById[pack.trail]
 	local trailName = if trail then string.upper((string.gsub(trail.name, " Trail$", ""))) else pack.trail

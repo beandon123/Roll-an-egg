@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 
 local Shop = require(Shared.Config.Shop)
+local Weights = require(Shared.Config.Weights)
 
 local Hatchery = require(script.Parent.Hatchery)
 local Revives = require(script.Parent.Revives)
@@ -45,6 +46,8 @@ function Packs.grant(data, pack: Shop.Pack, petUid: string, now: number): Hatche
 		zone = origin.zone,
 		rarity = origin.rarity,
 		variant = pack.pet.variant,
+		-- A pack's pet weighs Weights.PACK_KG (proposed).
+		kg = Weights.PACK_KG,
 		inPen = false,
 		hatchedAt = now,
 	}

@@ -20,6 +20,7 @@ local EggModels = require(Shared.EggModels)
 local Net = require(Shared.Net)
 local NumberFormat = require(Shared.NumberFormat)
 local PetModels = require(Shared.PetModels)
+local Weight = require(Shared.Weight)
 
 local DataService = require(script.Parent.DataService)
 local EggToolService = require(script.Parent.EggToolService)
@@ -95,9 +96,16 @@ function InventoryService.SetIncomeMultiplier(player: Player, multiplier: number
 	end
 end
 
--- Adds a claimed egg to a player's inventory. `given` is for eggs from the admin panel, which do not count as
--- claimed.
-function InventoryService.AddEgg(player: Player, zone: number, rarity: string, kind: string, given: boolean?)
+-- Adds a claimed egg to a player's inventory, weighing `kg` (Shared/Weight; one is rolled like a runway egg's if
+-- not given). `given` is for eggs from the admin panel, which do not count as claimed.
+function InventoryService.AddEgg(
+	player: Player,
+	zone: number,
+	rarity: string,
+	kind: string,
+	given: boolean?,
+	kg: number?
+)
 	local data = DataService.GetData(player)
 	if data == nil then
 		return
@@ -107,6 +115,7 @@ function InventoryService.AddEgg(player: Player, zone: number, rarity: string, k
 		zone = zone,
 		rarity = rarity,
 		kind = kind,
+		kg = if kg then Weight.clean(kg) else Weight.rollEgg(rng:NextNumber()),
 		claimedAt = now(),
 	})
 	if not given then
@@ -157,15 +166,16 @@ function InventoryService.Changed(player: Player)
 	end
 end
 
--- Gives a player a pet as if it had just hatched (the admin panel), Normal or in the mutation (variant) given: into
--- the pen if there is room.
+-- Gives a player a pet as if it had just hatched (the admin panel), Normal or in the mutation (variant) given, and
+-- weighing `kg` (rolled like a runway egg's if not given): into the pen if there is room.
 function InventoryService.GivePet(
 	player: Player,
 	kind: string,
 	egg: string,
 	zone: number,
 	rarity: string,
-	variant: string?
+	variant: string?,
+	kg: number?
 ): boolean
 	local data = DataService.GetData(player)
 	if data == nil then
@@ -178,6 +188,7 @@ function InventoryService.GivePet(
 		zone = zone,
 		rarity = rarity,
 		variant = variant or "Normal",
+		kg = if kg then Weight.clean(kg) else Weight.rollEgg(rng:NextNumber()),
 		inPen = false,
 		hatchedAt = now(),
 	}

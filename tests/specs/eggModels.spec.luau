@@ -66,13 +66,29 @@ return function(harness)
 
 		it("keeps shelved eggs out of the zones, ready to come back", function()
 			local shelved = EggModels.shelved()
-			expect.equal(table.concat(shelved, ","), "Ash,Seafoam,MagmaToad,KingCrab,FrostDragon,MagmaDragon")
+			expect.equal(
+				table.concat(shelved, ","),
+				"Ash,Seafoam,MagmaToad,CinderBoar,KingCrab,LavaGolem,Treant,FrostDragon,MagmaDragon,JadeGuardian"
+			)
 			for _, kind in shelved do
 				local model = EggModels.get(kind)
 				expect.truthy(model.shelved, kind)
 				expect.equal(model.zone, 0, kind .. " zone")
 			end
 			expect.equal(EggModels.get("MagmaDragon").rarity, "Secret")
+			-- Taken out of their zones on 26 Nov 2026: the golems' eggs (their pets moved to the Golem Egg) and the
+			-- Cinder Boar's (the Blaze Stallion took its place).
+			expect.equal(EggModels.get("LavaGolem").rarity, "Mythic")
+			expect.equal(EggModels.get("JadeGuardian").rarity, "Eternal")
+			expect.equal(EggModels.get("CinderBoar").rarity, "Epic")
+			-- And on 27 Nov 2026 the Treant's, when the Toadstool King took its place and the Treant went to the Golem
+			-- Egg.
+			expect.equal(EggModels.get("Treant").rarity, "Mythic")
+			expect.equal(EggModels.get("ToadstoolKing").rarity, "Mythic")
+			expect.equal(EggModels.get("ToadstoolKing").zone, 1)
+			-- Renamed so the two toadstool eggs' names are not alike (27 Nov 2026); their kinds stay for saves.
+			expect.equal(EggModels.get("Toadstool").name, "Mushroom Egg")
+			expect.equal(EggModels.get("ToadstoolKing").name, "Crowned Toad Egg")
 			-- Deleted with their pets at the owner's request (23 Nov 2026), not shelved.
 			for _, kind in { "Chameleon", "Morpho", "Silverback", "TitanBeetle", "EternalPhoenix" } do
 				expect.equal(EggModels.get(kind), nil, kind)

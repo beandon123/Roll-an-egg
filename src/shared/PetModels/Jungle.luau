@@ -1,6 +1,7 @@
 --!strict
 -- The Jungle's pets: the Poison Dart Frog, Giant Leafcutter Ant, Giant Centipede, Hercules Beetle, Titan Anaconda,
--- Mantis Empress, Vine Hydra and Jade Temple Guardian. See PetModels/Designs for the style they are drawn in.
+-- Mantis Empress, Vine Hydra and Eclipse Jaguar. (The Jade Temple Guardian, once the Jungle's, moved to the Golem Egg
+-- and is drawn in PetModels/Golems.) See PetModels/Designs for the style they are drawn in.
 
 local Kit = require(script.Parent.Kit)
 local Segmented = require(script.Parent.Segmented)
@@ -31,6 +32,7 @@ local frame = Segmented.frame
 local place = Segmented.place
 
 local band = Common.band
+local toes = Common.toes
 local glare = Common.glare
 local on = Common.on
 
@@ -994,248 +996,272 @@ Jungle.VineHydra = {
 }
 
 ----------------------------------------------------------------------------------------------------------------
--- Jade Temple Guardian: a hulking temple idol nine times a player's height, hunched forward with its head
--- resting on a gold collar between huge shoulders, carved in blocks of dark jade with lighter caps, glowing runes
--- running through its stone, trimmed in gold and spiked in obsidian: a calm, strong face (the owner asked for a
--- neutral one) with level eyes glowing jade under a straight heavy brow and a firm closed mouth, gold ear spools, a
--- stepped headdress fanned with long feathers, a great gold sun disc on its chest between broad chest plates, spiked
--- pauldrons and knee guards, gold bracers, huge fists of carved stone (no claws), and vines and orchids trailing over
--- its shoulders.
+-- Eclipse Jaguar: a towering black jaguar of the temple, its coat dark with a blue sheen and spotted all over with
+-- rosettes glowing gold round jade hearts, a gold collar hung with jade gems, gold armour on its shoulders and gold
+-- cuffs on its legs, a gold diadem with a jade gem on its brow, gold-and-jade eyes glaring, fangs tipped with jade,
+-- jade claws, and behind its head the eclipse: a black sun ringed with blazing gold, its rays bursting outward. A long
+-- tail ringed with jade light, ending in a gold tip set with a jade gem.
 
-Jungle.JadeTempleGuardian = {
-	name = "Jade Temple Guardian",
-	skeleton = "Giant",
+Jungle.EclipseJaguar = {
+	name = "Eclipse Jaguar",
+	skeleton = "Beast",
 	gait = "Stomp",
 	scale = 1,
 	draw = function(pet)
-		local JADE = rgb(46, 134, 96)
-		local JADE_DARK = rgb(26, 88, 62)
-		local JADE_LIGHT = rgb(98, 186, 140)
-		local GOLD = rgb(255, 194, 56)
-		local GOLD_DARK = rgb(196, 136, 36)
-		local OBSIDIAN = rgb(22, 18, 26)
-		local RUNE = rgb(90, 255, 200)
-		local TURQUOISE = rgb(60, 230, 230)
-		local DARK = rgb(12, 36, 26)
-		local FEATHER = rgb(34, 150, 96)
-		local FEATHER_DARK = rgb(20, 90, 110)
-		local VINE = rgb(56, 128, 48)
-		local LEAF = rgb(80, 160, 60)
-		local ORCHID = rgb(232, 124, 232)
-		local ORCHID_CORE = rgb(255, 224, 120)
+		local COAT = rgb(30, 28, 40)
+		local COAT_TOP = rgb(58, 54, 78)
+		local BELLY = rgb(50, 46, 62)
+		local DARK = rgb(14, 12, 18)
+		local MOUTH = rgb(90, 30, 50)
+		local FANG = rgb(240, 236, 226)
+		local GOLD = rgb(255, 196, 52)
+		local GOLD_DARK = rgb(200, 140, 30)
+		local SUN = rgb(255, 214, 90)
+		local JADE = rgb(60, 255, 170)
+		local JADE_DEEP = rgb(30, 160, 110)
+		local EYE = rgb(255, 220, 80)
+		local SOLID = Common.SOLID
 
-		-- A carved block of jade: a block with a lighter cap and, with `rune`, a glowing rune zigzagging across its
-		-- front (+z) face.
-		local function carved(limb: Limb, c: Vec, size: Vec, color: Color, rune: boolean?, seed: number?)
-			block(limb, W, c, size, color)
-			block(limb, W, vadd(c, { 0, size[2] / 2 + 0.06, 0 }), { size[1] - 0.4, 0.24, size[3] - 0.4 }, JADE_LIGHT)
-			if rune then
-				local face = c[3] + size[3] / 2 + 0.02
-				local points = {}
-				for k = 0, 4 do
-					local x = (k / 4 - 0.5) * size[1] * 0.7
-					local y = c[2]
-						+ (if k % 2 == 0 then 0.25 else -0.25) * size[2] * 0.5
-						+ (Kit.noise({ seed or 0, k, 1 }) - 0.5) * 0.4
-					table.insert(points, { c[1] + x, y, face })
-				end
-				for k = 1, #points - 1 do
-					seg(limb, W, points[k], points[k + 1], 0.26, 0.2, RUNE, NEON, { 0, 0, 1 }, 0.2)
+		-- Drawn on the Sabertooth's lines, nearly twice as big.
+		local S = 1.85
+		local G = frame({ 0, 0, 0 }, nil, nil, nil, nil, S)
+		local function at(p: Vec): Vec
+			return place(G, p)
+		end
+
+		-- A rosette: a broken ring of gold light round a jade heart, on a face of a chain block, `r` across, at `dy`
+		-- up it and `dz` along it.
+		local function rosette(limb: Limb, b: any, s: number, dy: number, dz: number, r: number, seed: number)
+			local axes, size = b[2], b[3]
+			local out = s * (size[1] * 0.5 + 0.06)
+			local centre = on(b, out, dy, dz)
+			local count = 5
+			for k = 1, count do
+				local a0 = (k + Kit.noise({ seed, k, 2 }) * 0.3) / count * math.pi * 2
+				local a1 = a0 + math.pi * 2 / count * 0.62
+				local p0 = vadd(centre, vadd(vscale(axes[2], math.cos(a0) * r), vscale(axes[3], math.sin(a0) * r)))
+				local p1 = vadd(centre, vadd(vscale(axes[2], math.cos(a1) * r), vscale(axes[3], math.sin(a1) * r)))
+				seg(limb, W, p0, p1, 0.16, r * 0.42, GOLD, NEON, vscale(axes[1], s), 0.1)
+			end
+			limb:part(vadd(centre, vscale(axes[1], s * 0.02)), { 0.2, r * 0.7, r * 0.7 }, axes, JADE_DEEP, NEON)
+		end
+		local function rosettes(limb: Limb, blocks: { any }, perSide: number, scale: number, seed: number)
+			for i, b in blocks do
+				local size = b[3]
+				for _, s in { 1, -1 } do
+					for k = 1, perSide do
+						local n1, n2 = Kit.noise({ seed + i, k, s }), Kit.noise({ k, seed + i, s * 3 })
+						local dz = ((k - 0.5) / perSide - 0.5) * size[3] * 0.8 + (n1 - 0.5) * size[3] * 0.15
+						local dy = (n2 - 0.4) * size[2] * 0.5
+						rosette(
+							limb,
+							b,
+							s,
+							dy,
+							dz,
+							math.min(size[2], size[3]) * scale * (0.85 + 0.3 * n1),
+							seed + i * 7 + k
+						)
+					end
 				end
 			end
 		end
-		local function goldBand(limb: Limb, at: Vec, size: Vec)
-			block(limb, W, at, { size[1] + 0.3, 0.8, size[3] + 0.3 }, GOLD)
-			block(limb, W, at, { size[1] + 0.5, 0.25, size[3] + 0.5 }, GOLD_DARK)
-		end
-		-- Obsidian spikes rising from a surface at `at`, pointing `dir`.
-		local function spikes(limb: Limb, points: { Vec }, dir: Vec, long: number, width: number)
-			for _, p in points do
-				Kit.taper(limb, p, vadd(p, vscale(vnorm(dir), long)), width, width * 0.85, { 0, 0, 1 }, OBSIDIAN)
-			end
-		end
 
-		-- The body: broad hips belted in gold, a huge torso hunched forward, carved and rune-lit, the sun disc on its
-		-- chest between broad chest plates, massive shoulders either side of the head, and a hunched back between
-		-- them. Each piece has its own place, so none cuts through another.
-		local body = pet:limb("Body", { 0, 17, 0 })
-		carved(body, { 0, 16.6, 0 }, { 13.0, 4.4, 8.4 }, JADE, true, 1)
-		goldBand(body, { 0, 18.6, 0 }, { 13.0, 0, 8.4 })
-		block(body, W, { 0, 14.6, 4.6 }, { 4.6, 5.6, 0.6 }, JADE_DARK)
-		block(body, W, { 0, 14.6, 4.5 }, { 5.1, 6.0, 0.5 }, GOLD)
-		block(body, W, { 0, 15.4, 4.92 }, { 2.0, 2.0, 0.2 }, RUNE, NEON, 0, 0, math.pi / 4)
-		block(body, W, { 0, 15.4, 5.0 }, { 1.2, 1.2, 0.2 }, JADE_DARK, nil, 0, 0, math.pi / 4)
-		seg(body, W, { 0, 14.0, 4.94 }, { 0, 12.2, 4.94 }, 0.3, 0.2, RUNE, NEON, { 0, 0, 1 })
-		carved(body, { 0, 23.0, 0.6 }, { 15.6, 9.0, 9.0 }, JADE)
-		for _, s in { 1, -1 } do
-			carved(body, { 4.15 * s, 25.0, 5.35 }, { 5.7, 2.8, 0.8 }, JADE_LIGHT)
-			carved(body, { 5.2 * s, 20.4, 5.3 }, { 3.6, 2.8, 0.6 }, JADE_DARK, true, 2 + s)
-			for k = 0, 2 do
-				seg(
+		local body = pet:limb("Body", at({ 0, 8.4, 0 }))
+		local trunk = chain(body, G, {
+			{ 0, 9.2, 5.0, 4.4, 5.0 },
+			{ 0, 9.0, 2.0, 4.8, 5.0 },
+			{ 0, 8.6, -1.2, 4.6, 4.6 },
+			{ 0, 8.4, -4.0, 4.4, 4.4 },
+			{ 0, 8.5, -5.8, 3.8, 3.8 },
+		}, { color = COAT, top = COAT_TOP, belly = BELLY })
+		rosettes(body, trunk, 2, 0.17, 3)
+		local neck = chain(body, G, {
+			{ 0, 11.4, 6.8, 3.2, 3.4 },
+			{ 0, 10.4, 6.0, 3.8, 4.2 },
+			{ 0, 9.4, 5.0, 4.4, 5.0 },
+		}, { color = COAT, top = COAT_TOP, belly = BELLY, dorsal = { 0, 0.5, -1 } })
+		rosettes(body, neck, 1, 0.2, 9)
+		-- The gold collar, hung with jade gems, a gold plate on its chest.
+		do
+			local b = neck[2]
+			local axes, size = b[2], b[3]
+			body:part(b[1], { size[1] + 0.7, size[2] + 0.7, size[3] * 0.42 }, axes, GOLD, SOLID)
+			body:part(b[1], { size[1] + 0.9, size[2] * 0.3, size[3] * 0.18 }, axes, GOLD_DARK, SOLID)
+			for k = -2, 2 do
+				local gem = on(b, k * size[1] * 0.2, -size[2] * 0.5 - 0.6, -size[3] * 0.1)
+				body:part(gem, { 0.8, 0.8, 0.5 }, { axes[1], axes[2], axes[3] }, GOLD, SOLID)
+				Kit.egg(
 					body,
-					W,
-					{ 7.82 * s, 19.6 + k * 2.4, 3.8 },
-					{ 7.82 * s, 20.8 + k * 2.4, -3.0 },
-					0.28,
-					0.22,
-					RUNE,
-					NEON,
-					{ s, 0, 0 }
+					vadd(gem, vadd(vscale(axes[2], -0.65), vscale(axes[3], -0.2))),
+					{ 0.7, 0.95, 0.6 },
+					axes,
+					JADE,
+					NEON
 				)
 			end
-			-- A massive shoulder on each side of the head.
-			carved(body, { 6.7 * s, 28.4, 0.2 }, { 5.2, 3.4, 9.8 }, JADE_DARK)
-			block(body, W, { 6.7 * s, 30.1, 0.2 }, { 5.4, 0.4, 10.0 }, GOLD)
-		end
-		-- A gold collar the head rests on, and the hunched back between the shoulders, spiked in obsidian.
-		block(body, W, { 0, 27.65, 1.0 }, { 7.6, 0.5, 6.6 }, GOLD)
-		carved(body, { 0, 28.6, -3.1 }, { 8.2, 2.4, 3.0 }, JADE_DARK)
-		spikes(
-			body,
-			{ { 0, 29.4, -3.6 }, { -2.2, 29.2, -3.4 }, { 2.2, 29.2, -3.4 }, { 0, 25.6, -3.8 }, { 0, 22.4, -3.8 } },
-			{ 0, 0.6, -1 },
-			2.4,
-			1.1
-		)
-		-- The sun disc on its chest.
-		local sun = { 0, 21.0, 5.15 }
-		for k = 0, 3 do
-			block(body, W, sun, { 4.4, 1.8, 0.4 }, GOLD, nil, 0, 0, k * math.pi / 4)
-		end
-		for k = 0, 3 do
-			block(
-				body,
-				W,
-				vadd(sun, { 0, 0, 0.1 }),
-				{ 3.0, 1.3, 0.4 },
-				GOLD_DARK,
-				nil,
-				0,
-				0,
-				k * math.pi / 4 + math.pi / 8
+			body:part(
+				on(b, 0, -size[2] * 0.2, -size[3] * 0.55),
+				{ size[1] * 0.6, size[2] * 0.6, 0.4 },
+				axes,
+				GOLD,
+				SOLID
 			)
+			Kit.egg(body, on(b, 0, -size[2] * 0.2, -size[3] * 0.62), { 1.4, 1.4, 0.6 }, axes, JADE, NEON)
 		end
-		block(body, W, vadd(sun, { 0, 0, 0.25 }), { 1.6, 1.6, 0.4 }, RUNE, NEON, 0, 0, math.pi / 4)
-		for k = 0, 11 do
-			local a = k * math.pi / 6 + math.pi / 12
-			local out = { math.cos(a), math.sin(a), 0 }
-			Kit.taper(
-				body,
-				vadd(sun, vscale(out, 2.0)),
-				vadd(sun, vscale(out, if k % 2 == 0 then 2.8 else 2.4)),
-				0.8,
-				0.35,
-				{ 0, 0, 1 },
-				GOLD
-			)
-		end
-		-- Vines and orchids trailing over its shoulders and down the corners of its chest.
+
+		-- The head: broad under a heavy brow, a gold diadem with a jade gem, glaring eyes, round ears, fangs tipped
+		-- with jade, and the eclipse behind it.
+		local head = pet:limb("Head", at({ 0, 11.6, 6.8 }))
+		local H = frame({ 0, 11.9, 7.4 }, 0, -0.1, nil, G, 0.8)
+		seg(head, G, { 0, 11.4, 6.6 }, { 0, 11.8, 7.2 }, 3.2, 3.4, COAT)
+		block(head, H, { 0, 0.3, 0 }, { 4.6, 3.8, 4.0 }, COAT)
+		block(head, H, { 0, 2.3, -0.1 }, { 3.6, 0.4, 3.4 }, COAT_TOP)
+		block(head, H, { 0, -0.4, 3.0 }, { 3.2, 2.4, 2.8 }, COAT)
+		block(head, H, { 0, 0.85, 2.9 }, { 2.4, 0.4, 2.6 }, COAT_TOP, nil, 0, -0.08)
+		block(head, H, { 0, 0.3, 4.45 }, { 1.4, 0.8, 0.5 }, DARK)
+		block(head, H, { 0, -1.2, 3.2 }, { 2.8, 0.6, 2.4 }, BELLY)
+		block(head, H, { 0, 1.85, 1.7 }, { 4.0, 0.9, 1.4 }, COAT_TOP, nil, 0, -0.3)
+		block(head, H, { 0, 2.55, 0.9 }, { 4.2, 0.55, 0.6 }, GOLD, SOLID)
+		block(head, H, { 0, 2.9, 1.0 }, { 1.2, 1.0, 0.5 }, GOLD, SOLID, 0, 0, math.pi / 4)
+		block(head, H, { 0, 2.9, 1.3 }, { 0.75, 0.75, 0.3 }, JADE, NEON, 0, 0, math.pi / 4)
+		seg(head, H, { 0, 2.2, 2.3 }, { 0, 1.0, 4.0 }, 0.3, 0.22, GOLD, NEON, { 0, 0.5, 1 })
 		for _, s in { 1, -1 } do
-			local vine = {
-				{ 6.2 * s, 30.6, -1.0 },
-				{ 6.6 * s, 30.8, 5.4 },
-				{ 7.35 * s, 28.4, 6.0 },
-				{ 7.35 * s, 24.8, 6.1 },
-				{ 7.35 * s, 21.0, 5.9 },
-			}
-			for v = 1, #vine - 1 do
-				seg(body, W, vine[v], vine[v + 1], 0.42, 0.42, VINE, nil, nil, 0.3)
-				Common.leaf(body, vine[v + 1], vadd(vine[v + 1], { 1.0 * s, 0.5, 0.6 }), 1.0, { 0, 0, 1 }, LEAF)
-			end
-			Common.flower(body, vine[3], { s * 0.4, 0.2, 1 }, 5, 1.2, 0.8, ORCHID, ORCHID_CORE, 3 + s)
+			glare(head, frame({ 2.15 * s, 0.7, 1.4 }, -0.3 * s, 0, 0, H), s, DARK, EYE, 1.2, 0.48)
+			block(head, H, { 2.2 * s, -0.4, 0.6 }, { 1.0, 2.6, 2.8 }, COAT)
+			block(head, H, { 1.7 * s, 2.5, -1.0 }, { 1.4, 1.4, 0.6 }, COAT)
+			block(head, H, { 1.7 * s, 2.5, -0.68 }, { 0.8, 0.8, 0.12 }, JADE_DEEP, NEON)
+			block(head, H, { 1.7 * s, 3.25, -1.0 }, { 0.8, 0.3, 0.7 }, GOLD, SOLID)
+			seg(head, H, { 2.3 * s, -0.1, 1.2 }, { 2.4 * s, -0.4, -1.0 }, 0.2, 0.2, GOLD, NEON, { s, 0, 0 })
+			spike(head, H, { 0.85 * s, -1.4, 3.6 }, { 0.9 * s, -3.0, 3.7 }, 0.6, 0.4, { s, 0, 0 }, FANG)
+			spike(head, H, { 0.88 * s, -2.4, 3.65 }, { 0.9 * s, -3.1, 3.72 }, 0.36, 0.34, { s, 0, 0 }, JADE, NEON)
 		end
-
-		-- The head, resting on its gold collar between the shoulders: calm and strong, a straight heavy brow over
-		-- level eyes glowing jade, a broad nose and a firm closed mouth over a gold chin band, gold ear spools, and the
-		-- stepped headdress fanned with feathers.
-		local head = pet:limb("Head", { 0, 28.4, 1.6 })
-		carved(head, { 0, 31.0, 1.6 }, { 7.0, 6.6, 6.2 }, JADE)
-		block(head, W, { 0, 32.7, 4.85 }, { 6.6, 0.9, 1.0 }, JADE_DARK)
+		local jaw = pet:limb("Jaw", place(H, { 0, -1.2, 0.2 }), "Head")
+		seg(jaw, H, { 0, -1.5, 0.4 }, { 0, -2.8, 3.2 }, 2.6, 0.9, COAT)
+		seg(jaw, H, { 0, -1.1, 0.8 }, { 0, -2.3, 3.0 }, 2.0, 0.3, MOUTH)
 		for _, s in { 1, -1 } do
-			glare(head, frame({ 1.55 * s, 31.75, 4.75 }, -math.pi / 2 * s, 0.18, 0), s, DARK, RUNE, 1.4, 0.6)
-			block(head, W, { 3.6 * s, 31.0, 1.6 }, { 0.7, 2.8, 2.8 }, GOLD)
-			block(head, W, { 3.78 * s, 31.0, 1.6 }, { 0.6, 1.4, 1.4 }, TURQUOISE, NEON)
-			block(head, W, { 3.6 * s, 28.8, 1.6 }, { 0.6, 1.6, 0.8 }, GOLD)
-		end
-		block(head, W, { 0, 30.6, 5.0 }, { 2.0, 1.6, 1.0 }, JADE_LIGHT)
-		block(head, W, { 0, 29.2, 4.75 }, { 3.4, 0.3, 0.2 }, DARK)
-		block(head, W, { 0, 28.4, 4.78 }, { 4.2, 0.7, 0.3 }, GOLD)
-		for k, step in { { 7.6, 1.2, 6.6 }, { 8.8, 1.2, 7.0 }, { 10.2, 1.4, 7.4 } } do
-			local y = 34.9 + (k - 1) * 1.3
-			carved(head, { 0, y, 1.4 }, step, if k == 2 then JADE_DARK else JADE)
-			block(head, W, { 0, y - step[2] / 2, 1.4 }, { step[1] + 0.2, 0.3, step[3] + 0.2 }, GOLD)
-		end
-		block(head, W, { 0, 36.4, 5.0 }, { 2.6, 2.6, 0.3 }, GOLD, nil, 0, 0, math.pi / 4)
-		block(head, W, { 0, 36.4, 5.16 }, { 1.3, 1.3, 0.3 }, RUNE, NEON, 0, 0, math.pi / 4)
-		for f = 0, 10 do
-			local a = (f / 10 - 0.5) * math.pi * 0.9
-			local dir = { math.sin(a), math.cos(a), -0.15 }
-			local long = 11.0 - math.abs(f - 5) * 0.45
-			Kit.feather(
-				head,
-				{ math.sin(a) * 2.8, 37.0 + math.cos(a) * 1.0, -0.6 },
-				dir,
-				long,
-				1.4,
-				0.36,
-				{ 0, 0, 1 },
-				{
-					{ color = if f % 2 == 0 then FEATHER else FEATHER_DARK, to = 0.6 },
-					{ color = OBSIDIAN, to = 0.85 },
-					{ color = RUNE, material = NEON, to = 1 },
-				}
-			)
+			spike(jaw, H, { 0.75 * s, -2.4, 2.8 }, { 0.75 * s, -1.5, 2.9 }, 0.36, 0.3, { s, 0, 0 }, FANG)
 		end
 
-		-- Massive arms: spiked pauldrons, bracers of gold, and huge fists of carved stone.
-		pet:limbPair("LeftArm", "RightArm", { 8.8, 26.6, 0.2 }, function(arm)
-			carved(arm, { 10.2, 27.4, 0.2 }, { 5.8, 4.4, 6.8 }, JADE, true, 7)
-			goldBand(arm, { 10.2, 25.4, 0.2 }, { 5.8, 0, 6.8 })
-			spikes(
-				arm,
-				{ { 9.0, 29.4, 0.2 }, { 10.6, 29.4, 1.6 }, { 10.6, 29.4, -1.4 }, { 12.2, 29.0, 0.2 } },
-				{ 0.3, 1, 0 },
-				2.4,
-				1.0
-			)
-			seg(arm, W, { 10.4, 25.0, 0.3 }, { 10.8, 19.0, 1.0 }, 4.8, 5.0, JADE, nil, { 0, 0, 1 }, 0.8)
-			seg(arm, W, { 13.22, 24.0, 0.3 }, { 13.6, 20.2, 0.9 }, 0.3, 0.22, RUNE, NEON, { 1, 0, 0 })
+		-- The eclipse behind the head: a black sun, a blazing ring of gold round it and rays bursting out.
+		do
+			local E = frame({ 0, 4.4, -2.6 }, 0, 0, 0, H)
+			block(head, H, { 0, 1.9, -2.1 }, { 1.4, 2.4, 0.9 }, GOLD, SOLID)
+			Segmented.ball(head, E, { 0, 0, 0 }, { 5.0, 5.0, 0.6 }, DARK)
+			local ring, rays = 18, 12
+			for k = 1, ring do
+				local a0, a1 = (k - 1) / ring * math.pi * 2, k / ring * math.pi * 2
+				seg(
+					head,
+					E,
+					{ 2.7 * math.cos(a0), 2.7 * math.sin(a0), 0 },
+					{ 2.7 * math.cos(a1), 2.7 * math.sin(a1), 0 },
+					0.5,
+					0.7,
+					SUN,
+					NEON,
+					{ 0, 0, 1 },
+					0.2
+				)
+				seg(
+					head,
+					E,
+					{ 3.15 * math.cos(a0), 3.15 * math.sin(a0), -0.1 },
+					{ 3.15 * math.cos(a1), 3.15 * math.sin(a1), -0.1 },
+					0.4,
+					0.5,
+					GOLD_DARK,
+					SOLID,
+					{ 0, 0, 1 },
+					0.2
+				)
+			end
+			for k = 1, rays do
+				local a = (k - 0.5) / rays * math.pi * 2
+				local long = if k % 2 == 0 then 2.2 else 1.4
+				spike(
+					head,
+					E,
+					{ 3.0 * math.cos(a), 3.0 * math.sin(a), -0.05 },
+					{ (3.2 + long) * math.cos(a), (3.2 + long) * math.sin(a), -0.05 },
+					0.7,
+					0.3,
+					{ 0, 0, 1 },
+					GOLD,
+					NEON
+				)
+			end
+			Segmented.ball(head, E, { 0, 0, 0.32 }, { 3.4, 3.4, 0.1 }, rgb(26, 22, 40))
+		end
+
+		-- Massive forelegs under gold shoulder armour set with jade, gold cuffs, and jade claws.
+		pet:limbPair("FrontLeftLeg", "FrontRightLeg", at({ 2.2, 8.6, 4.6 }), function(leg)
+			block(leg, G, { 2.4, 8.1, 4.6 }, { 2.4, 3.8, 3.2 }, COAT, nil, 0, 0, 0.08)
+			block(leg, G, { 2.55, 10.0, 4.6 }, { 1.6, 0.4, 2.6 }, COAT_TOP, nil, 0, 0, 0.08)
+			seg(leg, G, { 2.5, 7.0, 4.8 }, { 2.6, 4.0, 4.4 }, 2.2, 2.4, COAT, nil, { 0, 0, 1 }, 0.6)
+			-- Layered gold plates over the shoulder, a jade gem set in the top one.
+			for k = 0, 2 do
+				block(
+					leg,
+					G,
+					{ 3.2 + k * 0.32, 9.9 - k * 0.75, 4.6 },
+					{ 0.32, 1.3, 2.9 - k * 0.3 },
+					if k == 1 then GOLD_DARK else GOLD,
+					SOLID,
+					0,
+					0,
+					0.75 - k * 0.22
+				)
+			end
+			block(leg, G, { 3.42, 10.05, 4.6 }, { 0.16, 0.7, 0.7 }, JADE, NEON, 0, 0, 0.75)
+			band(leg, at({ 2.5, 7.0, 4.8 }), at({ 2.6, 4.0, 4.4 }), 0.75, 2.2 * S, 2.4 * S, GOLD, { 0, 0, 1 }, SOLID)
 		end)
-		pet:limbPair("LeftForearm", "RightForearm", { 10.8, 19.0, 1.0 }, function(forearm)
-			seg(forearm, W, { 10.8, 19.2, 1.0 }, { 11.2, 12.8, 2.2 }, 4.6, 4.8, JADE, nil, { 0, 0, 1 }, 0.8)
-			for _, t in { 0.55, 0.8 } do
-				band(forearm, { 10.8, 19.2, 1.0 }, { 11.2, 12.8, 2.2 }, t, 4.6, 4.8, GOLD, nil, Common.SOLID)
-			end
-			carved(forearm, { 11.4, 10.6, 2.4 }, { 5.6, 5.8, 5.6 }, JADE_DARK)
-			for k = 0, 3 do
-				local x = 9.4 + k * 1.33
-				block(forearm, W, { x, 10.2, 5.35 }, { 1.0, 2.6, 0.8 }, JADE)
-				block(forearm, W, { x, 11.25, 5.45 }, { 1.06, 0.4, 0.8 }, GOLD)
-			end
-			block(forearm, W, { 8.75, 10.4, 3.6 }, { 0.8, 2.2, 1.6 }, JADE)
-			block(forearm, W, { 11.4, 7.75, 2.4 }, { 5.0, 0.3, 5.0 }, GOLD)
-		end, "LeftArm")
-
-		-- Massive legs, set wide: gold knee guards spiked in obsidian, gold anklets, and broad carved feet.
-		pet:limbPair("LeftLeg", "RightLeg", { 4.6, 15.0, 0 }, function(leg)
-			seg(leg, W, { 4.8, 15.4, 0 }, { 5.0, 8.2, 0.6 }, 5.6, 5.8, JADE, nil, { 0, 0, 1 }, 0.8)
-			seg(leg, W, { 7.62, 14.0, 0.1 }, { 7.8, 9.6, 0.4 }, 0.3, 0.22, RUNE, NEON, { 1, 0, 0 })
+		pet:limbPair("FrontLeftShin", "FrontRightShin", at({ 2.6, 4.0, 4.4 }), function(shin)
+			seg(shin, G, { 2.6, 4.1, 4.4 }, { 2.6, 1.0, 4.8 }, 1.9, 2.0, COAT, nil, { 0, 0, 1 }, 0.5)
+			band(shin, at({ 2.6, 4.1, 4.4 }), at({ 2.6, 1.0, 4.8 }), 0.7, 1.9 * S, 2.0 * S, GOLD, { 0, 0, 1 }, SOLID)
+			block(shin, G, { 2.6, 0.6, 5.3 }, { 2.6, 1.2, 2.6 }, COAT)
+			toes(shin, at({ 2.6, 0, 6.2 }), 4, 0.6 * S, 0.6 * S, 0.6 * S, BELLY, JADE, NEON)
+		end, "FrontLeftLeg")
+		pet:limbPair("BackLeftLeg", "BackRightLeg", at({ 2.0, 8.2, -4.2 }), function(leg)
+			local thigh = frame({ 2.3, 7.2, -4.2 }, 0, 0.3, 0.06, G)
+			block(leg, thigh, { 0, 0, 0 }, { 2.2, 4.0, 3.2 }, COAT)
+			block(leg, thigh, { 0.15, 1.4, 0 }, { 2.0, 1.0, 3.3 }, COAT_TOP)
+			seg(leg, G, { 2.3, 5.8, -3.8 }, { 2.3, 4.4, -3.4 }, 1.9, 2.0, COAT, nil, { 0, 0, 1 }, 0.5)
+			block(leg, thigh, { 1.15, 0.2, 0 }, { 0.3, 1.6, 1.6 }, GOLD, SOLID, 0, 0, math.pi / 4)
+			block(leg, thigh, { 1.3, 0.2, 0 }, { 0.15, 0.9, 0.9 }, JADE, NEON, 0, 0, math.pi / 4)
 		end)
-		pet:limbPair("LeftShin", "RightShin", { 5.0, 8.2, 0.6 }, function(shin)
-			seg(shin, W, { 5.0, 8.2, 0.6 }, { 5.0, 2.2, 0.8 }, 5.2, 5.4, JADE, nil, { 0, 0, 1 }, 0.6)
-			carved(shin, { 5.0, 8.4, 3.4 }, { 3.6, 2.6, 0.8 }, GOLD)
-			spikes(shin, { { 5.0, 8.6, 3.9 } }, { 0, 0.4, 1 }, 1.8, 0.9)
-			band(shin, { 5.0, 8.2, 0.6 }, { 5.0, 2.2, 0.8 }, 0.85, 5.2, 5.4, GOLD, nil, Common.SOLID)
-			carved(shin, { 5.0, 1.1, 1.6 }, { 6.6, 2.2, 7.6 }, JADE_DARK)
-			for k = -1, 1 do
-				block(shin, W, { 5.0 + k * 2.0, 0.65, 5.8 }, { 1.7, 1.3, 1.0 }, JADE)
-			end
-		end, "LeftLeg")
+		pet:limbPair("BackLeftShin", "BackRightShin", at({ 2.3, 4.4, -3.4 }), function(shin)
+			seg(shin, G, { 2.3, 4.5, -3.4 }, { 2.3, 2.2, -4.8 }, 1.7, 1.8, COAT, nil, { 0, 0, 1 }, 0.5)
+			seg(shin, G, { 2.3, 2.4, -4.8 }, { 2.3, 0.8, -4.2 }, 1.4, 1.4, COAT, nil, { 0, 0, 1 }, 0.5)
+			band(shin, at({ 2.3, 2.4, -4.8 }), at({ 2.3, 0.8, -4.2 }), 0.5, 1.4 * S, 1.4 * S, GOLD, { 0, 0, 1 }, SOLID)
+			block(shin, G, { 2.3, 0.5, -3.6 }, { 2.0, 1.0, 2.2 }, COAT)
+			toes(shin, at({ 2.3, 0, -2.6 }), 4, 0.48 * S, 0.5 * S, 0.5 * S, BELLY, JADE, NEON)
+		end, "BackLeftLeg")
 
-		pet:light(RUNE, 3.4, 44)
-		pet:particles("Sparkles", rgb(140, 255, 210), 20)
-		pet:aura(rgb(60, 220, 160), rgb(255, 210, 90))
-		pet:seat(0, 30.8, -3.2)
+		-- A long tail curling up at its end, ringed with jade light, its tip gold set with a jade gem.
+		local tail = pet:limb("Tail", at({ 0, 8.8, -6.0 }))
+		local tailBlocks = chain(tail, G, {
+			{ 0, 9.0, -5.6, 1.5, 1.5 },
+			{ 0, 8.2, -8.4, 1.3, 1.3 },
+			{ 0, 7.8, -11.0, 1.15, 1.15 },
+			{ 0, 8.6, -13.2, 1.0, 1.0 },
+			{ 0, 10.2, -14.4, 0.9, 0.9 },
+			{ 0, 11.8, -14.2, 0.8, 0.8 },
+		}, { color = COAT, top = COAT_TOP, stripe = JADE, stripes = 1 })
+		rosettes(tail, { tailBlocks[1], tailBlocks[2] }, 1, 0.3, 17)
+		do
+			local b = tailBlocks[#tailBlocks]
+			local axes = b[2]
+			local tip = on(b, 0, 0, -b[3][3] * 0.5)
+			local up = vscale(axes[3], -1)
+			Segmented.spike(tail, W, tip, vadd(tip, vscale(up, 2.4)), 1.6, 1.6, axes[1], GOLD, SOLID)
+			Kit.egg(tail, vadd(tip, vscale(up, 0.6)), { 1.0, 1.0, 1.0 }, nil, JADE, NEON)
+		end
+
+		pet:light(rgb(255, 210, 90), 3.4, 44)
+		pet:particles("Sparkles", rgb(255, 220, 110), 20)
+		pet:aura(JADE, GOLD)
+		pet:seat(0, 10.6 * S, -0.8 * S)
 	end,
 }
 

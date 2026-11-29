@@ -315,6 +315,188 @@ local function haul(speed: number): { Wave }
 	return list
 end
 
+----------------------------------------------------------------------------------------------------------------
+-- Running flat out (decided 27 Nov 2026: the owner asked for every pet to look like it is "flying or running fast"
+-- out on the runway). Every skeleton has a Run (some gaits their own: a HopRun for hoppers, a CrawlRun for crawlers;
+-- see runFor), which a pet plays when it is ridden and moving, or runs on down the runway after its rider leaves
+-- (MountController). Flying pets fly low with their rider, everything else runs, scuttles, bounds or swims hard.
+
+-- A gallop on four legs: the front legs reach forward together, just out of step, while the back legs kick back,
+-- then all four gather under it and it springs off the ground; the body is stretched low and forward and rocks over
+-- the stride, the head reaching out and bobbing against it, the tail streaming out behind. With `bend` (legs with
+-- knees), each shin folds as its foot swings forward.
+local function gallop(a: number, speed: number, bounce: number, bend: number?): { Wave }
+	local list = {
+		wave("Body", "py", bounce, speed, { shape = "lift", shift = math.pi }),
+		wave("Body", "rx", 0.07, speed, { shift = QUARTER, base = 0.05 }),
+		wave("Body", "rz", 0.02, speed * 0.5),
+		wave("Head", "rx", 0.08, speed, { shift = QUARTER + math.pi, base = 0.08 }),
+		wave("Head", "ry", 0.04, 0.8),
+		wave("Tail", "rx", 0.12, speed, { shift = 1, base = 0.25 }),
+		wave("Tail", "ry", 0.12, speed * 0.5, { shift = 0.5 }),
+	}
+	-- Each leg: which way it swings (front legs reach forward as the back legs kick back) and how far behind the
+	-- lead foot it lands.
+	for _, leg in
+		{ { "FrontLeft", -1, 0 }, { "FrontRight", -1, 0.45 }, { "BackLeft", 1, 0.2 }, { "BackRight", 1, 0.65 } }
+	do
+		local name, side, lag = leg[1], leg[2], leg[3]
+		table.insert(list, wave(name .. "Leg", "rx", a * side, speed, { shift = lag }))
+		if bend then
+			table.insert(
+				list,
+				wave(name .. "Shin", "rx", bend, speed, { shift = lag - QUARTER * side, shape = "lift" })
+			)
+		end
+	end
+	return list
+end
+
+-- Bounding in long, quick hops: springing up and forward, the hind legs kicking back and the front reaching out.
+local function bound(speed: number, height: number): { Wave }
+	return {
+		wave("Body", "py", height, speed, { shape = "lift" }),
+		wave("Body", "rx", -0.14, speed, { shift = -0.5, base = 0.04 }),
+		wave("FrontLeftLeg", "rx", -0.6, speed),
+		wave("FrontRightLeg", "rx", -0.6, speed, { shift = 0.25 }),
+		wave("BackLeftLeg", "rx", 0.75, speed),
+		wave("BackRightLeg", "rx", 0.75, speed, { shift = 0.25 }),
+		wave("Head", "rx", -0.1, speed),
+		wave("Head", "ry", 0.05, 0.8),
+		wave("Tail", "ry", 0.2, speed * 0.8),
+		wave("Tail", "rx", 0.15, speed, { shift = -0.8, base = 0.15 }),
+	}
+end
+
+-- Leaning into a run on two legs: the body tipped forward, the head held up to see ahead.
+local function leaning(lean: number, speed: number): { Wave }
+	return {
+		wave("Body", "rx", 0.03, speed * 2, { base = lean }),
+		wave("Head", "rx", 0.03, speed * 2, { base = -lean * 0.8, shift = 1 }),
+	}
+end
+
+-- A big, heavy beast hurrying (decided 28 Nov 2026: the owner found the Brachiosaurus, Woolly Mammoth and Molten Rhino
+-- "ran with their legs too much" and asked for "more of a stomp"): its stomp sped up, not a gallop. Each leg swings
+-- only `a` but its foot is lifted high (the shin folding by up to `bend`) and brought down hard; the whole body heaves
+-- down onto every footfall, rolls over the legs taking its weight and leans into the hurry, the head swinging low and
+-- heavy against each step, the tail swinging after.
+local function stompRun(a: number, bend: number, speed: number, bounce: number): { Wave }
+	return joined(jointedLegs(a, bend, speed, bounce, true), {
+		wave("Body", "rx", 0.035, speed * 2, { base = 0.04, shift = 0.2 }),
+		wave("Body", "rz", 0.03, speed, { shift = 0.3 }),
+		wave("Head", "rx", 0.08, speed * 2, { shift = QUARTER + 0.9 }),
+		wave("Head", "rz", 0.05, speed, { shift = 0.6 }),
+		wave("Tail", "ry", 0.15, speed, { shift = -1.6 }),
+	})
+end
+
+-- A true gallop (decided 28 Nov 2026: the owner asked for the Blaze Stallion and Obsidian Goat to look "more of a
+-- gallop"): the four feet land one after another, both hind feet close together and then both front ones, and then
+-- the horse flies with its legs gathered under it. So, through each stride (`speed` radians a second): it rocks
+-- nose up as its hind legs land and drive, and nose down as its forelegs land and take its weight; it rises highest
+-- in the gathered leap; its neck pumps with the rock and its tail streams and flows behind. Each leg swings `a`; with
+-- `bend` (legs with knees), each lower leg folds up as its foot swings forward, the hind ones forward under the belly.
+local function gallopRun(a: number, speed: number, bounce: number, bend: number?): { Wave }
+	-- When in the stride (radians) the body is most nose down, with the forelegs under it.
+	local front = 2.2
+	local list = {
+		wave("Body", "rx", 0.13, speed, { shift = QUARTER - front, base = 0.03 }),
+		wave("Body", "py", bounce, speed, { shape = "lift", shift = QUARTER - 5.3 }),
+		wave("Body", "py", bounce * 0.3, speed * 2, { shape = "bounce", shift = 0.5 }),
+		wave("Body", "rz", 0.03, speed * 0.5),
+		wave("Head", "rx", 0.12, speed, { shift = QUARTER - front - 0.6, base = 0.05 }),
+		wave("Head", "ry", 0.03, 0.7),
+		wave("Tail", "rx", 0.16, speed, { shift = QUARTER - front - 1.4, base = 0.3 }),
+		wave("Tail", "ry", 0.1, speed * 0.5, { shift = 0.5 }),
+	}
+	-- Each leg: which way it swings (a front leg reaches forward while a hind leg drives back) and when in the
+	-- stride its foot lands: the trailing hind first, the leading hind, the trailing fore, the leading fore.
+	for _, leg in
+		{ { "BackLeft", 1, 0 }, { "BackRight", 1, 0.65 }, { "FrontLeft", -1, 1.9 }, { "FrontRight", -1, 2.55 } }
+	do
+		local name, side, lands = leg[1], leg[2], leg[3]
+		-- A leg's swing a * side * sin(speed * t + lag) puts its foot down furthest forward: a hind leg at -pi/2, a
+		-- front leg at pi/2.
+		local lag = -side * QUARTER - lands
+		table.insert(list, wave(name .. "Leg", "rx", a * side, speed, { shift = lag }))
+		if bend then
+			-- Folded most halfway through its swing forward; hind legs fold the other way (at the hock).
+			table.insert(
+				list,
+				wave(name .. "Shin", "rx", bend * side * -1, speed, { shift = lag - side * QUARTER, shape = "lift" })
+			)
+		end
+	end
+	return list
+end
+
+-- A serpent of the sky flying (decided 28 Nov 2026: the owner found the Lunar Dragon "more hovering" than flying, and
+-- asked for it to fly "gracefully and nimbly"): its long body rides on a wave that runs from its neck to its tail,
+-- up and down and a little from side to side, each length a beat behind the one in front, so it swims through the
+-- air like a ribbon; it climbs and dives in long swoops, nose up as it climbs and down as it dives, and swerves and
+-- banks from side to side; the head holds steady, looking ahead; the front claws sweep back and paddle the air.
+local function skyFlight(speed: number): { Wave }
+	local swoop, swerve = speed / 2, speed / 4
+	local list = {
+		-- Climbing and diving (up and down 5 voxels), tipped nose up while it climbs and nose down while it dives.
+		wave("Body", "py", 5, swoop, { base = 6 }),
+		wave("Body", "rx", 0.14, swoop, { shift = -QUARTER }),
+		wave("Body", "rx", 0.05, speed, { shift = 0.5 }),
+		-- Swerving from side to side and banking into each turn, with quicker little tilts on top.
+		wave("Body", "ry", 0.12, swerve),
+		wave("Body", "rz", 0.16, swerve, { shift = -QUARTER }),
+		wave("Body", "rz", 0.04, speed * 0.7, { shift = 1 }),
+		-- The head steadies itself against the body's pitch and bank, and looks into each turn.
+		wave("Head", "rx", 0.1, swoop, { shift = QUARTER }),
+		wave("Head", "rx", 0.05, speed, { shift = 1.5 }),
+		wave("Head", "ry", 0.06, swerve, { shift = QUARTER }),
+		wave("Head", "rz", 0.08, swerve, { shift = QUARTER }),
+		-- Front claws swept back, paddling.
+		wave("LeftFin", "rx", 0.3, speed, { base = 0.5 }),
+		wave("RightFin", "rx", 0.3, speed, { base = 0.5, shift = 0.4 }),
+		wave("LeftFin", "rz", 0.2, speed, { base = 0.2, shift = QUARTER }),
+		wave("RightFin", "rz", -0.2, speed, { base = -0.2, shift = QUARTER + 0.4 }),
+	}
+	-- The wave down its lengths: up and down (more towards the tail) and side to side a quarter beat apart.
+	for k, length in { { "Segment1", 0.26, 0.1 }, { "Segment2", 0.34, 0.13 }, { "Tail", 0.42, 0.17 } } do
+		local name, lift, sway = length[1], length[2], length[3]
+		table.insert(list, wave(name, "rx", lift, speed, { shift = -k * 1.15 }))
+		table.insert(list, wave(name, "ry", sway, speed, { shift = -k * 1.15 - QUARTER }))
+	end
+	return list
+end
+
+-- A sea serpent swimming hard: a strong wave runs from its neck down its coils to the tail, swinging them from side to
+-- side, further towards the tail, and rolling its humps up and down a quarter beat behind, so the whole body
+-- corkscrews forward through the water; the neck leans into the swim and sways with each stroke while the head holds
+-- steady, looking ahead; the front fins row hard, sweeping back on each stroke.
+local function serpentSwim(speed: number): { Wave }
+	local list = {
+		wave("Body", "py", 1, speed, { base = 2, shift = 0.6 }),
+		wave("Body", "rx", 0.06, speed, { base = 0.12, shift = 0.3 }),
+		wave("Body", "ry", 0.1, speed, { shift = 0.9 }),
+		wave("Body", "rz", 0.05, speed, { shift = 0.4 }),
+		wave("Head", "rx", -0.06, speed, { base = -0.1, shift = 0.3 }),
+		wave("Head", "ry", -0.09, speed, { shift = 0.9 }),
+		wave("Head", "ry", 0.04, 0.9),
+		wave("LeftFin", "rz", 0.55, speed, { base = 0.25 }),
+		wave("RightFin", "rz", -0.55, speed, { base = -0.25 }),
+		wave("LeftFin", "rx", 0.3, speed, { base = 0.2, shift = QUARTER }),
+		wave("RightFin", "rx", 0.3, speed, { base = 0.2, shift = QUARTER }),
+		wave("LeftFin", "ry", 0.2, speed, { shift = math.pi }),
+		wave("RightFin", "ry", -0.2, speed, { shift = math.pi }),
+		-- The coils stay level as the neck leans forward.
+		wave("Segment1", "rx", 0, speed, { base = -0.12 }),
+	}
+	for k, length in { { "Segment1", 0.2, 0.1 }, { "Segment2", 0.34, 0.15 }, { "Tail", 0.5, 0.2 } } do
+		local name, sway, lift = length[1], length[2], length[3]
+		table.insert(list, wave(name, "ry", sway, speed, { shift = -k * 1.0 }))
+		table.insert(list, wave(name, "rx", lift, speed, { shift = -k * 1.0 - QUARTER }))
+	end
+	return list
+end
+
 -- The two side heads of a three-headed beast, each with a mind of its own: looking about out of step with the
 -- other heads (a slow turn, a quicker glance, a nod and a tilt), now and then snapping at the air; and, at a walk
 -- (`speed`), bobbing with the stride.
@@ -397,12 +579,13 @@ end
 -- a joint turns by the difference between its length's heading and the one before, less the turn it was drawn
 -- with. The neck sways a little with the S while the head holds steady and looks ahead.
 local SLITHER_SWING, SLITHER_STEP, SLITHER_SPEED = 0.75, 0.95, 5
-local function slither(): { Wave }
+local function slither(speed: number?): { Wave }
+	local pace = speed or SLITHER_SPEED
 	local list = {
-		wave("Body", "ry", 0.05, SLITHER_SPEED, { shift = 0.4 }),
-		wave("Head", "ry", -0.06, SLITHER_SPEED, { shift = 0.2 }),
+		wave("Body", "ry", 0.05, pace, { shift = 0.4 }),
+		wave("Head", "ry", -0.06, pace, { shift = 0.2 }),
 		wave("Head", "ry", 0.03, 1.1),
-		wave("Head", "rx", 0.025, SLITHER_SPEED * 2, { shift = 1 }),
+		wave("Head", "rx", 0.025, pace * 2, { shift = 1 }),
 	}
 	for k, name in SNAKE_LENGTHS do
 		local drawn = SNAKE_COIL[k] - (SNAKE_COIL[k - 1] or 0)
@@ -410,19 +593,13 @@ local function slither(): { Wave }
 			-- Straight back from the neck, swinging.
 			table.insert(
 				list,
-				wave(
-					name,
-					"ry",
-					SLITHER_SWING,
-					SLITHER_SPEED,
-					{ base = wrapped(math.pi - drawn), shift = -SLITHER_STEP }
-				)
+				wave(name, "ry", SLITHER_SWING, pace, { base = wrapped(math.pi - drawn), shift = -SLITHER_STEP })
 			)
 		else
 			-- In line with the length before, give or take the difference in their swings.
 			table.insert(
 				list,
-				wave(name, "ry", 2 * SLITHER_SWING * math.sin(SLITHER_STEP / 2), SLITHER_SPEED, {
+				wave(name, "ry", 2 * SLITHER_SWING * math.sin(SLITHER_STEP / 2), pace, {
 					base = wrapped(-drawn),
 					shift = -(k - 0.5) * SLITHER_STEP - QUARTER,
 				})
@@ -435,18 +612,19 @@ end
 -- On the ground: a ripple runs down a long body's lengths from the neck to the tail, side to side only, flat along
 -- the ground, each length a beat behind the one before, the head steadying itself and looking about, the front pair
 -- of legs (or fins) paddling. A centipede crawls with it.
-local function groundRipple(): { Wave }
+local function groundRipple(speed: number?): { Wave }
+	local pace = speed or 3
 	return {
-		wave("Body", "ry", 0.05, 3, { shift = 0.9 }),
-		wave("Body", "py", 0.08, 6, { shape = "bounce" }),
-		wave("Segment1", "ry", 0.14, 3, { shift = -0.9 }),
-		wave("Segment2", "ry", 0.18, 3, { shift = -1.8 }),
-		wave("Tail", "ry", 0.24, 3, { shift = -2.7 }),
-		wave("Head", "ry", -0.07, 3, { shift = 1.6 }),
+		wave("Body", "ry", 0.05, pace, { shift = 0.9 }),
+		wave("Body", "py", 0.08, pace * 2, { shape = "bounce" }),
+		wave("Segment1", "ry", 0.14, pace, { shift = -0.9 }),
+		wave("Segment2", "ry", 0.18, pace, { shift = -1.8 }),
+		wave("Tail", "ry", 0.24, pace, { shift = -2.7 }),
+		wave("Head", "ry", -0.07, pace, { shift = 1.6 }),
 		wave("Head", "ry", 0.08, 0.7),
 		wave("Head", "rx", 0.03, 1.5, { shift = 1 }),
-		wave("LeftFin", "ry", 0.25, 6),
-		wave("RightFin", "ry", 0.25, 6, { shift = math.pi }),
+		wave("LeftFin", "ry", 0.25, pace * 2),
+		wave("RightFin", "ry", 0.25, pace * 2, { shift = math.pi }),
 	}
 end
 
@@ -458,6 +636,7 @@ PetAnimations.MOVES = {
 		}),
 		Walk = jointedLegs(0.42, 0.75, 6, 0.25, false, true),
 		Stomp = jointedLegs(0.34, 0.65, 4.2, 0.35, true, true),
+		Run = joined(gallop(0.55, 11, 0.6, 0.9), { wave("Jaw", "rx", 0.05, 11, { base = 0.18 }) }),
 		Roar = BEAST_ROAR,
 	},
 	-- A beast with three heads (Cerberus): the middle one with its jaw, the other two each moving on its own.
@@ -467,6 +646,7 @@ PetAnimations.MOVES = {
 		}),
 		Walk = joined(jointedLegs(0.42, 0.75, 6, 0.25, false, true), sideHeads(6)),
 		Stomp = joined(jointedLegs(0.34, 0.65, 4.2, 0.35, true, true), sideHeads(4.2)),
+		Run = joined(gallop(0.5, 10, 0.6, 0.85), sideHeads(10), { wave("Jaw", "rx", 0.05, 10, { base = 0.18 }) }),
 		Roar = joined(BEAST_ROAR, sideHeadsRoar()),
 	},
 	-- Four long legs that bend at the knee (deer, camels, elephants, sauropods).
@@ -474,12 +654,21 @@ PetAnimations.MOVES = {
 		Idle = idle(),
 		Walk = jointedLegs(0.4, 0.7, 5.5, 0.25),
 		Stomp = jointedLegs(0.32, 0.6, 4, 0.35, true),
+		Run = gallop(0.5, 10, 0.5, 0.85),
+		-- For the heaviest (the Brachiosaurus, Woolly Mammoth and Molten Rhino): a hurried stomp.
+		HeavyRun = stompRun(0.3, 0.8, 6.5, 0.6),
+		-- For the Blaze Stallion: a true gallop.
+		GallopRun = gallopRun(0.62, 11, 0.9, 1),
 	},
 	Quadruped = {
 		Idle = idle(),
 		Walk = fourLegs(0.45, 6, 0.25),
 		Stomp = fourLegs(0.35, 4, 0.35, true),
 		Hop = hop(),
+		Run = gallop(0.6, 11, 0.5),
+		HopRun = bound(8.5, 2),
+		-- For the Obsidian Goat: a true gallop.
+		GallopRun = gallopRun(0.7, 12, 0.7),
 	},
 	LowSlung = {
 		Idle = idle(),
@@ -487,6 +676,9 @@ PetAnimations.MOVES = {
 		Crawl = joined(fourLegs(0.6, 4.5, 0.12), wiggle(0.08, 4.5)),
 		Stomp = joined(fourLegs(0.5, 4, 0.3, true), wiggle(0.05, 4)),
 		Hop = hop(),
+		-- A fast scuttle, the body snaking from side to side over its legs.
+		Run = joined(fourLegs(0.75, 11, 0.3), wiggle(0.12, 11), { wave("Tail", "rx", 0.05, 11, { base = 0.1 }) }),
+		HopRun = bound(8.5, 2),
 	},
 	Winged = {
 		Idle = joined(idle(), {
@@ -529,6 +721,18 @@ PetAnimations.MOVES = {
 			wave("Head", "rx", 0.05, 6.5),
 			wave("Head", "ry", 0.15, 0.8),
 		}, beating(6.5, 0.55, 0.15, 0.12, true)),
+		-- Flying low and fast with its rider: as Fly, nearer the ground, tipped further forward, beating harder.
+		Run = joined({
+			wave("Body", "py", 0.3, 6, { base = 3, tall = true, shift = math.pi }),
+			wave("Body", "rx", 0.05, 6, { base = 0.4 }),
+			wave("Body", "rz", 0.1, 1.5),
+			wave("LeftLeg", "rx", 0.05, 6, { base = 1.2, shift = -0.8 }),
+			wave("RightLeg", "rx", 0.05, 6, { base = 1.2, shift = -0.8 }),
+			wave("Tail", "rx", 0.1, 6, { base = -0.4, shift = 1.5 }),
+			wave("Tail", "ry", 0.1, 3),
+			wave("Head", "rx", 0.04, 6, { base = -0.4, shift = math.pi }),
+			wave("Head", "ry", 0.05, 0.8),
+		}, beating(6.5, 0.75, 0.1, 0.2, true)),
 	},
 	-- Four legs that bend at the knee and a pair of wings: a heavy tread on the ground, and in the air the same
 	-- wingbeats as birds, legs folded up under it in flight and hanging, swaying, as it hovers.
@@ -574,6 +778,24 @@ PetAnimations.MOVES = {
 			wave("Head", "ry", 0.15, 0.7),
 			wave("Head", "rx", 0.04, 5.5),
 		}, beating(5.5, 0.5, 0.15, 0.1, true)),
+		-- Flying low and fast with its rider, legs folded up under it.
+		Run = joined({
+			wave("Body", "py", 0.3, 5.5, { base = 3, tall = true, shift = math.pi }),
+			wave("Body", "rx", 0.04, 5.5, { base = 0.2 }),
+			wave("Body", "rz", 0.07, 1.2),
+			wave("FrontLeftLeg", "rx", 0.05, 5.5, { base = -0.6, shift = -0.8 }),
+			wave("FrontRightLeg", "rx", 0.05, 5.5, { base = -0.6, shift = -0.8 }),
+			wave("FrontLeftShin", "rx", 0.05, 5.5, { base = 1.4, shift = -1.4 }),
+			wave("FrontRightShin", "rx", 0.05, 5.5, { base = 1.4, shift = -1.4 }),
+			wave("BackLeftLeg", "rx", 0.05, 5.5, { base = 0.8, shift = -0.8 }),
+			wave("BackRightLeg", "rx", 0.05, 5.5, { base = 0.8, shift = -0.8 }),
+			wave("BackLeftShin", "rx", 0.06, 5.5, { base = 0.6, shift = -1.4 }),
+			wave("BackRightShin", "rx", 0.06, 5.5, { base = 0.6, shift = -1.4 }),
+			wave("Tail", "rx", 0.08, 5.5, { base = -0.1, shift = 1.5 }),
+			wave("Tail", "ry", 0.18, 2.5),
+			wave("Head", "rx", 0.04, 5.5, { base = -0.2, shift = math.pi }),
+			wave("Head", "ry", 0.05, 0.7),
+		}, beating(5.5, 0.65, 0.1, 0.16, true)),
 	},
 	Biped = {
 		Idle = joined(idle(false), {
@@ -584,6 +806,7 @@ PetAnimations.MOVES = {
 		}),
 		Walk = biped(0.35, 0.4, 6, 0.3, 0.05),
 		Stomp = biped(0.3, 0.35, 4, 0.35, 0.06),
+		Run = joined(biped(0.75, 0.9, 10, 0.5, 0.04), leaning(0.14, 10)),
 	},
 	Giant = {
 		Idle = joined(idle(false), {
@@ -596,6 +819,7 @@ PetAnimations.MOVES = {
 		}),
 		Walk = giant(0.35, 0.4, 5, 0.3, 0.05, 0.55),
 		Stomp = giant(0.3, 0.35, 3.6, 0.4, 0.06, 0.5),
+		Run = joined(giant(0.6, 0.75, 8, 0.55, 0.05, 0.95), leaning(0.12, 8)),
 	},
 	-- Two strong legs, small arms and a long tail held out behind for balance (raptors): the body tips side to side
 	-- over the stepping leg and its hips twist, the tail swings the other way, lagging, and the head bobs with each
@@ -632,6 +856,19 @@ PetAnimations.MOVES = {
 			wave("LeftArm", "rx", 0.12, 4, { shift = -0.5 }),
 			wave("RightArm", "rx", -0.12, 4, { shift = -0.5 }),
 		},
+		-- Sprinting, leaning far forward with its tail held out level behind for balance.
+		Run = joined({
+			wave("LeftLeg", "rx", 0.8, 12),
+			wave("RightLeg", "rx", -0.8, 12),
+			wave("Body", "rz", 0.05, 12),
+			wave("Body", "ry", 0.03, 12, { shift = QUARTER }),
+			wave("Body", "py", 0.45, 12, { shift = QUARTER, shape = "bounce" }),
+			wave("Tail", "ry", 0.14, 12, { shift = math.pi - 0.8 }),
+			wave("Tail", "rx", 0.05, 24, { shift = 1, base = 0.15 }),
+			wave("Head", "ry", -0.04, 12, { shift = QUARTER }),
+			wave("LeftArm", "rx", 0.2, 12, { shift = -0.5, base = -0.3 }),
+			wave("RightArm", "rx", -0.2, 12, { shift = -0.5, base = -0.3 }),
+		}, leaning(0.18, 12)),
 		-- Rearing back with its head thrown up and shaking, arms spread, tail lashing.
 		Roar = {
 			wave("Body", "rx", 0.04, 9, { base = -0.18 }),
@@ -652,6 +889,7 @@ PetAnimations.MOVES = {
 		}),
 		Walk = stride(0.36, 0.65, 5, 0.3),
 		Stomp = stride(0.3, 0.6, 3.6, 0.45),
+		Run = joined(stride(0.55, 1.0, 8.5, 0.55), leaning(0.12, 8.5)),
 		-- Rearing back with its head thrown up and shaking, jaws gaping, arms spread, tail lashing.
 		Roar = {
 			wave("Body", "rx", 0.03, 9, { base = -0.14 }),
@@ -694,6 +932,20 @@ PetAnimations.MOVES = {
 			wave("Head", "rx", -0.05, 1.6),
 			wave("Head", "ry", -0.04, 2.4, { shift = 0.4 }),
 		},
+		-- Swimming hard: quick, deep strokes of the tail that kick the whole body up and down, fins beating.
+		Run = {
+			wave("Body", "py", 0.4, 2.5, { base = 0.8 }),
+			wave("Body", "rx", 0.07, 5.5, { shift = 0.4 }),
+			wave("Body", "ry", 0.04, 5.5, { shift = 1 }),
+			wave("LeftFin", "rz", 0.4, 5.5, { base = 0.2 }),
+			wave("RightFin", "rz", -0.4, 5.5, { base = -0.2 }),
+			wave("LeftFin", "rx", 0.15, 5.5, { shift = QUARTER }),
+			wave("RightFin", "rx", 0.15, 5.5, { shift = QUARTER }),
+			wave("Tail", "rx", 0.45, 5.5, { shift = -0.8 }),
+			wave("Tail", "ry", 0.12, 5.5, { shift = -1.2 }),
+			wave("Head", "rx", -0.05, 5.5),
+			wave("Head", "ry", -0.04, 5.5, { shift = 0.4 }),
+		},
 	},
 	-- Every tentacle writhes slowly, each a little out of step with the next; crawling, it hauls itself along (see
 	-- `haul`).
@@ -705,6 +957,8 @@ PetAnimations.MOVES = {
 			wave("Body", "py", 0.15, 1),
 		}, writhe(1.1, 0.05)),
 		Crawl = haul(2.4),
+		-- Hauling itself along at full stretch.
+		Run = haul(4.4),
 	},
 	-- A sea serpent: a wave runs down its coils from the neck to the tail fan, both from side to side and up and
 	-- down, each length a beat behind the one before, and swells towards the tail. Swimming, it rises off the
@@ -754,11 +1008,19 @@ PetAnimations.MOVES = {
 			wave("LeftFin", "ry", 0.12, 2.4, { shift = math.pi }),
 			wave("RightFin", "ry", -0.12, 2.4, { shift = math.pi }),
 		},
+		-- Swimming hard, low over the ground (the Leviathan; decided 28 Nov 2026: the owner found it "hardly looks like
+		-- it's swimming"): see `serpentSwim`.
+		Run = serpentSwim(5),
+		-- Flying through the sky (the Lunar Dragon): see `skyFlight`.
+		FlyRun = skyFlight(3.4),
+		-- On the ground (a centipede): the ground ripple, twice as fast.
+		CrawlRun = groundRipple(7),
 	},
 	-- A great land snake, its neck reared (the Titan Anaconda): it rests coiled, and uncoils into an S to slither.
 	Snake = {
 		Idle = coiled(),
 		Slither = slither(),
+		Run = slither(9),
 	},
 	ManyLegged = {
 		Idle = {
@@ -778,9 +1040,9 @@ for i = 1, 8 do
 end
 
 -- Tripod walk: three legs swing forward, lifted, while the other three push back. The body rolls a little over each
--- tripod, and the tail (a scorpion's sting) sways after it.
-do
-	local walk = PetAnimations.MOVES.ManyLegged.Walk
+-- tripod, and the tail (a scorpion's sting) sways after it. `swing` is how far each leg swings, at `speed`.
+local function tripod(speed: number, swing: number): { Wave }
+	local walk = {}
 	for _, leg in
 		{
 			{ "FrontLeftLeg", 1, 1 },
@@ -792,15 +1054,18 @@ do
 		}
 	do
 		local name, group, side = leg[1], leg[2], leg[3]
-		table.insert(walk, wave(name, "ry", 0.35 * group * side, 6))
-		table.insert(walk, wave(name, "rz", 0.3 * side, 6, { shift = QUARTER * group, shape = "lift" }))
+		table.insert(walk, wave(name, "ry", swing * group * side, speed))
+		table.insert(walk, wave(name, "rz", 0.3 * side, speed, { shift = QUARTER * group, shape = "lift" }))
 	end
-	table.insert(walk, wave("Body", "py", 0.15, 6, { shift = QUARTER, shape = "bounce" }))
-	table.insert(walk, wave("Body", "rz", 0.02, 6))
-	table.insert(walk, wave("Head", "ry", 0.06, 6))
-	table.insert(walk, wave("Tail", "rx", 0.08, 6, { shift = -0.6 }))
-	table.insert(walk, wave("Tail", "ry", 0.08, 3, { shift = 1 }))
+	table.insert(walk, wave("Body", "py", 0.15, speed, { shift = QUARTER, shape = "bounce" }))
+	table.insert(walk, wave("Body", "rz", 0.02, speed))
+	table.insert(walk, wave("Head", "ry", 0.06, speed))
+	table.insert(walk, wave("Tail", "rx", 0.08, speed, { shift = -0.6 }))
+	table.insert(walk, wave("Tail", "ry", 0.08, speed / 2, { shift = 1 }))
+	return walk
 end
+PetAnimations.MOVES.ManyLegged.Walk = tripod(6, 0.35)
+PetAnimations.MOVES.ManyLegged.Run = tripod(12, 0.45)
 
 -- The names of the moves a skeleton has.
 function PetAnimations.movesOf(skeleton: string): { string }
@@ -824,6 +1089,21 @@ function PetAnimations.moveFor(skeleton: string, gait: string): string
 		end
 	end
 	return "Idle"
+end
+
+-- The move a pet plays running flat out (ridden, or running on down the runway): the one its design picks (`run`:
+-- HeavyRun, GallopRun or FlyRun), if its skeleton has it; else its gait's own run if its skeleton has one (HopRun for a
+-- hopper, CrawlRun for a crawling serpent), else its skeleton's Run, else how it gets about.
+function PetAnimations.runFor(skeleton: string, gait: string, run: string?): string
+	local moves = PetAnimations.MOVES[skeleton] or {}
+	if run and moves[run] then
+		return run
+	elseif moves[gait .. "Run"] then
+		return gait .. "Run"
+	elseif moves.Run then
+		return "Run"
+	end
+	return PetAnimations.moveFor(skeleton, gait)
 end
 
 -- The move a pet shows off when nothing else says what it is doing: winged pets hover, the rest get about.

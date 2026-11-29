@@ -265,6 +265,8 @@ local function update()
 	local camera = Workspace.CurrentCamera
 	if camera then
 		local position = camera.CFrame.Position
+		-- Light at the hub, closer out on the runway.
+		fogStart, fogEnd = ZoneMoods.baseFog(position.Z)
 		local mood, weight = ZoneMoods.at(position.X, position.Y, position.Z)
 		if mood and weight > 0 then
 			local moodFog = rgb(mood.fog):Lerp(Color3.new(0, 0, 0), (1 - daylight) * MOOD_NIGHT_DIM)

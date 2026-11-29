@@ -1,6 +1,8 @@
 --!strict
--- The Forest's pets: the Squirrel, Bunny, Hedgehog, Fox, Owl, Bear, Moss Stag and Treant. See PetModels/Designs for
--- the style they are drawn in, and PetModels/Segmented and PetModels/Common for the drawing tools.
+-- The Forest's pets: the Squirrel, Bunny, Hedgehog, Fox, Owl, Bear, Moss Stag and Toadstool King. See
+-- PetModels/Designs for the style they are drawn in, and PetModels/Segmented and PetModels/Common for the drawing
+-- tools. The Treant, the Forest's Mythic before the Toadstool King, hatches from the Golem Egg now and is drawn in
+-- PetModels/Golems.
 
 local Kit = require(script.Parent.Kit)
 local Segmented = require(script.Parent.Segmented)
@@ -10,7 +12,6 @@ type Design = Kit.Design
 type Vec = Kit.Vec
 type Color = Kit.Color
 type Limb = Kit.Limb
-type Tile = Segmented.Tile
 
 local rgb = Kit.rgb
 local NEON = Kit.NEON
@@ -19,6 +20,7 @@ local vscale = Kit.vscale
 local vlerp = Kit.vlerp
 local vnorm = Kit.vnorm
 local vsub = Kit.vsub
+local vcross = Kit.vcross
 
 local W = Segmented.WORLD
 local block = Segmented.block
@@ -231,238 +233,254 @@ Forest.MossStag = {
 }
 
 ----------------------------------------------------------------------------------------------------------------
--- Treant: a walking oak, built of plates of bark split by glowing green cracks. A
--- glowing heart in a hollow of its chest; broad mossy shoulders; a head grown from the trunk with a scowling face
--- (glowing eyes deep under a heavy brow, a gnarled nose and a crooked glowing mouth); a great crown of leaves on
--- branches, in blossom, with glowing sap knots; long branching arms with twig fingers and leafy sprigs; vines and
--- flowers trailing from its shoulders; and legs that end in roots spreading over the ground.
+-- Toadstool King: a huge, powerful toad (redrawn 28 Nov 2026: the owner wanted "a large brownish greenish toad
+-- without all the warts and mushrooms", keeping a crown, to "make it look cool", and then for it to "closely resemble
+-- the style of all current pets", so it is drawn in chunky blocks like them). Olive-brown, a darker brown back domed
+-- over its shoulders with a few dark blotches and a row of knobs down each side of its spine, a cream throat and belly
+-- plates, a broad flat head with a wide mouth turned up at the corners, fierce glowing golden eyes under heavy brows,
+-- and softly glowing glands behind them. It wears a crown of golden toadstools set with glowing jewels round a glowing
+-- toadstool, a gold collar with a glowing jewel on its chest and gold cuffs on its wrists; a small red toadstool grows
+-- on each haunch. It took the Treant's place as the Forest's Mythic (decided 27 Nov 2026).
 
-Forest.Treant = {
-	name = "Treant",
-	skeleton = "Giant",
-	gait = "Stomp",
+Forest.ToadstoolKing = {
+	name = "Toadstool King",
+	skeleton = "LowSlung",
+	gait = "Hop",
 	scale = 1,
 	draw = function(pet)
-		local BARK = rgb(96, 68, 46)
-		local BARK_DARK = rgb(66, 46, 34)
-		local BARK_LIGHT = rgb(128, 96, 64)
-		local MOSS = rgb(78, 140, 52)
-		local MOSS_DARK = rgb(52, 104, 40)
-		local GLOW = rgb(110, 255, 110)
-		local SAP = rgb(200, 255, 130)
-		local LEAF = rgb(56, 138, 56)
-		local LEAF_DARK = rgb(36, 100, 42)
-		local LEAF_LIGHT = rgb(104, 180, 74)
-		local BLOSSOM = rgb(255, 176, 206)
-		local BLOSSOM_DEEP = rgb(240, 120, 170)
-		local DARK = rgb(30, 22, 18)
+		local SKIN = rgb(116, 112, 60)
+		local SKIN_SIDE = rgb(138, 130, 74)
+		local SKIN_BACK = rgb(86, 78, 42)
+		local SKIN_DARK = rgb(70, 62, 34)
+		local BLOTCH = rgb(82, 72, 40)
+		local BELLY = rgb(228, 208, 152)
+		local BELLY_DARK = rgb(198, 176, 122)
+		local CAP = rgb(220, 50, 42)
+		local SPOT = rgb(255, 248, 234)
+		local STEM = rgb(242, 232, 206)
+		local GILL = rgb(216, 192, 158)
+		local GLOW = rgb(80, 240, 214)
+		local GLOW_STEM = rgb(196, 255, 238)
+		local GOLD = rgb(255, 196, 56)
+		local GOLD_DEEP = rgb(222, 148, 30)
+		local EYE = rgb(255, 204, 60)
+		local DARK = rgb(42, 32, 26)
+		local WHITE = rgb(255, 255, 255)
+		local style = { color = SKIN, top = SKIN_BACK, belly = BELLY }
 
-		-- Bark: tall plates, lighter where they face up, in patches of darker bark, mossy here and there.
-		local function bark(t: Tile): (Color?, string?)
-			local n = Kit.patches(t.at, 3)
-			if t.normal[2] > 0.6 then
-				return if n > 0.5 then MOSS else BARK_LIGHT, nil
-			elseif n < 0.32 then
-				return BARK_DARK, nil
-			elseif n > 0.8 then
-				return MOSS_DARK, nil
+		-- A toadstool in blocks, growing from `base` along `up`: a stout stem `tall` long and a cap `wide` across (a
+		-- broad block under a smaller one, pale gills under it), dotted with `spot` if given.
+		local function toadstool(
+			limb: Limb,
+			base: Vec,
+			up: Vec,
+			tall: number,
+			wide: number,
+			cap: Color,
+			material: string?,
+			spot: Color?,
+			stem: Color?
+		)
+			local u = vnorm(up)
+			local a = Kit.squareTo(u)
+			local axes = { a, u, vcross(a, u) }
+			local glowing = material == NEON
+			local top = vadd(base, vscale(u, tall))
+			local function at(x: number, y: number, z: number): Vec
+				return vadd(top, vadd(vscale(a, x), vadd(vscale(u, y), vscale(axes[3], z))))
 			end
-			return BARK, nil
-		end
-		local function style(thick: number, seed: number, pick: ((Tile) -> (Color?, string?))?): Segmented.RockStyle
-			return {
-				thick = thick,
-				gap = 0.24,
-				core = GLOW,
-				coreSize = 0.86,
-				crack = GLOW,
-				crackShare = 0.22,
-				seed = seed,
-				pick = pick or bark,
-			}
-		end
-		-- A sprig of leaves at the end of a twig from `from` along `dir`.
-		local function sprig(limb: Limb, from: Vec, dir: Vec, long: number, seed: number)
-			local tip = vadd(from, vscale(vnorm(dir), long))
-			Common.branch(limb, { from, vlerp(from, tip, 0.5), tip }, 0.4, BARK_DARK)
-			for l = 0, 2 do
-				local root = vlerp(from, tip, 0.45 + l * 0.22)
-				local out = vnorm(vadd(dir, { (l - 1) * 0.8, 0.6, (Kit.noise({ seed, l, 2 }) - 0.5) }))
-				Common.leaf(
-					limb,
-					root,
-					vadd(root, vscale(out, 1.2)),
-					0.8,
-					{ 0, 1, 0 },
-					if l == 1 then LEAF_LIGHT else LEAF
+			seg(limb, W, base, top, wide * 0.36, wide * 0.36, stem or if glowing then GLOW_STEM else STEM, nil, a, 0.1)
+			limb:part(
+				at(0, 0, 0),
+				{ wide * 0.82, wide * 0.1, wide * 0.82 },
+				axes,
+				stem or if glowing then GLOW_STEM else GILL
+			)
+			limb:part(at(0, wide * 0.15, 0), { wide, wide * 0.26, wide }, axes, cap, material)
+			limb:part(at(0, wide * 0.36, 0), { wide * 0.62, wide * 0.2, wide * 0.62 }, axes, cap, material)
+			if spot then
+				local spotMaterial = if spot == GLOW then NEON else nil
+				for _, p in { { 0.38, 0 }, { -0.38, 0.1 }, { 0.05, 0.38 }, { -0.08, -0.38 } } do
+					limb:part(
+						at(p[1] * wide, wide * 0.29, p[2] * wide),
+						vscale({ 0.17, 0.05, 0.17 }, wide),
+						axes,
+						spot,
+						spotMaterial
+					)
+				end
+				limb:part(
+					at(0.1 * wide, wide * 0.46, 0.08 * wide),
+					vscale({ 0.2, 0.04, 0.2 }, wide),
+					axes,
+					spot,
+					spotMaterial
 				)
 			end
 		end
 
-		-- The trunk, with a hollow in its chest where its heart glows, broad shoulders and hips of bark, moss on its
-		-- shoulders and vines trailing from them.
-		local body = pet:limb("Body", { 0, 10, 0 })
-		Segmented.pillar(
-			body,
-			W,
-			{ 0, 8.6, 0 },
-			{ 0, 19.0, 0.2 },
-			3.6,
-			4.4,
-			3,
-			12,
-			style(0.7, 1, function(t)
-				if t.normal[3] > 0.6 and math.abs(t.at[1]) < 1.6 and t.at[2] > 13.0 and t.at[2] < 17.5 then
-					return nil, nil
-				end
-				return bark(t)
-			end)
-		)
-		Kit.egg(body, { 0, 15.2, 2.4 }, { 3.0, 3.4, 2.2 }, nil, GLOW, NEON)
-		Kit.egg(body, { 0, 15.2, 2.9 }, { 1.6, 1.9, 1.2 }, nil, SAP, NEON)
-		Segmented.boulder(body, W, { 0, 19.6, 0.1 }, { 5.8, 2.6, 4.0 }, 5, 14, style(0.7, 2))
-		Segmented.boulder(body, W, { 0, 8.4, 0 }, { 4.4, 2.0, 3.4 }, 4, 12, style(0.6, 3))
+		-- The body: broad and squat, darker brown over its back, domed over its shoulders, cream belly plates under it.
+		local body = pet:limb("Body", { 0, 5.2, -1.0 })
+		local trunk = chain(body, W, {
+			{ 0, 5.0, 4.6, 8.0, 5.6 },
+			{ 0, 5.4, 2.0, 11.0, 7.4 },
+			{ 0, 5.5, -1.5, 12.0, 7.8 },
+			{ 0, 5.2, -4.8, 11.0, 7.0 },
+			{ 0, 4.8, -7.0, 8.0, 5.4 },
+		}, style)
+		local dome = chain(body, W, {
+			{ 0, 9.0, 3.0, 6.6, 1.6 },
+			{ 0, 9.5, -1.5, 8.4, 1.9 },
+			{ 0, 9.0, -5.6, 6.4, 1.4 },
+		}, { color = SKIN_BACK, top = SKIN_DARK })
+		-- Its flanks bulging out low on each side.
 		for _, s in { 1, -1 } do
-			-- Moss over the shoulder.
-			Common.tuft(
-				body,
-				{ 4.0 * s, 22.0, 0 },
-				{ 0.7 * s, -1, 0 },
-				{ 0, 0, 1 },
-				5,
-				0.8,
-				2.0,
-				0.8,
-				{ 1, 0, 0 },
-				{ MOSS, MOSS_DARK },
-				40 + s
+			block(body, W, { 5.4 * s, 3.9, -1.0 }, { 2.2, 3.8, 8.2 }, SKIN_SIDE)
+			block(body, W, { 5.1 * s, 2.3, -1.0 }, { 2.4, 1.0, 7.6 }, BELLY_DARK)
+		end
+		-- A row of knobs down each side of its spine, and a few dark blotches.
+		Common.scutes(body, trunk, SKIN_SIDE, function(i)
+			return i >= 2
+		end)
+		for _, p in { { trunk[2], 2.6, 0.6, 0.4 }, { trunk[3], -2.9, -0.5, -0.3 }, { trunk[4], 2.2, 0.4, 0.6 } } do
+			local b = p[1]
+			block(body, W, on(b, p[2], b[3][2] * 0.5 + 0.12, p[3]), { 2.0, 0.24, 1.6 }, BLOTCH, nil, p[4])
+		end
+		block(body, W, on(dome[2], 1.2, dome[2][3][2] * 0.5 + 0.26, 1.2), { 1.6, 0.2, 1.4 }, SKIN_DARK, nil, 0.5)
+
+		-- The head: broad and flat, a cream throat under a wide mouth, fierce golden eyes, and its crown.
+		local head = pet:limb("Head", { 0, 5.6, 3.6 })
+		block(head, W, { 0, 6.6, 6.2 }, { 10.0, 3.4, 5.6 }, SKIN)
+		block(head, W, { 0, 8.45, 6.0 }, { 8.0, 0.4, 4.8 }, SKIN_BACK)
+		block(head, W, { 0, 6.4, 9.5 }, { 8.2, 2.8, 1.4 }, SKIN)
+		block(head, W, { 0, 6.6, 10.4 }, { 6.2, 2.0, 0.6 }, SKIN)
+		block(head, W, { 0, 7.9, 9.4 }, { 6.6, 0.3, 1.6 }, SKIN_BACK)
+		-- The throat, and the wide mouth round the front from cheek to cheek, turned up at the corners.
+		block(head, W, { 0, 4.2, 6.6 }, { 9.6, 2.0, 6.0 }, BELLY)
+		block(head, W, { 0, 4.3, 9.9 }, { 7.6, 1.6, 1.0 }, BELLY)
+		block(head, W, { 0, 5.15, 6.9 }, { 10.16, 0.28, 6.7 }, DARK)
+		block(head, W, { 0, 5.15, 10.25 }, { 6.0, 0.28, 0.2 }, DARK)
+		for _, s in { 1, -1 } do
+			block(head, W, { 5.04 * s, 5.45, 4.1 }, { 0.12, 0.28, 1.3 }, DARK, nil, 0, -0.45)
+			-- Nostrils.
+			block(head, W, { 0.9 * s, 7.55, 10.45 }, { 0.45, 0.25, 0.4 }, DARK)
+			-- A big bulging eye on a mound: glowing gold, a dark bar of a pupil and a glint, under a heavy brow that
+			-- slopes down towards the middle, so it glares.
+			block(head, W, { 2.8 * s, 8.6, 7.4 }, { 2.8, 2.0, 2.8 }, SKIN, nil, math.pi / 4)
+			local eye = { 2.85 * s, 9.1, 8.1 }
+			Kit.egg(head, eye, { 2.2, 2.2, 2.2 }, nil, EYE, NEON)
+			local look = vnorm({ 0.45 * s, -0.15, 1 })
+			block(head, W, vadd(eye, vscale(look, 1.05)), { 1.1, 0.3, 0.24 }, DARK, nil, math.atan2(look[1], look[3]))
+			block(
+				head,
+				W,
+				vadd(eye, vscale(vnorm({ 0.2 * s, 0.25, 1 }), 1.02)),
+				{ 0.32, 0.32, 0.16 },
+				WHITE,
+				NEON,
+				0.15 * s
 			)
-			-- A vine trailing from the shoulder, leaves along it and a glowing flower at its end.
-			local vine =
-				{ { 4.6 * s, 20.6, 2.6 }, { 5.0 * s, 18.0, 3.6 }, { 4.6 * s, 15.2, 3.8 }, { 4.9 * s, 12.6, 3.4 } }
-			for v = 1, #vine - 1 do
-				seg(body, W, vine[v], vine[v + 1], 0.32, 0.32, MOSS_DARK, nil, nil, 0.2)
-				Common.leaf(body, vine[v + 1], vadd(vine[v + 1], { 0.8 * s, 0.4, 0.6 }), 0.7, { 0, 0, 1 }, LEAF)
-			end
-			Common.flower(body, vine[#vine], { s * 0.3, -0.2, 1 }, 5, 0.9, 0.6, BLOSSOM, SAP, 7 + s)
-			-- Glowing knots of sap in the bark.
-			Kit.egg(body, { 3.4 * s, 11.4, 2.6 }, { 0.9, 0.9, 0.9 }, nil, SAP, NEON)
+			block(head, W, { 2.75 * s, 10.05, 7.7 }, { 3.0, 0.7, 2.4 }, SKIN_BACK, nil, 0, 0.12, 0.35 * s)
+			-- A long gland behind the eye, glowing softly.
+			block(head, W, { 4.0 * s, 8.4, 4.8 }, { 1.5, 1.0, 2.8 }, SKIN_SIDE)
+			block(head, W, { 4.05 * s, 8.95, 4.8 }, { 0.6, 0.2, 2.0 }, GLOW, NEON)
 		end
-		Kit.egg(body, { -2.2, 18.4, 3.6 }, { 0.8, 0.8, 0.8 }, nil, SAP, NEON)
-
-		-- The head, grown from the top of the trunk: a scowling face and a great crown of leaves on branches.
-		local head = pet:limb("Head", { 0, 21.4, 0.6 })
-		Segmented.pillar(
-			head,
-			W,
-			{ 0, 20.8, 0.4 },
-			{ 0, 25.4, 0.6 },
-			2.8,
-			2.3,
-			2,
-			10,
-			style(0.55, 4, function(t)
-				if t.normal[3] > 0.7 and t.at[2] < 24.0 then
-					return BARK_DARK, nil
-				end
-				return bark(t)
-			end)
-		)
-		-- The face: a heavy brow of bark over glowing eyes, a gnarled nose and a crooked mouth glowing inside.
-		block(head, W, { 0, 24.0, 3.3 }, { 4.6, 0.9, 1.4 }, BARK_LIGHT, nil, 0, -0.25)
+		block(head, W, { -1.6, 8.7, 4.2 }, { 1.4, 0.2, 1.2 }, BLOTCH, nil, 0.4)
+		-- A gold collar round its throat, a glowing jewel set in gold hanging from it on its chest.
 		for _, s in { 1, -1 } do
-			glare(head, frame({ 1.15 * s, 23.2, 3.3 }, -math.pi / 2 * s, 0, 0), s, DARK, GLOW, 0.9, 0.45)
-			block(head, W, { 1.35 * s, 23.75, 3.6 }, { 1.6, 0.5, 0.8 }, BARK_DARK, nil, 0, 0, 0.3 * s)
+			block(head, W, { 4.92 * s, 3.9, 6.7 }, { 0.3, 0.55, 6.0 }, GOLD)
+			block(head, W, { 4.3 * s, 3.9, 10.0 }, { 0.3, 0.55, 1.5 }, GOLD, nil, -math.pi / 4 * s)
+			block(head, W, { 4.93 * s, 3.55, 6.7 }, { 0.26, 0.18, 6.0 }, GOLD_DEEP)
 		end
-		block(head, W, { 0, 22.5, 3.6 }, { 1.0, 1.4, 1.2 }, BARK, nil, 0, 0.2)
-		block(head, W, { 0.1, 21.4, 3.25 }, { 2.6, 0.45, 0.5 }, SAP, NEON, 0, 0, 0.08)
-		block(head, W, { 0.1, 21.4, 3.15 }, { 2.9, 0.7, 0.4 }, DARK, nil, 0, 0, 0.08)
-		for t = -1, 1 do
-			spike(head, W, { t * 0.8, 21.75, 3.55 }, { t * 0.8, 21.15, 3.6 }, 0.35, 0.3, { 0, 0, 1 }, BARK_LIGHT)
+		block(head, W, { 0, 3.9, 10.5 }, { 7.9, 0.55, 0.3 }, GOLD)
+		block(head, W, { 0, 3.55, 10.51 }, { 7.9, 0.18, 0.26 }, GOLD_DEEP)
+		block(head, W, { 0, 2.95, 10.6 }, { 1.4, 1.4, 0.35 }, GOLD, nil, 0, 0, math.pi / 4)
+		block(head, W, { 0, 2.95, 10.82 }, { 0.7, 0.7, 0.2 }, GLOW, NEON, 0, 0, math.pi / 4)
+		-- The crown: a golden band set with glowing jewels, golden toadstools for its points, the front one tallest,
+		-- round a glowing toadstool in the middle.
+		local crown = { 0, 9.1, 5.0 }
+		for k = 0, 13 do
+			local a = k / 14 * math.pi * 2
+			local p = vadd(crown, { math.sin(a) * 2.1, 0, math.cos(a) * 2.1 })
+			block(head, W, p, { 1.0, 1.2, 0.42 }, if k % 2 == 0 then GOLD else GOLD_DEEP, nil, a)
 		end
-		-- Branches rising from its head into the crown.
-		local crown = { 0, 30.0, 0.8 }
-		for b, dir in { { 0, 1, 0 }, { 1, 0.8, 0.2 }, { -1, 0.8, 0.2 }, { 0.4, 0.8, -0.8 }, { -0.4, 0.8, 0.8 } } do
-			local d = vnorm(dir)
-			local from = { d[1] * 1.2, 25.0, 0.6 + d[3] }
-			local to = vadd(from, vscale(d, 4.6))
-			Common.branch(head, { from, vlerp(from, to, 0.5), to }, 1.0, BARK_DARK)
-			if b > 1 then
-				Kit.egg(head, vlerp(from, to, 0.55), { 0.7, 0.7, 0.7 }, nil, SAP, NEON)
-			end
-		end
-		-- The crown: masses of leaf, in blossom.
-		Common.foliage(head, crown, { 6.2, 3.2, 4.0 }, 26, { LEAF_DARK, LEAF, LEAF_LIGHT, LEAF }, 1)
-		Common.foliage(head, vadd(crown, { 4.2, -0.6, 0.2 }), { 3.2, 2.4, 2.8 }, 10, { LEAF_DARK, LEAF, LEAF_LIGHT }, 2)
-		Common.foliage(
-			head,
-			vadd(crown, { -4.2, -0.6, 0.2 }),
-			{ 3.2, 2.4, 2.8 },
-			10,
-			{ LEAF_DARK, LEAF_LIGHT, LEAF },
-			3
-		)
-		Common.foliage(head, vadd(crown, { 0, 2.6, 0 }), { 3.6, 2.0, 3.0 }, 10, { LEAF, LEAF_LIGHT, LEAF_DARK }, 4)
-		for f = 1, 9 do
-			local a = f / 9 * math.pi * 2
-			local p =
-				vadd(crown, { 6.0 * math.cos(a) * 0.9, 1.2 + Kit.noise({ f, 2, 9 }) * 2, 3.6 * math.sin(a) * 0.9 })
-			local normal = vnorm({ math.cos(a), 0.9, math.sin(a) })
-			Common.flower(head, p, normal, 5, 0.9, 0.6, if f % 2 == 0 then BLOSSOM else BLOSSOM_DEEP, SAP, f)
-		end
-
-		-- Arms: mossy shoulders, long branching arms of bark, and hands of twigs.
-		pet:limbPair("LeftArm", "RightArm", { 6.0, 19.6, 0.2 }, function(arm)
-			Segmented.boulder(arm, W, { 6.6, 19.8, 0.2 }, { 2.4, 2.2, 2.4 }, 4, 9, style(0.6, 5))
-			Common.tuft(
-				arm,
-				{ 6.8, 22.0, 0.2 },
-				{ 0.4, 1, -0.2 },
-				{ 0, 0, 1 },
-				4,
-				0.7,
+		for k = 0, 6 do
+			local a = k / 7 * math.pi * 2
+			local out = { math.sin(a), 0, math.cos(a) }
+			local rim = vadd(crown, vscale(out, 2.1))
+			toadstool(
+				head,
+				vadd(rim, { 0, 0.4, 0 }),
+				vadd({ 0, 1, 0 }, vscale(out, 0.3)),
+				0.6 + 0.35 * (1 + math.cos(a)),
 				1.4,
-				0.7,
-				{ 1, 0, 0 },
-				{ MOSS, MOSS_DARK },
-				6
+				GOLD,
+				nil,
+				GLOW,
+				GOLD_DEEP
 			)
-			Segmented.pillar(arm, W, { 7.2, 18.4, 0.3 }, { 8.6, 13.4, 0.8 }, 1.8, 1.6, 2, 8, style(0.5, 6))
-			sprig(arm, { 8.6, 16.6, 0.6 }, { 1, 0.6, -0.2 }, 2.4, 1)
-		end)
-		pet:limbPair("LeftForearm", "RightForearm", { 8.6, 13.4, 0.8 }, function(forearm)
-			Segmented.pillar(forearm, W, { 8.6, 13.4, 0.8 }, { 9.4, 7.8, 2.0 }, 1.7, 1.5, 3, 8, style(0.5, 7))
-			Kit.egg(forearm, { 10.2, 11.4, 1.6 }, { 0.8, 0.8, 0.8 }, nil, SAP, NEON)
-			sprig(forearm, { 10.0, 11.0, 1.0 }, { 1, 0.2, -0.4 }, 2.2, 2)
-			-- Twig fingers, splayed, glowing at their tips.
-			local wrist = { 9.5, 7.6, 2.1 }
-			for f, dir in { { 0.5, -1, 0.6 }, { 0.1, -1, 0.9 }, { -0.3, -1, 0.7 }, { -0.6, -0.8, 0.1 } } do
-				local d = vnorm(dir)
-				local mid = vadd(wrist, vscale(d, 1.6))
-				local tip = vadd(mid, vscale(vnorm(vadd(d, { 0, 0.4, 0.3 })), 1.4 - f * 0.1))
-				Common.branch(forearm, { wrist, mid, tip }, 0.55, BARK_DARK, GLOW, NEON)
-			end
-		end, "LeftArm")
+			local between = a + math.pi / 7
+			block(
+				head,
+				W,
+				vadd(crown, { math.sin(between) * 2.32, 0, math.cos(between) * 2.32 }),
+				{ 0.5, 0.5, 0.2 },
+				GLOW,
+				NEON,
+				between,
+				0,
+				math.pi / 4
+			)
+		end
+		block(head, W, vadd(crown, { 0, -0.45, 0 }), { 3.6, 0.3, 3.6 }, GOLD_DEEP)
+		toadstool(head, vadd(crown, { 0, -0.4, 0 }), { 0, 1, 0 }, 1.9, 2.4, GLOW, NEON)
 
-		-- Legs of bark, flaring into roots that spread over the ground.
-		pet:limbPair("LeftLeg", "RightLeg", { 3.0, 9.0, 0 }, function(leg)
-			Segmented.pillar(leg, W, { 3.0, 9.0, 0 }, { 3.2, 4.6, 0.2 }, 2.4, 2.2, 2, 10, style(0.55, 8))
-		end)
-		pet:limbPair("LeftShin", "RightShin", { 3.2, 4.6, 0.2 }, function(shin)
-			Segmented.pillar(shin, W, { 3.2, 4.6, 0.2 }, { 3.3, 1.0, 0.4 }, 2.2, 2.7, 2, 10, style(0.55, 9))
-			for r, dir in { { 1, 0, 0.5 }, { 0.3, 0, 1 }, { -0.4, 0, 1 }, { 1, 0, -0.6 }, { -0.2, 0, -1 } } do
-				local d = vnorm(dir)
-				local from = vadd({ 3.3, 1.4, 0.4 }, vscale(d, 1.8))
-				local mid = vadd(from, vadd(vscale(d, 1.8), { 0, -0.8, 0 }))
-				local tip = vadd(mid, vadd(vscale(d, 1.6 - r * 0.1), { 0, -0.5, 0 }))
-				Common.branch(shin, { from, mid, tip }, 1.0, BARK_DARK)
+		-- Front legs: short and stout, splayed, a gold cuff at each wrist, stubby fingers ending in round pads.
+		pet:limbPair("FrontLeftLeg", "FrontRightLeg", { 3.6, 3.8, 3.4 }, function(leg)
+			local shoulder, elbow, wrist = { 3.6, 3.8, 3.4 }, { 5.0, 2.2, 4.4 }, { 5.2, 0.7, 5.3 }
+			seg(leg, W, shoulder, elbow, 2.2, 2.2, SKIN, nil, nil, 0.6)
+			block(leg, W, elbow, { 1.9, 1.9, 1.9 }, SKIN, nil, math.pi / 4)
+			seg(leg, W, elbow, wrist, 1.7, 1.7, SKIN, nil, { 0, 0, 1 }, 0.5)
+			Common.band(leg, elbow, wrist, 0.62, 1.7, 1.7, GOLD, { 0, 0, 1 }, Common.SOLID)
+			block(leg, W, { 5.2, 0.4, 5.6 }, { 2.0, 0.7, 1.8 }, SKIN_BACK)
+			for _, d in { { -0.5, 0.85 }, { 0.05, 1 }, { 0.55, 0.85 }, { 0.95, 0.3 } } do
+				local tip = { 5.2 + d[1] * 1.6, 0.3, 5.6 + d[2] * 1.6 }
+				seg(leg, W, { 5.2 + d[1] * 0.5, 0.35, 5.6 + d[2] * 0.5 }, tip, 0.5, 0.5, SKIN, nil, nil, 0.2)
+				block(leg, W, tip, { 0.62, 0.42, 0.62 }, BELLY_DARK)
 			end
-		end, "LeftLeg")
+		end)
 
-		pet:light(GLOW, 2.4, 26)
-		pet:particles("Fireflies", rgb(190, 255, 120), 18)
-		pet:aura(rgb(80, 220, 90), rgb(220, 255, 170))
-		pet:seat(0, 22.4, -2.6)
+		-- Back legs: great haunches, a small toadstool on each, the shins folded forward under them and long feet with
+		-- long toes.
+		pet:limbPair("BackLeftLeg", "BackRightLeg", { 4.4, 4.0, -3.4 }, function(leg)
+			local haunch = chain(leg, W, {
+				{ 5.0, 4.4, -1.0, 3.0, 3.4 },
+				{ 5.3, 4.0, -3.6, 4.0, 4.8 },
+				{ 5.1, 3.2, -6.0, 3.0, 3.6 },
+			}, style)
+			seg(leg, W, { 5.8, 1.9, -5.6 }, { 6.5, 0.9, -2.4 }, 1.4, 1.2, SKIN, nil, nil, 0.5)
+			seg(leg, W, { 6.5, 0.55, -2.6 }, { 6.8, 0.4, -0.8 }, 1.1, 0.7, SKIN_BACK, nil, nil, 0.4)
+			for _, d in { { -0.35, 1 }, { 0.15, 1 }, { 0.6, 0.8 }, { 0.95, 0.35 } } do
+				local tip = { 6.8 + d[1] * 1.7, 0.3, -0.8 + d[2] * 1.7 }
+				seg(leg, W, { 6.8 + d[1] * 0.3, 0.35, -0.8 + d[2] * 0.3 }, tip, 0.48, 0.45, SKIN, nil, nil, 0.2)
+				block(leg, W, tip, { 0.58, 0.4, 0.58 }, BELLY_DARK)
+			end
+			local b = haunch[2]
+			block(leg, W, on(b, 0.6, b[3][2] * 0.5 + 0.1, 0.8), { 1.4, 0.2, 1.2 }, BLOTCH, nil, 0.3)
+			toadstool(leg, on(b, 0.2, b[3][2] * 0.5, -0.6), { 0.3, 1, 0 }, 0.9, 1.5, CAP, nil, SPOT)
+		end)
+
+		-- Its round rump.
+		local tail = pet:limb("Tail", { 0, 4.4, -6.4 })
+		chain(tail, W, {
+			{ 0, 4.8, -6.0, 7.0, 5.2 },
+			{ 0, 4.4, -8.4, 4.8, 3.6 },
+		}, style)
+
+		pet:light(rgb(255, 236, 190), 1.5, 20)
+		pet:particles("Fireflies", rgb(170, 255, 226), 14)
+		pet:aura(rgb(70, 220, 190), GOLD)
+		pet:seat(0, 10.5, -1.5)
 	end,
 }
 

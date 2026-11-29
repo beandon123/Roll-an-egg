@@ -1,18 +1,25 @@
 --!strict
--- Everything about one tier of egg (a zone + a rarity), worked out once from the config tables: its size, speed,
--- claim time and stamina. Every egg of the same zone and rarity shares these; only the look differs.
+-- Everything about an egg of a zone and rarity, and of a weight, worked out from the config tables: its size, speed,
+-- claim time and stamina. The zone and rarity set its speed and claim time; its weight (Shared/Weight, rolled when it
+-- drops) sets its size (rarer eggs a bit bigger on top: Config/Rarities `size`) and scales its stamina requirement,
+-- within the zone's range.
 
 local Config = script.Parent.Config
 local CycleClock = require(script.Parent.CycleClock)
+local Economy = require(Config.Economy)
 local Rarities = require(Config.Rarities)
 local Runway = require(script.Parent.Runway)
 local StaminaMath = require(script.Parent.StaminaMath)
 local Tuning = require(Config.Tuning)
+local Weight = require(script.Parent.Weight)
 local Zones = require(Config.Zones)
 
 export type Spec = {
 	zone: number,
 	rarity: string,
+	-- Its weight in kg, and whether it is heavy enough to trample obstacles (Shared/Weight).
+	kg: number,
+	tramples: boolean,
 	-- Rolling radius in studs.
 	radius: number,
 	-- Half the egg's side-to-side length in studs.
@@ -31,28 +38,87 @@ local EggSpec = {}
 
 local cache: { [string]: Spec } = {}
 
--- The spec for a zone + rarity, or nil if that rarity cannot drop in that zone.
-function EggSpec.get(zoneId: number, rarity: string): Spec?
-	local key = zoneId .. ":" .. rarity
-	local cached = cache[key]
-	if cached then
-		return cached
+local function lowestOf(stamina: { [string]: number }): number?
+	local lowest = nil
+	for _, requirement in stamina do
+		lowest = if lowest then math.min(lowest, requirement) else requirement
 	end
+	return lowest
+end
 
+-- The least and most stamina any egg of a zone can need, whatever it weighs: from what the zone's easiest egg needs
+-- to what the next zone's easiest egg needs (the last zone: Weights.LAST_ZONE_CEILING times its hardest egg's need).
+-- Nil for a zone that does not exist.
+function EggSpec.staminaRange(zoneId: number): (number?, number?)
 	local zone = Zones.List[zoneId]
-	local info = Rarities.Info[rarity]
-	if zone == nil or info == nil then
+	if zone == nil then
+		return nil, nil
+	end
+	local lowest = lowestOf(zone.stamina)
+	if lowest == nil then
+		return nil, nil
+	end
+	local highest = 0
+	for _, requirement in zone.stamina do
+		highest = math.max(highest, requirement)
+	end
+	local ceiling = highest * Weight.Config.LAST_ZONE_CEILING
+	for nextId = zoneId + 1, #Zones.List do
+		local nextLowest = lowestOf(Zones.List[nextId].stamina)
+		if nextLowest then
+			ceiling = math.max(highest, nextLowest)
+			break
+		end
+	end
+	return lowest, ceiling
+end
+
+-- The stamina an egg of a zone and rarity needs at a weight: its rarity's requirement in the zone (Config/Zones), times
+-- what its weight adds or takes off (Weight.staminaFactor), kept within the zone's range (staminaRange). Nil if that
+-- rarity cannot drop in that zone.
+function EggSpec.requirement(zoneId: number, rarity: string, kg: number): number?
+	local zone = Zones.List[zoneId]
+	local base = zone and zone.stamina[rarity]
+	if base == nil then
 		return nil
 	end
-	local requirement = zone.stamina[rarity]
-	if requirement == nil then
+	local lowest, highest = EggSpec.staminaRange(zoneId)
+	local requirement = math.round(base * Weight.staminaFactor(kg))
+	return math.clamp(requirement, lowest or base, math.max(highest or base, base))
+end
+
+-- Dollars an egg of a zone, rarity and weight sells for: Economy.EGG_SELL_FRACTION of its stamina requirement, so
+-- heavier eggs fetch more. Nil if that rarity cannot drop in that zone.
+function EggSpec.sellValue(zoneId: number, rarity: string, kg: number?): number?
+	local requirement = EggSpec.requirement(zoneId, rarity, Weight.clean(kg))
+	return if requirement then math.floor(requirement * Economy.EGG_SELL_FRACTION) else nil
+end
+
+-- The spec for an egg of a zone, a rarity and a weight in kg (a typical weight if left out: Weights.TYPICAL_KG), or nil
+-- if that rarity cannot drop in that zone.
+function EggSpec.get(zoneId: number, rarity: string, kg: number?): Spec?
+	local weight = Weight.clean(kg)
+	local typical = weight == Weight.Config.TYPICAL_KG
+	local key = zoneId .. ":" .. rarity
+	if typical then
+		local cached = cache[key]
+		if cached then
+			return cached
+		end
+	end
+
+	local info = Rarities.Info[rarity]
+	local requirement = EggSpec.requirement(zoneId, rarity, weight)
+	if info == nil or requirement == nil then
 		return nil
 	end
 
-	local radius = Tuning.EGG_BASE_RADIUS * info.size
+	local radius = Weight.eggRadius(weight) * info.size
 	local spec: Spec = {
 		zone = zoneId,
 		rarity = rarity,
+		kg = weight,
+		tramples = Weight.tramples(weight),
 		radius = radius,
 		halfLength = radius * Tuning.EGG_LENGTH_RATIO,
 		startZ = Runway.zoneStartZ(zoneId) + Tuning.EGG_SPAWN_GAP + radius,
@@ -61,7 +127,9 @@ function EggSpec.get(zoneId: number, rarity: string): Spec?
 		requirement = requirement,
 		drain = StaminaMath.drainRate(requirement, info.claimTime, Tuning.DRAIN_FRACTION),
 	}
-	cache[key] = spec
+	if typical then
+		cache[key] = spec
+	end
 	return spec
 end
 

@@ -38,9 +38,14 @@ AdminTools.MAX_INVENTORY = 500
 -- Most pets spawned in the world at once; the oldest go first.
 AdminTools.MAX_SPAWNED_PETS = 40
 
--- The mutations the Pets tab can give and spawn pets in: Normal, the ones that hatch, and the shop packs' ones. Each
--- must be a variant in Config/Economy (the server checks, and so do the tests).
-AdminTools.MUTATIONS = { "Normal", "Gold", "Diamond", "Rainbow", "Molten", "Crystal" }
+-- The mutations the Pets tab can give and spawn pets in: Normal, the ones that hatch, and the shop packs' Molten.
+-- Each must be a variant in Config/Economy (the server checks, and so do the tests). Shelved ones (Crystal) are left
+-- out.
+AdminTools.MUTATIONS = { "Normal", "Gold", "Diamond", "Rainbow", "Molten" }
+
+-- The weights (kg) the Eggs and Pets tabs can give eggs and pets (Shared/Weight); 0 is a rolled one, like a runway
+-- egg's. 99 million is the heaviest, a Titanic egg's.
+AdminTools.WEIGHTS = { 0, 100, 10_000, 1_000_000, 10_000_000, 50_000_000, 99_000_000 }
 
 -- Where a teleport can go, besides a zone (by number) and another player.
 AdminTools.PLACES = { "Hub", "Showroom", "Cliff" }
