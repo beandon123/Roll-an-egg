@@ -1513,8 +1513,13 @@ return function(harness)
 				end
 			end
 
-			-- Just short of the rock, its device reports running into it (the server sees the pet a moment late).
-			rideTo(rock.x, rock.z - rock.hz - 3)
+			-- Just short of the rock, its device reports running into it (the server sees the pet a moment late). Just
+			-- short is a stud beyond where the server's own check (its body's reach, less HIT_BACKUP_INSET) would count
+			-- a hit: pets are drawn bigger with their weight (a typical Fox is about 26 studs long), so a fixed gap
+			-- could leave its nose inside the rock.
+			local _, reachZ = modules.Obstacles.petReach(size.X, size.Z, 0, -1)
+			local ownCheck = math.max(0.5, reachZ - modules.Tuning.HIT_BACKUP_INSET)
+			rideTo(rock.x, rock.z - rock.hz - ownCheck - 1)
 			session:heartbeat(1 / 60)
 			expect.equal(#session:sent("PetHit", player), 0, "not well inside it")
 			session:fromClient("ReportHit", player, "nonsense")

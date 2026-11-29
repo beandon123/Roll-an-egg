@@ -416,8 +416,9 @@ from the Titanic egg event (not built yet; `Weight.rollTitanic` is ready for it,
   the same measure the weights size pets by. A pet tramples an obstacle up to 1.2 times its own bulk
   (`PET_TRAMPLE_MARGIN`, "around their size", proposed): knocked flat as usual, but the pet is not slowed and its
   rider loses no stamina ("Trampled a bush!"). Bigger obstacles slow it and cost stamina as usual. Giant trees are
-  never trampled (`NEVER_TRAMPLED`); even without that rule no pet a runway egg can hatch is as big as the smallest of
-  them (bulk 55 at most, against 64). Each obstacle kind's bulk was measured from its model at many sizes
+  never trampled (`NEVER_TRAMPLED`), however big the pet: since the biggest pets were made 50% larger (28 Nov 2026),
+  the heaviest Lava Dragons, Leviathans and a few others are drawn bulkier than the smallest giant trees (up to 94,
+  against 65), so it is the rule that stops them. Each obstacle kind's bulk was measured from its model at many sizes
   (`Config/Obstacles` `BULK`, each within 15%; measure again if a model changes much); a pet's is its root part's
   (`Obstacles.petBulk`, `Obstacles.petTramples`). What a pet of average build tramples, by weight (shares of each zone's
   obstacles, Forest to Prehistoric, measured 27 Nov 2026):

@@ -16,8 +16,8 @@ works and how) stay the source of truth for the game; this file says where the w
   Molten mutation, themed egg clouds, saddles and pet runs, the pet moves page, the thumbnails. The owner asked for it
   to be committed on 28 Nov once every session had finished. StyLua and Selene passed; **the full test run was not
   done** (to save usage).
-- **First:** run `lune run tests/run` (about 13 minutes, in the background) and fix anything that fails, then, with
-  the owner's OK, push the branch to GitHub as a backup.
+- **Tests:** the full run was done on 29 Nov; two out-of-date tests were fixed and all 586 pass (see
+  [Checks](#checks)). **Next:** with the owner's OK, push the branch to GitHub as a backup.
 - The owner often runs **several sessions in this folder at once** (a thumbnails session was still editing the docs
   at 23:54 on 28 Nov, while this note was written). Before editing, check for other running sessions and look at
   file times (`ls -lt`) so you don't overwrite someone else's edit.
@@ -51,8 +51,12 @@ works and how) stay the source of truth for the game; this file says where the w
   (shadowed names in `tests/specs/client.smoke.spec.luau`). The "Instance has been destroyed" lines near the end
   of a test run come from Fusion closing each test's worlds, not from a failure.
 - 28 Nov, at the commit of the 26-28 Nov work: `stylua --check src tests` clean, `selene src tests` 0 errors and the
-  same 2 old warnings. **The full test run was not done on it.** Each session ran the tests for its own part, but they
-  overlapped in the same files, so run `lune run tests/run` before anything else.
+  same 2 old warnings.
+- 29 Nov: the full run on `99fe0f2` gave 584 passed, 2 failed. Both were tests written for the pet sizes before 28 Nov
+  (the game itself was right), and both were fixed: the pet-hits-a-rock smoke test now parks the pet just outside its
+  real reach (a typical Fox is about 26 studs long now), and the giant-tree test no longer expects every pet to be
+  smaller than the smallest giant tree (the heaviest are bulkier; `NEVER_TRAMPLED` is what stops them). With the
+  fixes, all 586 tests pass.
 
 ## The 26-28 Nov work (one commit)
 
@@ -134,6 +138,8 @@ Nothing below has been confirmed by the owner in a play test unless it says so.
 - **Fog:** is the runway fog right, too thick or too thin?
 - **Trampling and weights:** with the admin panel's Weight picker, try tiny and giant eggs, a giant egg trampling,
   a light, typical and heavy pet against small and big obstacles; is 1.2x the right leeway? Big pets in the pen.
+  Ask (29 Nov) whether the giant trees should be made bigger, now that the heaviest pets are drawn bulkier than the
+  smallest of them (they still never trample one).
 - **Pets:** look at the new pets and golems (admin panel, Pets tab, and the Golem Egg button). Ask whether the Crowned
   Toad Egg should match the Toadstool King's new colours, and whether the Fortress Golem should look grander as the
   egg's top pet.
@@ -144,7 +150,7 @@ Nothing below has been confirmed by the owner in a play test unless it says so.
 
 ## Next steps
 
-1. Run the full tests and fix anything that fails (commit the fix with the owner's OK).
+1. (Done 29 Nov.) Run the full tests and fix anything that fails.
 2. With their OK, back the branch up: `git push -u origin claude/faster-eggs-flicker-stamina-prices`.
 3. If they want it in the default branch: a pull request into `claude/epic-hamilton-ggi63x`, or a local fast-forward
    merge. Then update the "Branches" section of `CLAUDE.md` and this file.

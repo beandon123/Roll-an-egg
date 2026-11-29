@@ -2083,15 +2083,9 @@ return function(harness)
 				expect.truthy(share(petBulk(kind, weights.MIN_KG), 5) < 0.5, `{kind} at its lightest`)
 				expect.truthy(share(petBulk(kind, weights.MAX_KG), 5) > 0.9, `{kind} at its heaviest`)
 			end
-			-- Even with no rule against it, no pet a runway egg can hatch (up to 49,999,999 kg) is as big as the
-			-- smallest giant tree.
-			local smallest = math.huge
-			for _, tree in trees do
-				smallest = math.min(smallest, Obstacles.bulk(tree))
-			end
-			for _, kind in PetModels.all() do
-				expect.truthy(petBulk(kind, 49_999_999) < smallest, `{kind} smaller than every giant tree`)
-			end
+			-- Giant trees are never trampled because of the rule (Config/Obstacles.NEVER_TRAMPLED), checked above at every
+			-- weight, not because every pet is smaller than them. Since the biggest pets were made 50% larger (28 Nov
+			-- 2026), the heaviest Lava Dragons, Leviathans and others are drawn bulkier than the smallest giant trees.
 		end)
 	end)
 
