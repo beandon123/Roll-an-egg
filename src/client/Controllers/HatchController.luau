@@ -1,7 +1,8 @@
--- Keeps the countdown board over every egg hatching in the pens at the hub up to date, worked out on this device
--- from the egg's attributes (set by the server's PlotService) and the shared clock, and bursts an egg open when it
--- hatches.
+-- Keeps the countdown board over every egg growing in the pens at the hub up to date, worked out on this device
+-- from the egg's attributes (set by the server's PlotService) and the shared clock, shows the Open prompt on this
+-- player's own eggs once they are ready, and bursts an egg open when it hatches.
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -65,9 +66,14 @@ local function burstOpen(egg: Model)
 	end)
 end
 
-local function updateEgg(egg: Model, now: number)
+local function updateEgg(egg: Model, now: number, mine: boolean)
 	local hatchedAt = egg:GetAttribute("HatchedAt")
+	local bed = egg:FindFirstChild("Bed")
+	local open = bed and bed:FindFirstChild("Open")
 	if typeof(hatchedAt) == "number" then
+		if open and open:IsA("ProximityPrompt") then
+			open.Enabled = false
+		end
 		if not burst[egg] and now - hatchedAt < BURST_WINDOW then
 			burst[egg] = true
 			burstOpen(egg)
@@ -93,7 +99,11 @@ local function updateEgg(egg: Model, now: number)
 	fill.BackgroundColor3 = Panels.rarityColor(rarity)
 	fill.Size = UDim2.fromScale(HatchMath.progress(placedAt, bonus, rarity, now), 1)
 	local left = HatchMath.timeLeft(placedAt, bonus, rarity, now)
-	time.Text = if left > 0 then NumberFormat.duration(left) else "Hatching!"
+	time.Text = if left > 0 then NumberFormat.duration(left) elseif mine then "Ready to open!" else "Ready!"
+	-- Only the owner sees the Open prompt, and only once the egg is ready.
+	if open and open:IsA("ProximityPrompt") then
+		open.Enabled = mine and left <= 0
+	end
 end
 
 local function update()
@@ -112,12 +122,14 @@ local function update()
 		return
 	end
 	local now = Workspace:GetServerTimeNow()
+	local userId = if Players.LocalPlayer then Players.LocalPlayer.UserId else -1
 	for _, plot in plots:GetChildren() do
 		local eggs = plot:FindFirstChild("Eggs")
 		if eggs then
+			local mine = plot:GetAttribute("Owner") == userId
 			for _, egg in eggs:GetChildren() do
 				if egg:IsA("Model") then
-					updateEgg(egg, now)
+					updateEgg(egg, now, mine)
 				end
 			end
 		end

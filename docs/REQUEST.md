@@ -118,7 +118,7 @@ Original theme, art, and creatures.
     - [ ] A drop picks a rarity with the zone's odds, then one of the zone's eggs of that rarity (equal chance)
 - [ ] Eggs: lineup rolled per zone at the start of each cycle, at sunrise; down-runway movement fixed by spawn time
       (decided); one lineup egg for every 62.5 studs of zone: 13 in the Forest, 19, 24, 30, 36, 42, then 47 in the
-      Prehistoric zone; more during an Egg Avalanche. (Was one for every 75 studs, 11 up to 39, proposed with the
+      Prehistoric zone. (Was one for every 75 studs, 11 up to 39, proposed with the
       bigger zones; then 20% more eggs, decided 22 Nov 2026, built)
     - [ ] Lineup eggs appear at the start of their zone a few seconds apart (5 s, or less in the longest zones so
           the whole lineup is out within one lap), roll towards the end of their zone, fade out a quarter of the way
@@ -145,7 +145,8 @@ Original theme, art, and creatures.
         - [x] Server luck raises both chances (decided): in full for Secrets and Eternals (proposed); for Divines x2
               luck counts as x1.5 and x4 as x2.5 (decided 22 Nov 2026). A test keeps every rare rarity, even at the
               strongest luck, rarer than the one before it at normal luck
-        - [ ] Divine: the numbers are in the config, waiting for the rarity and its eggs (exceptionally rare)
+        - [ ] Divine: the rarity exists since 29 Nov 2026 (the Golem Egg's Fortress Golem); the runway numbers are in
+              the config, waiting for a zone with a Divine egg (exceptionally rare)
     - [ ] Rolling eggs leave a thick cloud of dust in their wake (decided), themed for each zone and as big as the
           egg (decided 27 Nov 2026, built; see above)
 - [ ] Egg lifecycle
@@ -365,9 +366,16 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [x] No trail is pack-only (decided 22 Nov 2026; built): the packs' two trails are sold at the stall too,
           priced by their boost (proposed: Molten $125K between the x4 and x6 trails, Crystal $1M between the x6 and
           x9), and the stall lists all eleven cheapest first. They keep their Mythic and Secret rarity
-- [ ] Sell stall (decided): sell eggs you don't want, for dollars (built); pets sell from the Pets tab (built)
+- [ ] Sell stall (decided): sell eggs you don't want, for dollars (built); pets sell there too (built 29 Nov 2026),
+      and no longer from the Pets tab (decided 29 Nov 2026)
     - [ ] Eggs: sell 1 or all of a kind; an egg is worth half its stamina requirement (proposed: Forest Common $25,
           Desert Mythic $900, Volcano Eternal $75K)
+    - [x] Looks like the owner's "Sell Dinos" reference (decided 29 Nov 2026: "the sell area and fuse area should
+          look like this as well"; built): "Sell Pets", a lime title bar, Sort By Value / Rarity, Select All, cards of
+          the pets out of the pen and the eggs carried (name, rarity, mutation and size, 3D picture, $/s, price), picked
+          by tapping, then "Total Value" and "Sell (n)" sell them together. Pets in the pen and the ridden pet are not
+          listed (the reference: "equipped in your pen cannot be sold"). Read as selling pets and eggs on one grid
+          (proposed; the alternative is a separate tab for eggs)
 - [ ] Fuse machine (decided): put in 3 of the same pet -> get an egg of that pet, which usually hatches one size
       bigger; it consolidates small pets into bigger ones and clears spare pets out of inventories
     - [ ] Exactly 3 pets of the same species (decided): 3 Woolly Mammoths, never a Mammoth and a Dolphin
@@ -391,9 +399,13 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [ ] The variant and size rolls are independent (proposed)
     - [ ] The egg always hatches that species (decided), with the rolled variant and size; it takes that rarity's
           hatch time and its result stays hidden ("?") until it hatches (proposed)
-    - [ ] Not switched on yet: the rules are in `Logic/Fuse` (tested) and the machine's panel explains them; fusing
-          needs pet sizes first (below). Pets now have sizes: their weights' names (built 26 Nov 2026, see Weights).
-          How a fused pet's weight is worked out (for example, a weight within the size it grows to) is not decided
+    - [x] Switched on (built 29 Nov 2026), with the look of the owner's "Fuse Machine" reference (decided 29 Nov
+          2026): three slots with "+" (a picker of the pets out of the pen, the same kind once one is in), pipes to a
+          "?" box showing the odds, and "3 Pets Left" / "Fuse!". The egg goes to the inventory carrying its rolled
+          mutation (Hatchery hatches it in it). Pets in the pen, the ridden pet and golems (no egg of their own) can't
+          go in (proposed)
+    - [ ] A fused pet's weight (proposed 29 Nov 2026): the weight of the pet that set the size if it did not grow;
+          if it grew, a random weight within the new size (log-even)
 
 ### Training Stick (decided; built)
 - [ ] Every player has a training stick in front of their plot, like the owner's reference "machine" (decided): they
@@ -446,8 +458,8 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
       about to close, and when it closes (built)
 
 ### Riding & Claiming
-- [ ] Mount: anyone can jump onto any egg (decided) -> riding pose; one rider per egg (Titan Egg excepted);
-      the server decides who landed first
+- [ ] Mount: anyone can jump onto any egg (decided) -> riding pose; one rider per egg (the Titan egg too, decided
+      1 Dec 2026: others will be able to duel for it once duels exist); the server decides who landed first
     - [ ] While a player is in the air, a red circle around an egg shows which one they are going to land on
           (decided); it follows where their jump is heading
     - [ ] No pixel-perfect landings (decided): once a jumping player gets close to that egg they are drawn onto it,
@@ -527,6 +539,8 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
 - [ ] Jumping onto an egg someone else is riding starts a duel while their claim is under 75% (decided);
       at 75%+ the egg is "Locked In" and challengers bounce off
 - [ ] Anyone can challenge (decided), whatever their stamina
+- [ ] The Titan egg too (decided 1 Dec 2026: "1 rider at a time, but players can duel for it"; not planned in detail
+      yet): its rider can be challenged like any other
 - [ ] Rhythm-tap duel (decided): both players get the same beat pattern; each beat graded Perfect / Great / Good / Poor
     - [ ] Points: Perfect 3, Great 2, Good 1, Poor 0; a missed beat or a mashed tap counts as Poor
     - [ ] Highest total wins; ties go to the defender
@@ -552,7 +566,7 @@ Numbers in `Config/Weights.luau`, worked out by `Shared/Weight.luau`.
 - [x] Every egg weighs something, and the pet that hatches from it keeps that weight (decided; built)
 - [x] Heaviest: 99 million kg (decided 27 Nov 2026: "Keep max weight 99 million"; built)
 - [x] Runway eggs weigh 100 kg to 49,999,999 kg (decided; built); Titanic ones (50 million to 99 million kg) only
-      come from the Titanic egg event (decided; the event is not built)
+      come from the Titan Egg event (decided; built 1 Dec 2026, see Server Events)
 - [x] Very small and very large eggs much rarer than the average egg, which is 10,000 kg to 1 million kg, and 1 million
       rarer than 10,000 (decided; built). Odds (proposed): Tiny (100-999 kg) 3%, Small (1K-9.9K) 17%, Normal
       (10K-99.9K) 45%, Big (100K-999K) 28%, Huge (1M-4.9M) 5.5%, Giant (5M-19.9M) 1.2%, Colossal (20M-49.9M) 0.3%;
@@ -602,6 +616,8 @@ Numbers in `Config/Weights.luau`, worked out by `Shared/Weight.luau`.
       built)
 - [x] Admin panel: a Weight picker on the Eggs and Pets tabs (Random, 100 kg, 10K, 1M, 10M, 50M, 99M) for dropping,
       giving and spawning (built)
+    - [x] And a slider under it for any weight from 100 kg to 99 million kg, along the scale of powers of ten, to three
+          figures (decided 1 Dec 2026: "give me a slider for choosing what kg i want to spawn an egg or pet in"; built)
 
 ### Pets
 - [ ] Each pet: species, zone, rarity, mutation (called a variant in the code), size, Income/sec, Mount Speed
@@ -624,8 +640,8 @@ Numbers in `Config/Weights.luau`, worked out by `Shared/Weight.luau`.
     - [x] Sizes, smallest first (decided): Tiny, Small, Normal, Big, Huge, Giant, Colossal, Titanic. Now the names of
           weights (built 26 Nov 2026): see Weights below. The old per-size hatch odds (40% Tiny ... 1% Titanic) are
           replaced by the weight rolls
-    - [ ] Titanic pets come only from Titan Eggs and the fuse machine (decided); Titanic weights (50M to 99M kg) only
-          from the Titanic egg event (decided 26 Nov 2026)
+    - [x] Titanic pets come only from Titan Eggs and the fuse machine (decided); Titanic weights (50M to 99M kg) only
+          from the Titan Egg event (decided 26 Nov 2026; built 1 Dec 2026)
     - [x] Bigger (heavier) pets are drawn bigger and earn more (decided 26 Nov 2026; built): see Weights below
     - [ ] Each zone's pets out-earn the zone before it (a new zone's Commons roughly match the previous zone's best)
 - [ ] Mounts: equip one pet as your active mount; summon/unsummon from the HUD (built: Ride on a pet's card, then a
@@ -679,7 +695,12 @@ Numbers in `Config/Weights.luau`, worked out by `Shared/Weight.luau`.
 - [ ] Starter pet (a Forest Common) given during the tutorial so new players learn mounting early
 - [ ] 8 pets per zone (decided), one per egg, themed to their zone, more fantastic deeper down -> 40 core pets at
       launch; more zones and pets added later (decided)
-- [ ] 1 Robux egg on top of the core set (decided), event pets later. It is the **Golem Egg** (decided 26 Nov 2026):
+- [ ] 1 Robux egg on top of the core set (decided), event pets later. It is the **Giants Egg** (decided 26 Nov 2026
+      as the Golem Egg; renamed the Giants Egg 1 Dec 2026, decided: "maybe replace the name of it as Giants egg";
+      built: every name players see, in the shop, its card, its opening show, the Index and the server's messages,
+      comes from `GolemEgg.NAME`. The code still calls it GolemEgg, so saved data, purchases and developer products
+      are unchanged. Its golems keep their golem names (decided 1 Dec 2026: "Keep golem names"); the developer
+      products' names on the Roblox website are the owner's to change):
       golems only, 6 pets in it (decided: was 5): 1 Legendary, 1 Mythic, 2 Secret, 1 Eternal and 1 Divine. The golems
       left the zones for it (the Lava Golem and the Jade Temple Guardian, then the Treant on 27 Nov 2026) and the
       zones got new pets in their places (below). Its candidates are in
@@ -688,9 +709,11 @@ Numbers in `Config/Weights.luau`, worked out by `Shared/Weight.luau`.
       floating/swimming for Ocean pets, special) so animations are reused
 - [ ] Sell pets for dollars (built)
 - [ ] Pet limit (decided): a player can own at most 100 pets in total, pen and inventory together;
-      the limit is fixed and can't be upgraded
-    - [ ] At 100 pets, eggs can still be placed in the pen and keep growing, but a ready egg can't be opened: the game
-          says "You have too many pets" (decided); the egg waits in the pen until you sell a pet to make room
+      the limit is fixed and can't be upgraded (built 29 Nov 2026 for opening eggs: `Tuning.MAX_PETS`; the admin
+      panel and the shop's packs don't check it yet)
+    - [x] At 100 pets, eggs can still be placed in the pen and keep growing, but a ready egg can't be opened: the game
+          says "You have too many pets" (decided); the egg waits in the pen until you sell a pet to make room (built
+          29 Nov 2026)
 
 Roster, one pet per egg (edit freely; Robux-egg pets designed during the art phase). The eggs are in
 `src/shared/Config/Zones.luau`:
@@ -735,8 +758,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
                 Divine (meant to be): Celestial Golem, Eternal until the game has a Divine rarity
                 The Treant joins once the Forest has another Mythic (decided: it stays in the Forest till then; the
                 Toadstool King took its place on 27 Nov 2026)
-    Buying and hatching the Golem Egg, its odds and its own egg model are not built yet; for now the admin panel's
-    Pets tab can spawn the golems and stand them in rows (Golem Egg button).
+    Buying and hatching the Golem Egg, its odds and its own egg model: built 29 Nov 2026 (see Monetization). The
+    admin panel's Pets tab can still spawn the golems and stand them in rows (Golem Egg button).
     Redesigned the same day (decided 26 Nov 2026): the owner asked for golems "more stylized and unique", sent
     reference pictures of golems, and said they "do not have to follow the lava golem's build". The Glacier, Storm,
     Moon, Coral and Celestial Golems and the Jade Temple Guardian were remade, each with a shape of its own (built: a
@@ -775,8 +798,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
                 Mythic: Coral Golem, Treant | Secret: Mossy Ruins Golem, Lava Golem | Eternal: Clockwork Golem
                 Divine: Fortress Golem
     So the egg is two Mythic, two Secret, one Eternal and one Divine, no Legendary (it was to be one Legendary and one
-    Mythic). The game has no Divine rarity yet: the Fortress Golem is Eternal until it does (`meant = "Divine"` in
-    `Config/GolemEgg.luau`). The Treant is in the egg; the Forest hatched it too until it had another Mythic to take
+    Mythic). The Fortress Golem is Divine, a rarity made for it (decided 29 Nov 2026: "rarest golem should be 1%,
+    make a new divine tier for it"; built). The Treant is in the egg; the Forest hatched it too until it had another Mythic to take
     its place (decided 26 Nov 2026). The Sand, Rune, Moon, Storm and Glacier Golems are shelved, not deleted (proposed:
     the project keeps retired pets; nobody can own one yet, so they could be deleted outright if the owner prefers).
     The Forest's new Mythic (decided 27 Nov 2026): offered a Glade Unicorn, Grove Dragon, Toadstool King, Bloom Lion
@@ -809,12 +832,31 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - [ ] 8 plots around the hub; assigned on join, released on leave; plots can't be raided (built: four fenced pens
       down each side of a plaza in front of the runway, the owner's name over the gate; players respawn at theirs)
 - [ ] Inventory (decided): claimed eggs go into the player's Roblox inventory (the hotbar: one tool per kind of egg,
-      named with the count) and appear in an Eggs tab on the right of the screen (built)
+      named with the count) (built)
+    - [x] Only there (decided 29 Nov 2026, built): no panel lists the eggs not yet put down. The Eggs tab on the
+          right shows only the eggs placed in the pen (the Growing Eggs menu; the old Eggs panel is gone), and its
+          "Put one down" button takes an egg from the Roblox inventory into the player's hand
 - [ ] Eggs can only be put down on the player's own plot, anywhere in the pen: no nest area, just an open pen where
       pets roam and eggs hatch (decided, built). The player places each one by hand (decided): hold the egg, and
       click or tap the spot; a see-through egg on a ring shows where it would go (built)
-- [ ] Pets tab on the right (decided): eggs hatching with their countdowns, every pet; put pets in the pen or take
-      them out, and an Equip best button that fills the pen with the best (decided, built)
+- [ ] Pets tab on the right (decided): every pet; put pets in the pen or take them out, and an Equip best button
+      that fills the pen with the best (decided, built). The eggs growing have their own Eggs tab (29 Nov 2026,
+      built; see the Growing Eggs menu under UI/UX)
+    - [x] Drawn like the owner's reference (decided 29 Nov 2026, built in `Ui/PetsPanel`): a purple-grey studded
+          panel; "18/18 Active" (pets in the pen out of what it holds) and "15 stored" at the top; near-black rows
+          almost edge to edge, each with a 3D picture of the pet, its name, tags for its rarity, mutation and size,
+          what it earns a second in big green figures, a rose-red Unequip (or green Equip) button, and under it a
+          line: a thin strip in the mutation's colours over a thicker one in the rarity's (a rainbow for Eternal);
+          Equip Best hangs from the bottom edge
+    - [x] The pictures and buttons match the reference too (decided 29 Nov 2026, built; colours and shapes measured
+          off it): each pet faces you, turned a little to the left, filling its picture; buttons have a black edge, a
+          thin line inside it, a face fading top to bottom with a faint grid of squares, a band along the foot, and
+          white lettering outlined in black over a soft dark halo (the Growing Eggs menu uses the same buttons)
+    - [x] Rows exactly like the reference, nothing added (decided 29 Nov 2026, built): no Ride or Sell buttons and no
+          opening up. Tapping a row rides that pet, and the pet ridden has a white outline (proposed, built); pets
+          are sold at the Sell stall
+    - [ ] The pets in the pen first, then the best earners first (proposed, built); a Normal size has no size tag
+          (proposed, built)
 - [ ] A bigger pen is an upgrade bought with a green button at the front of the pen (decided, built): each level
       widens the pen and holds one more hatching egg and one more pet
     - [x] Every level is a different kind of pen that grows in detail, each grander than the one before (decided 23
@@ -841,10 +883,12 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
       (Titan/Robux eggs set per egg)
     - [ ] Hatching continues offline at normal speed; 30x during each runway closure while you're in a server (decided);
           that works out to ~2.6x faster while online (e.g., Legendary ~17 min)
-- [ ] Hatching is manual (decided): when an egg's timer finishes, it waits, ready, in the pen; nothing hatches on its
-      own (not built yet: today eggs hatch by themselves when the timer ends)
-    - [ ] Open it in the pen (walk up to it and press Open), or from anywhere in the Growing Eggs menu (see UI/UX)
-    - [ ] Hatch animation + rarity reveal when you open it
+- [x] Hatching is manual (decided; built 29 Nov 2026): when an egg's timer finishes, it waits, ready, in the pen;
+      nothing hatches on its own. Its board says "Ready to open!"
+    - [x] Open it in the pen (walk up to it and press Open), or from anywhere in the Growing Eggs menu (see UI/UX)
+          (built 29 Nov 2026: the Open prompt shows only to the egg's owner, once it is ready)
+    - [ ] Hatch animation + rarity reveal when you open it (the egg bursts open and a message names the pet; no
+          reveal yet)
 - [ ] Skipping growth with Robux (decided): Skip on one growing egg (at the egg, or on its row in the Growing Eggs
       menu), or Grow All for every growing egg at once; skipped eggs become ready to open (see Monetization)
 - [ ] Getting home (decided): ride back up, or reset/die to respawn at your plot (~2 s)
@@ -858,6 +902,59 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
     - [ ] Costs rise steeply; big numbers shown abbreviated (1.2K, 30K, 4.5M)
 - [ ] Zone teleport pads bought with dollars, in order (decided)
 - [ ] Collection book (index) with per-rarity, per-zone, and full-completion rewards
+    - [x] The Index (decided 29 Nov 2026: "the index needs to be created following this sort of design", the
+          owner's "Dino Index" reference; built): an Index tab; "Pet Index" with CLAIM ALL; a page per zone and one for
+          the Golem Egg, each with a zone card ("COMPLETE:" reward) beside its pets' cards in rarity colours
+          (silhouette and "???" until found, "!" while a reward waits); the picked pet on the right (picture, rarity,
+          $/s, MUTATIONS n/4) with its Rewards and CLAIM!; "Unlocked: n/62" along the bottom
+    - [x] Each zone card shows the zone's look instead of its egg (decided 29 Nov 2026: "remove the egg on the left,
+          and replace it with an image representing that areas look. For example, forest should have a forest
+          background"; built): a 3D picture of a little corner of the zone (its ground, cliffs, backdrop and props, from
+          the map's own pieces) under its sky
+    - [x] The Golem Egg's page, which has no zone, shows a golem sanctum (decided 30 Nov 2026: the rocky quarry was "a
+          nice idea but try something different, more fantastical or whatever represents golems"; built): the
+          Fortress Golem as a giant statue on a rune-carved dais in a glowing magic circle, a gold and rose halo behind
+          it (it is Divine), rune pillars crowned with amber crystals, and rock islands floating in a starry twilight
+          sky
+    - [x] The Index laid out like the owner's five references (decided 30 Nov 2026: "here are some references for
+          how i want the index to look, take note of the art underneath the name of the zone on the left"; built):
+          each zone card is a tall view down a winding path into the zone, the way the references' painted art is,
+          in the game's own blocky style (cliffs, trees or reef up both sides, a landmark far off under the sky, the
+          distance fading into haze), darkening to a smaller dark green "COMPLETE:" box at its foot (reward on one
+          line, **CLAIMED!** once claimed); square pet cards four to a row, in rarity colours criss-crossed with
+          thin lines; and under each page's pets a green "found/total" bar ("8/8") with a bundle of cash at its end.
+          The golem sanctum is recomposed the same way: a flagstone path between rune pillars up to the golem
+          statue under its halo
+    - [x] The Fortress Golem taken out of the sanctum (decided 30 Nov 2026: "remove the fortress golem from its
+          picture/view"; built): the dais now holds a golem's heart, a great glowing crystal circled by carved
+          stones, in the halo (proposed: the owner can ask for the dais to be left empty instead)
+    - [x] Painted zone pictures, not 3D views (tried 30 Nov 2026: "Try painted pictures and we will see what looks
+          better"; decided 1 Dec 2026, after comparing the two side by side: "Keep painted"; built): each page's card
+          shows a picture painted in 2D like the references' art (a view down a path between terraced cliffs to the
+          zone's landmark, brushed over and lit), uploaded to Roblox. The Studio-only switch used to compare them is
+          gone. The 3D views are shelved: the server no longer builds their scenes, and `PICTURES = "Views"` in
+          `Config/Index.luau` brings them back
+    - [x] Five paintings redone (decided 1 Dec 2026: "Jungle doesnt look too much like a real jungle, snow looks too
+          plain, ocean lacks detail or interesting sights, and prehistoric isnt distinct enough"; built), each its own
+          scene rather than a path between cliffs: **Snow**, an evening on a frozen lake mirroring pink peaks, the
+          northern lights and ice spires, icicles on the cliffs and a cabin with a warm window; **Jungle**, a muddy
+          trail through rainforest (giant buttressed trunks wound with vines, lianas, banana plants, monstera,
+          heliconia, a macaw and a toucan, blue butterflies) to a temple at the foot of a waterfall in the mist;
+          **Ocean**, a sandy trail between sunken columns and coral to a shipwreck, a whale overhead, jellyfish, a
+          turtle, a school of fish, a treasure chest and an anchor; **Prehistoric**, a swamp at sunset under a smoking
+          volcano with long-necked dinosaurs wading, flying reptiles crossing the sun, tree ferns, giant trees and a
+          giant's bones by the trail. The old paintings are kept in `tools/out/index-paintings-old/` (not in git)
+    - [x] The Golem Egg's page painted with a giant feel (decided 1 Dec 2026: "something giantesque... a painting that
+          give off a 'giant' feel", after the owner's references of a giant sword in a valley, a desert citadel and
+          frozen giant statues; built): a stone giant as big as the mountains sits among the clouds at sunset with its
+          knees up, cradling a glowing egg, a crystal heart in its chest and glowing eyes, moss and trees on its
+          shoulders, a second giant striding far off; a giant's sword and shield lie by the trail, and a tiny
+          traveller in a red cape rolls an egg towards it. (The sanctum with the golem's heart is gone from the
+          painting; the shelved 3D view still has it.)
+    - [ ] Rewards (proposed 29 Nov 2026): a pet found pays 100 s of a typical Normal one's income and a tenth of its
+          egg's stamina requirement as Max Stamina for good; a page completed pays as much again as all its pets.
+          Per-rarity rewards and a full-completion reward are not built. The reference's "EQUIP SADDLE!" banner was
+          left out
 - [ ] Rebirth: on hold for now (decided); first candidate for a post-launch update
 
 ### Onboarding / FTUE
@@ -900,19 +997,80 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
           boards still to come
 - [ ] Community-join reward; opt-in Roblox experience notifications ("Your Mythic egg is ready to open!")
 
-### Server Events (decided: Titan Egg + Egg Avalanche; Shiny Hour on hold)
-- [ ] Rotation (decided): each event happens once an hour, alternating every 30 min
-      (Titan Egg on cycle 0 of every 12, Egg Avalanche on cycle 6); HUD shows the next event's countdown
-- [ ] Titan Egg: a much larger egg that can land in any zone, with an equal chance per zone (decided)
-    - [ ] Announced 60 s ahead with a map marker showing where it will land; zone-themed giant shell
-    - [ ] Up to 4 players ride it together and share one claim meter; no duels
-    - [ ] Riders' stamina drains at that zone's Common rate (decided)
-    - [ ] Everyone still on at 100% gets a Titan egg that can only hatch pets from that zone,
-          with odds tilted toward the zone's rarer pets (decided)
-    - [ ] Titan eggs are the only eggs that can hatch Titanic-size pets (decided; see Pets)
-    - [ ] Called the Titanic egg event by the owner (26 Nov 2026): its eggs weigh 50 million to 99 million kg
-          (decided), the heaviest the rarest (proposed; `Weight.rollTitanic` is ready for it, see Weights)
-- [ ] Egg Avalanche: once an hour, one full cycle with 2x eggs in every zone (decided)
+### Server Events (decided 1 Dec 2026: the Titan Egg and Magma Rain; Egg Avalanche removed; Shiny Hour on hold)
+
+The owner, 1 Dec 2026: "Create the titanic egg event, and magma rain event. They would interchange every 30 minutes,
+would have an announcement on screen, perhaps a timer as well showing the next event starting." Numbers in
+`Config/Events.luau`; rules in `Logic/RunwaySim`, run by `EventService`; on screen `EventController`, `Ui/EventBanner`,
+`MagmaRainController`.
+
+- [x] Rotation (decided 1 Dec 2026): the Titan Egg and Magma Rain take turns every 30 minutes, each once an hour
+      (Titan Egg on cycle 0 of every 12, Magma Rain on cycle 6, where the Egg Avalanche was); each lasts its one cycle
+      (5 minutes: from sunrise until the runway closes) (built)
+- [x] On screen (built): a timer bottom right, just above the day and night clock, always counting down to the next
+      event ("MAGMA RAIN in 12:34"), or showing the one on in its colour with the time it has left ("TITAN EGG  Snow
+      3:12 left"); a line in the shiny announcements a minute before one begins (proposed); a big splash as it begins
+      (TITAN EGG! / MAGMA RAIN!) and when the Titan egg is won (TITAN EGG WON!); a line when one ends
+- [x] The admin panel's Events section starts and stops each event (built). Both can be on at once, and several
+      Titan eggs: each Start a Titan Egg lands one more (decided 1 Dec 2026: "Make it so in the admin panel i can
+      activate both events at once ... Make it so i can create multiple titanic egg events at the same time"); the
+      Titan Egg event is over once every Titan egg on is claimed, or the runway closes
+- [x] Titan Egg (built): one Titan egg lands at the start of a zone picked at random, each zone as likely (decided;
+      the start of its zone confirmed 1 Dec 2026), coming down out of the sky with a thud and a ring across the ground,
+      and rolls down its zone lap after lap until someone claims it or the runway closes; it lands again a few seconds
+      after cracking or going over the edge
+    - [x] The event ends when the egg is claimed (decided 1 Dec 2026): no other Titan lands that cycle
+    - [x] As easy to jump on as any other egg (decided 1 Dec 2026): the red circle picks it, and the jump magnet takes
+          hold from any height beside it (it stands far taller than a leap reaches) and pulls the jumper up its side
+          onto its top, faster than onto other eggs (`JumpAim` `tall`, `Tuning.JUMP_MAGNET_TALL_SPEED`, proposed)
+    - [x] One rider at a time, like any egg (decided 1 Dec 2026: "1 rider at a time, but players can duel for it");
+          duelling for it waits for egg duels, which are not built or planned in detail yet. The first design's up to 4
+          riders on one claim meter, its map marker 60 s ahead, and its riders' stamina draining at the zone's Common
+          rate were dropped
+    - [x] Weighs 50 million to 99 million kg (decided 26 Nov 2026, confirmed 1 Dec 2026), the heaviest the rarest
+          (proposed: `Weights.TITANIC_ROLL`). Any egg of 50 million kg or more is a Titan egg (`Weights.TITANIC_KG`)
+    - [x] Much larger than even the largest eggs, varying with its weight (decided): twice the size a runway egg of its
+          weight would be (proposed: 68 to 96 studs across before rarity), but never wider than 70% of its zone
+          (proposed; so in the Forest and Desert most Titans are about the same size). Labelled TITAN, readable from far
+    - [x] Tramples anyone in front of it, knocking them off their eggs or pets (decided): an egg it catches up with
+          (ahead of its middle, touching it, and slower than it) is flattened (it cracks, and comes back like a cracked
+          egg) and its rider knocked off ("Trampled by the Titan Egg!"); so is anything under it as it lands; anyone on
+          a pet it touches is knocked off their pet. An egg overtaking it from behind passes through (proposed). It
+          rolls 15% faster than its rarity (proposed) so it catches up with eggs in its way, and tramples obstacles
+    - [x] Needs more stamina than the large and rare eggs of its zone, but comparable to its zone (decided): 1.2 times
+          what the hardest egg its zone drops can need, for its commonest, lightest Titan, up to 1.6 times for its
+          rarest, heaviest (proposed). Takes twice its rarity's claim time (proposed)
+    - [x] Any of the zone's eggs (any of its pets), rarer ones less likely (decided): the zone's usual odds with every
+          rarity above its commonest 1.5 times as likely (the earlier "tilted toward the zone's rarer pets", proposed
+          amount), and its Secret and Eternal eggs each half as likely as the rarity before them (proposed)
+    - [x] Claimed, it goes into the inventory like any egg, and its pet hatches Titanic (the only eggs that can
+          hatch Titanic-size pets, with the fuse machine: decided)
+- [x] Magma Rain (built): a volcanic atmosphere everywhere, the hub too (decided 1 Dec 2026: "turn the skies into a
+      dark volcanic atmosphere"; the hub as well), blended in over 3 seconds: the light dims a little and warms, a smoky
+      red-brown haze hangs in the distance, a touch of ember-red tint, ash and embers drift down
+    - [x] It stays day, and the map only a little darker (decided 1 Dec 2026, after the first play test: "magma rain
+          makes the sky turn to night, it shouldnt, it also makes the map just a bit too dark, reduce that"; it had sunk
+          the sun to dusk). Roblox's sky only changes colour with the time of day (dusk turns to night at once), an
+          Atmosphere (which this place does not draw: checked in Studio) or pictures of a sky, so the sky stays blue
+    - [x] Small meteors rain down on the runway (decided), where players can see them (decided 1 Dec 2026, after the
+          first play test: "i couldnt see any meteors falling or landing ... either i cant see them, or theyre too
+          infrequent"): each is aimed near a player picked at random, one near each player about every 2 seconds
+          (proposed), on the runway 30 to 320 studs in front of them (from the start of the runway for a player at the
+          hub): a quarter at the egg or pet they ride, nearly half at an egg nobody is riding there, the rest anywhere
+          there (proposed). With nobody in the game, at eggs anywhere
+    - [x] A small marker shows where each will land (decided): a dark red disc with a glowing rim, filling with glow
+          and lighting the ground round it over the 2.6 seconds before it lands (proposed), so a rider who sees it can
+          steer away; the meteor, 6 studs across, streaks in from high in the sky for its last 2.2 seconds, trailing
+          fire, and lands with a flash, a ring of fire, embers and a scorch mark
+    - [x] Meteors knock players off their eggs and pets (decided): a knocked-off rider tumbles into a leap (they can
+          still land on another egg) and their egg rolls on; 9 studs' reach (proposed)
+    - [x] An egg nobody is riding that a meteor hits may turn into a magma egg (decided: "the only way for an egg to
+          turn magma is one that is not being ridden"): a 30% chance (proposed). A magma egg is drawn jet black with its
+          pattern glowing and glowing cracks, labelled "Magma"; a lineup egg stays magma lap after lap; claimed, it
+          is a magma egg in the inventory and the pen, and its pet hatches Molten (read as the game's Molten mutation)
+    - [x] A magma egg needs no more stamina and sells for no more than the same egg without it (decided 1 Dec 2026)
+- [x] Egg Avalanche (one full cycle with 2x eggs in every zone): removed from the game (decided 1 Dec 2026: "egg
+      avalanche gone"); Magma Rain took its slot
 
 ### Social
 - [ ] Egg duels + steal announcements (above)
@@ -923,7 +1081,37 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - [ ] Robux egg (decided): 1 premium egg, the Golem Egg with 6 golems (decided 26 Nov 2026; see the roster), bought
       in the shop, goes straight to inventory
     - [ ] It never appears on the runway, so a paid egg can't be stolen or cracked
-    - [ ] Odds shown before purchase; hidden where PolicyService reports paid random items are restricted
+    - [ ] Odds shown before purchase; hidden where PolicyService reports paid random items are restricted (built:
+          the card shows each golem's chance; the server refuses the purchase where paid random items are
+          restricted)
+    - [x] A limited-time egg (decided 29 Nov 2026: "the golems will be put into a limited time robux egg, the design
+          and prices should be the same as what you see here"; built): a card at the top of the shop's Featured
+          section like the reference ("New!", "GOLEM EGG", "Limited Time!", "Ends in ...", a tile per golem with its
+          chance, the rarest big and shown Molten, gift buttons) and its egg model (`Designs.GolemEgg`, mossy carved
+          stone with glowing amber runes and a golem face)
+    - [x] Made "100x better" (decided 29 Nov 2026: "make the Golem egg and its shop UI 100x better"; built, the look
+          proposed): the card a night scene (moon, stars, mountains, ruins, floating rune stones) with the egg turning
+          on a glowing pedestal over turning rays (tap a golem to stand it there instead), a gold title with a light
+          sweeping across it, a "LIMITED TIME!" ribbon, the time left, the Divine tile in a shimmering frame; buying
+          plays a show (the egg shakes, a flash, the best golem in a burst of light, the rest under it); the egg
+          redrawn as a relic of carved temple stone with a rune band, a molten crack, crystal eyes and a crystal crown
+    - [x] Divine (decided 29 Nov 2026; built): a ninth rarity above Eternal for the rarest golem, at 1% (decided).
+          Its numbers are proposed: pale radiant gold, income 40 (Eternal 25), pet speed boost 2.25, ride cost 13,
+          egg size 1.5; no runway egg drops it yet
+    - [x] Prices (decided 29 Nov 2026, the reference's): 1 egg 90 Robux, 3 for 225, 10 for 720, 50 for 3,150 (struck
+          through from 4,950). Four developer products, `productId = 0` until made on the Creator Dashboard
+    - [ ] Chances (proposed 29 Nov 2026, the reference's spread; the rarest at 1% decided 29 Nov 2026: "rarest golem
+          should be 1%"): Coral Golem 38%, Treant 24%, Mossy Ruins Golem 18%, Lava Golem 11%, Clockwork Golem 8%,
+          Fortress Golem (Divine) 1%
+    - [ ] Mutations (decided 29 Nov 2026: the rarest can roll "in magma mutation or any other mutation as well";
+          odds proposed): every golem rolls Molten 1%, Rainbow 1%, Diamond 4%, Gold 8%; the card shows the Fortress
+          Golem in Molten. "Magma" read as the game's Molten mutation
+    - [ ] Bought eggs open at once into golems, without the pen (proposed: 50 eggs would fill the pen for hours), with
+          a popup of what came out; golems count as zone 7 pets of their rarity for income, price and speed
+          (proposed); refused before the prompt with no room under the 100-pet limit; an Eternal or Molten golem is
+          announced to the server (proposed)
+    - [ ] When it ends (proposed): 20 Dec 2026, 00:00 UTC (`GolemEgg.ENDS_AT`); the card goes and the server refuses
+          new purchases. Gifting (the gift buttons) is not built: they say "Gifting is coming soon!"
 - [ ] Game passes: VIP (tag + x1.5 dollars), x2 Dollars, +2 egg spots, Auto-Collect, Faster Hatch, Lucky (better Golden/Rainbow
       chance on hatches)
 - [ ] Developer products: Next Pen Level (decided), Next Training Stick tier (decided; one product per tier), Skip
@@ -960,7 +1148,9 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
     - [ ] The packs' Max Stamina boosts don't add up, the biggest counts (proposed); it multiplies Max Stamina,
           training stick reps included
     - [ ] Not built: the reference's gift button (buying a pack for someone else)
-- [ ] Skip Growth (decided): Grow All finishes every growing egg; Skip finishes one egg
+- [x] Skip Growth (decided): Grow All finishes every growing egg; Skip finishes one egg (built 29 Nov 2026: one
+      developer product per price step in `Shop.SkipGrowthSteps`, all `productId = 0` until the owner creates them;
+      free test purchases in Studio). Skip is on each growing egg's row in the Growing Eggs menu, not yet at the egg
     - [ ] Price scales with the time left, worked out automatically (decided): Grow All adds up the time left on
           every growing egg, Skip uses that one egg's time left; the button always shows the current price, and it
           keeps scaling past 24 hours (decided)
@@ -974,14 +1164,20 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
           Time left   15 min  30 min  1 h  2 h  3 h  3.5 h  6 h  12 h  24 h  48 h  72 h
           Robux       9       19      29   49   69   79     119  189   349   549   749
 
-    - [ ] Time left is counted at normal speed; the 30x closure boost isn't predicted (proposed)
-    - [ ] At 100 pets, the purchase prompt warns first that the eggs will be ready but can't be opened (proposed)
-    - [ ] Grow All is hidden when no egg is growing (proposed)
+    - [ ] Time left is counted at normal speed; the 30x closure boost isn't predicted (proposed, built)
+    - [ ] At 100 pets, the purchase prompt warns first that the eggs will be ready but can't be opened (proposed; not
+          built)
+    - [ ] Grow All is hidden when no egg is growing (proposed, built)
 - [ ] Shop UI ("Coop Shop"): sections Packs, Featured (next pen level, Robux or dollars), Luck, Stamina, Revives,
       Dollars, Passes;
       original look (eggshell cream, yolk-yellow buttons, speckled cards) (built)
 - [ ] Settings: Music / Effects / Nature volume, show others' pets, show your pets, reduce camera shake, vibration;
       saved to the account (built)
+- [ ] Performance Mode (decided 30 Nov 2026; built): a Settings switch players can turn on, on at first for phones
+      and tablets (owner: "a perfomance mode players can toggle in the settings, and maybe automatic for any mobile
+      players"). Kept apart for touch devices and computers (proposed). On the player's own device: no shadows or
+      bloom, fog 20% closer, thinner egg clouds, eggs vanish without fading, the Ocean's light still (all proposed,
+      `Config/Performance.MODE`). A slow computer is told once that it exists (below 30 fps for 20 s, proposed)
 - [ ] Premium player perk + Premium payouts
 - [ ] Nothing sold affects duels; they're decided by timing alone
 
@@ -1124,8 +1320,26 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
           gates; and the hub: its stations and the terraced cliffs round it)
 - [ ] Runway closure moment: horn, eggs without riders pop and vanish in a wave, eggs in pens glow and pulse during the 30x hatch
 - [ ] UI/UX: mobile-first, large touch targets; main HUD = dollars, stamina, inventory, growing eggs, shop, index, mount,
-      Reset shortcut, next-event timer (the runway-closing timer was removed, decided)
-    - [ ] The Eggs and Pets tabs show pictures (decided, built): an egg, and a paw
+      Reset shortcut, next-event timer (built 1 Dec 2026: Ui/EventBanner; the runway-closing timer was removed, decided)
+    - [ ] The Eggs and Pets tabs show pictures (decided, built): an egg in a nest, and a paw print
+    - [x] The HUD tabs look like the owner's two references (decided 30 Nov 2026, built in `Ui/IconButton` and
+          `Ui/HudIcons`; this replaced the floating pictures over their names, earlier the same day, and the boxed
+          buttons of 29 Nov). On the left, Shop, Index and Settings are wide bars (lime, sky blue, purple) with
+          rounded corners, a thick near-black outline, a thin light line inside it and a lattice of fine light
+          diamonds across them, each with its picture on its left (a shopping bag with an egg on it, an open book
+          with an egg and a paw, a gear) and its name in big white letters outlined in black. On the right, Eggs,
+          Pets and Ride are square tan wooden tiles of the same make with darker braces crossing them like a crate
+          and the picture in the middle (a cracked, spotted egg in a straw nest; a coral paw print, as in the
+          reference, in place of the fox cub; a saddle), with no name on them except the Ride tile's RIDE or JUMP TO
+          GET OFF across its bottom (decided 1 Dec 2026: the Eggs and Pets tiles stay picture-only, after the owner
+          compared them with and without names). A red
+          round with a white count, ringed in white and near-black, sits on a tab's top right corner when there is
+          one. The pictures sway gently; a tab grows under the mouse and squashes when pressed
+    - [x] Clicking anywhere on an open panel (the Shop, for one) leaves it open; only a click outside it, its tab
+          or its close button closes it (decided 30 Nov 2026, built: the backdrop behind panels lets through clicks
+          that land on an open panel)
+    - [x] One tab for eggs (decided 29 Nov 2026, built): the Eggs and Growing tabs became one, which opens the
+          eggs in the pen (the Growing Eggs menu). Its label says EGGS (decided 30 Nov 2026)
     - [ ] Wallet at the bottom left, like the owner's reference (decided, built): eggs, Max Stamina and dollars as big
           outlined numbers on dark bands that fade out across the screen, green "+" buttons that open the shop, and
           what the pen earns a second under the dollars
@@ -1136,12 +1350,22 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
           deep indigo body, cards that are dark gradients of their colour with a bright edge (mint for highlights),
           chunky white lettering outlined in dark navy, section headings with a thin line, tilted "NEW!"-style
           stickers, and a purple main button (gold, green and coral ones too) on a darker lip
-    - [ ] Growing Eggs menu (decided): a scrolling list of every egg in your pen, each with its egg icon and either a
-          progress bar with the time left or, once ready, an Open button; opens from a HUD button (today the Pets tab
-          lists the eggs hatching, and they hatch on their own when the timer ends)
-        - [ ] A Grow All button in the header and a Skip button on each growing egg's row, each showing its
-              Robux price (decided)
-        - [ ] The HUD button shows how many eggs are ready to open (proposed)
+    - [x] Growing Eggs menu (decided; built 29 Nov 2026 in `Ui/GrowingPanel`): a scrolling list of every egg in your
+          pen, each with its egg icon and either a progress bar with the time left or, once ready, an Open button;
+          opens from a HUD button (the EGGS tab on the right, above PETS; it was a GROWING tab of its own until the
+          tabs were merged on 29 Nov 2026)
+        - [x] Drawn like the owner's reference (decided 29 Nov 2026, built; the egg pictures and buttons matched to
+              it the same day, colours and shapes measured off it): a tan title bar with "Growing Eggs" and a
+              yellow-to-orange Grow All button, a blue-grey studded body, the panel, title bar and rows edged in black
+              with a thin blue-grey line inside, rows with a 3D egg on a burst of light rays fanning across the left of
+              the row and a square-edged bright green bar with the time left, or a lime Open button
+        - [x] A Grow All button in the header and a Skip button on each growing egg's row (decided, built; the
+              reference has no Skip, so it sits at the right end of the row and shows its Robux price). Grow All
+              shows just its words, as on the reference (decided 29 Nov 2026, built; Roblox's purchase box shows the
+              price)
+        - [ ] Ready eggs first, then the closest to ready; a last row shows the room left with a "Put one down"
+              button that takes an egg from the Roblox inventory into the hand (proposed, built)
+        - [ ] The HUD button shows how many eggs are ready to open (proposed, built)
     - [ ] Riding HUD (only while riding): stamina bar, claim meter, obstacle warning markers; leap countdown while
           leaping
     - [ ] Marker above every egg: its stamina requirement, green if you have enough and red if not;
@@ -1153,8 +1377,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - [ ] Audio (proposed: licensed tracks and sounds from Roblox's Creator Store): music per zone; rolling rumble;
       crack; per-rarity cues; claim fanfare; duel beat track + grade sounds; splat; closing horn;
       Titan Egg alarm; Secret egg alert, a sparkle (built, from a sound every Roblox client has; Config/Sounds)
-- [ ] VFX: rarity glows, dust trails, crack, claim burst, splat, hatch reveal, duel flash, Titan Egg landing,
-      closure pop wave
+- [ ] VFX: rarity glows, dust trails, crack, claim burst, splat, hatch reveal, duel flash, Titan Egg landing and
+      Magma Rain's meteors (built 1 Dec 2026), closure pop wave
 - [ ] Accessibility: rarity icons as well as colors; reduce camera shake; haptics toggle; duel timing calibration;
       duels playable with sound off (visual beat first)
 
@@ -1196,8 +1420,8 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
   totals the points itself, so connection speed doesn't decide the winner; ties go to the defender; on takeover the server
   charges the inherited-progress stamina; accounts with inhumanly perfect timing across many duels get flagged
 - Teleport pads: purchase checked and recorded on the server; the server performs the teleport only for owned pads
-- Events: EventService schedules the Titan Egg on cycle 0 of every 12 and Egg Avalanche on cycle 6 (each once an hour);
-  the server picks the Titan's zone and drop spot and announces them ahead of time
+- Events: EventService schedules the Titan Egg on cycle 0 of every 12 and Magma Rain on cycle 6 (each once an hour);
+  the server picks the Titan's zone and egg and every meteor, and tells every device (built 1 Dec 2026)
 - Movement checks: Roblox lets each client move its own character, so the server samples positions ~4x/s and pulls back
   anything faster than the current mount/egg speed + tolerance (lag-aware to avoid false positives)
 - Remotes: one Net module; type and range checks; per-player rate limits; client never sends currency, rarity, or time values
@@ -1216,6 +1440,13 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - Performance: reuse egg/VFX objects; cap active eggs per zone; Common/Uncommon eggs <= 70 parts (about 800
   triangles), rarer eggs up to ~230 parts since few are on screen at once; pets <= 4k triangles with LODs;
   VFX on players' devices only; test on low-end mobile
+- Lag fixes (decided 30 Nov 2026, from the owner's "eggs outside of view would not render ... unless there is a
+  player near them"; built; distances proposed, `Config/Performance`): each device draws only the eggs inside its
+  own fog (eggs are drawn per device, so other players do not come into it); egg models kept ready per kind and
+  size, the oldest let go first; at nightfall only eggs near the camera fade; the sun moves in 0.05-hour steps and
+  jumps to midnight at closing; zones stream out behind a player (`StreamOutBehavior = Opportunistic`); map parts
+  thinner than 1 stud or under 64 cubic studs cast no shadow unless they have a 144-square-stud face; the Ocean's
+  light only moves near it. See README "Performance"
 - Art pipeline: Claude scripts models in Blender (Python) -> shared skeletons -> FBX -> import/upload to Roblox ->
   asset IDs in Shared/Config/Assets; meshes can't sync through Rojo, so models live in the repo as .rbxm files that
   reference uploaded assets; uploads happen under the community, either by importing in Studio or with an
@@ -1267,5 +1498,5 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
       obstacles, cracking, claiming, rhythm duels, pen + hatching, ~6 pets with mounting, dollars,
       core upgrades, saving, tutorial
     - Launch: all 5 zones, 40 core pets + Robux egg (5 pets), teleport pads, final art, retention features,
-      Titan Egg + Egg Avalanche, monetization, compliance pass, analytics
+      Titan Egg + Magma Rain (built), monetization, compliance pass, analytics
     - Post-launch: more zones and pets (8 per zone), rebirth, Shiny Hour, event pets, more pen levels, seasonal events

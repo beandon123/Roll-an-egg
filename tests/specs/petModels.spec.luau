@@ -66,7 +66,7 @@ return function(harness)
 	local SHOWPIECE_MINIMUM = 150
 
 	local function isShowpiece(model): boolean
-		return model.rarity == "Secret" or model.rarity == "Eternal"
+		return model.rarity == "Secret" or model.rarity == "Eternal" or model.rarity == "Divine"
 	end
 
 	local function blockCount(model): number
@@ -114,7 +114,7 @@ return function(harness)
 			-- The owner's six (27 Nov 2026): two Mythic, two Secret, one Eternal and one Divine.
 			local picked = {}
 			for _, entry in GolemEgg.pets do
-				table.insert(picked, entry.pet .. ":" .. (entry.meant or entry.rarity))
+				table.insert(picked, entry.pet .. ":" .. entry.rarity)
 			end
 			expect.equal(
 				table.concat(picked, ","),
@@ -132,8 +132,6 @@ return function(harness)
 				local model = PetModels.get(entry.pet)
 				expect.truthy(model, entry.pet .. " has a model")
 				expect.truthy(Rarities.Info[entry.rarity], entry.pet .. " rarity")
-				-- A rarity the game doesn't have yet (Divine) is only `meant`.
-				expect.equal(entry.meant == nil or Rarities.Info[entry.meant] == nil, true, entry.pet .. " meant")
 				expect.equal(model.rarity, entry.rarity, entry.pet .. " rarity")
 				expect.equal(model.skeleton, "Giant", entry.pet .. " is built like a golem")
 				-- No egg on the runway hatches a golem: the Golem Egg is bought with Robux. The Treant was the Forest's
@@ -309,6 +307,7 @@ return function(harness)
 			Mythic = 140,
 			Secret = 240,
 			Eternal = 240,
+			Divine = 240,
 		}
 
 		it("draws every pet in the game in it, in detail by rarity", function()

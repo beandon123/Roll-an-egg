@@ -14,8 +14,12 @@ return function(harness)
 	-- Most eggs on the runway are Common or Uncommon, so those stay light. Rarer eggs are seldom on screen.
 	local COMMON_BUDGET = 70
 	local BUDGET = 230
+	-- The Golem Egg is sold in the shop and only ever drawn one at a time (its card, the Index, opening it), never on the
+	-- runway, so it may be a showpiece.
+	local PREMIUM_BUDGET = 320
 
-	-- Every egg with a design: the 56 in the zones' lineups, then the shelved ones.
+	-- Every egg with a design: the 56 in the zones' lineups, then the shelved ones, then the Golem Egg (sold in the
+	-- shop, not dropped on the runway).
 	local function each(body)
 		for _, entry in EggModels.lineup() do
 			body(EggModels.get(entry.kind), entry.rarity)
@@ -24,7 +28,21 @@ return function(harness)
 			local model = EggModels.get(kind)
 			body(model, model.rarity)
 		end
+		local golemEgg = EggModels.get("GolemEgg")
+		body(golemEgg, golemEgg.rarity)
 	end
+
+	describe("the Golem Egg", function()
+		it("is drawn at Divine, neither in a zone nor shelved", function()
+			local model = EggModels.get("GolemEgg")
+			expect.truthy(model, "the Golem Egg has a design")
+			expect.equal(model.rarity, "Divine")
+			expect.equal(model.shelved, false)
+			expect.equal(model.zone, 0)
+			expect.falsy(table.find(EggModels.shelved(), "GolemEgg"), "not listed as shelved")
+			expect.equal(EggModels.describe("GolemEgg").name, "Giants Egg")
+		end)
+	end)
 
 	-- Whether any box reaches outside the plain shell (ears, horns, fins and so on).
 	local function sticksOut(model): boolean
@@ -135,7 +153,10 @@ return function(harness)
 
 		it("stays within its part budget and close to the egg", function()
 			each(function(model, rarity)
-				local limit = if Rarities.Info[rarity].order <= 2 then COMMON_BUDGET else BUDGET
+				local limit = if model.kind == "GolemEgg"
+					then PREMIUM_BUDGET
+					elseif Rarities.Info[rarity].order <= 2 then COMMON_BUDGET
+					else BUDGET
 				expect.truthy(#model.boxes <= limit, `{model.name} has {#model.boxes} boxes (limit {limit})`)
 				for _, box in model.boxes do
 					expect.truthy(MATERIALS[box.material], model.name .. " material " .. box.material)

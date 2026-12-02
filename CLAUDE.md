@@ -75,31 +75,37 @@ selene src tests
 - **Timers are timestamps**, never running counters, so hatching and offline progress survive restarts.
 - **Models are built from parts in code**: eggs in `src/shared/EggModels` in a blocky voxel style, pets in
   `src/shared/PetModels` in a chunky showpiece style (blocks turned to follow curves, drawn with
-  `PetModels/Segmented` and `PetModels/Common`, one file a zone, and the Golem Egg's golems in `PetModels/Golems`). No meshes beyond sphere meshes. The rarer the pet,
+  `PetModels/Segmented` and `PetModels/Common`, one file a zone, and the Giants Egg's golems in `PetModels/Golems`). No meshes beyond sphere meshes. The rarer the pet,
   the more detail and glow; Secret and Eternal pets are the grandest. The pets' first, sculpted-voxel looks, and
   the shelved pets still drawn that way, were deleted at the owner's request (23 Nov 2026). Egg part budgets and
   each pet's least detail by rarity are enforced by the tests.
 - Preview pages for checking looks without Studio: `lune run tools/egg-gallery`, `tools/map-preview`,
   `tools/ui-preview`, `tools/rider-preview`. The game's icon and thumbnails (`thumbnails/`) are drawn by
   `lune run tools/thumbnails`, which serves a page at localhost:8766; its scenes are in `tools/thumbnail-scenes.js`.
+  The Index's zone cards show painted pictures (the owner chose them over 3D views, 1 Dec 2026): painted by
+  `lune run tools/index-paintings` (localhost:8768, saved in `paintings/`), uploaded to Roblox as images, and listed
+  by id in `Config/Index.luau`.
+- The Robux egg is shown to players as the **Giants Egg** (renamed from the Golem Egg, 1 Dec 2026) through
+  `GolemEgg.NAME`; its code, ids, remotes and saved data still say GolemEgg. Never put its name in a string by hand.
 - `vendor/` (Fusion, ProfileStore) is copied in unchanged. Don't edit it.
 - Audience is ages 8-14: keep everything under-13 compliant (filtered text, cartoon splats, no off-platform links).
 
-## Branches (as of 24 Nov 2026)
+## Branches (as of 1 Dec 2026)
 
 - The default branch is **`claude/epic-hamilton-ggi63x`**. There is no `main`. Finished work is merged into it,
   usually through a pull request.
-- The newest work is on **`claude/faster-eggs-flicker-stamina-prices`**, on the owner's PC: 22-24 Nov 2026 (the
-  pets' chunky glowing looks, faster eggs, every zone restyled, the Ocean under the sea, jumping off pets and more).
-  It is **not merged** into the default branch and **not pushed** to GitHub, so a cloud session cannot see it yet.
-  `docs/HANDOFF.md` lists its commits and what to do next.
+- The newest work is on **`claude/faster-eggs-flicker-stamina-prices`**, on the owner's PC: 12 commits (22 Nov to
+  2 Dec; the last holds the 29 Nov to 1 Dec work: Pets and Growing Eggs panels, HUD restyle, Sell, Fuse, the Index,
+  the Giants Egg, Performance Mode, the Titan Egg and Magma Rain events). It is **not merged** into the default
+  branch and **not pushed** to GitHub, so a cloud session cannot see it. `docs/HANDOFF.md` lists what is there and
+  what to do next (first: push it with the owner's OK).
 - Every other `claude/...` branch is already contained in the default branch (the Jungle zone and the Secret egg
   alerts included). The local branch `claude/mutation-picker-silver-removal` is fully merged and can be deleted.
 
 ## Not built yet
 
-From `README.md` and `docs/REQUEST.md`: egg duels (PvP), other upgrades, teleport pads, the Titan
-Egg event, the tutorial, manual hatching (eggs still hatch on their own), the Growing Eggs menu with Grow All and Skip,
-the packs' gift button, sound beyond the Secret egg alert, the Divine rarity, and buying and hatching the Golem
-Egg (the Robux egg; its golems are drawn, see `Config/GolemEgg.luau`). Fusing has tested rules
-(`src/server/Logic/Fuse.luau`) but no working machine in the game yet.
+From `README.md` and `docs/REQUEST.md`: egg duels (PvP), other upgrades, teleport pads, the tutorial, the hatch rarity
+reveal, Skip at the egg itself (it is on the Growing Eggs menu's rows), the packs' and the Giants Egg's gift buttons,
+sound beyond the Secret egg alert, and the Divine rarity. Built 29 Nov 2026: the limited-time Giants Egg in the shop,
+the working fuse machine, the Sell stall's cards, and the Index (see `README.md`). Built 1 Dec 2026: the Titan Egg and
+Magma Rain server events, taking turns every 30 minutes (`Config/Events.luau`; README "Server events").

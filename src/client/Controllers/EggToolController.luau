@@ -220,8 +220,9 @@ local function update()
 	end
 end
 
--- Puts one of the player's eggs of a kind in their hand (the Eggs panel's Hold button).
-function EggToolController.Hold(kind: string)
+-- Puts one of the player's eggs in their hand, ready to click a spot in their pen, and closes the panel: one of a kind,
+-- or with no kind, the first egg in their Roblox inventory (the Growing Eggs panel's "Put one down" button).
+function EggToolController.Hold(kind: string?)
 	local backpack = localPlayer:FindFirstChildOfClass("Backpack")
 	local character = localPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -229,7 +230,8 @@ function EggToolController.Hold(kind: string)
 		return
 	end
 	for _, tool in backpack:GetChildren() do
-		if tool:IsA("Tool") and tool:GetAttribute(KIND_ATTRIBUTE) == kind then
+		local toolKind = if tool:IsA("Tool") then tool:GetAttribute(KIND_ATTRIBUTE) else nil
+		if typeof(toolKind) == "string" and (kind == nil or toolKind == kind) then
 			humanoid:EquipTool(tool)
 			UiState.actions.openPanel("None")
 			return

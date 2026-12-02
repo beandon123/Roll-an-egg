@@ -23,6 +23,8 @@ local specs = {
 	"./specs/eggDust.spec",
 	"./specs/training.spec",
 	"./specs/packs.spec",
+	"./specs/golemEgg.spec",
+	"./specs/events.spec",
 	"./specs/offline.spec",
 	"./specs/server.smoke.spec",
 	"./specs/client.smoke.spec",

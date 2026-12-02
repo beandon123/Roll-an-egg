@@ -625,6 +625,109 @@ local function rarityExtras(self: Egg, rarity: string)
 	end
 end
 
+-- Magma eggs (decided 1 Dec 2026: a meteor of Magma Rain can turn an egg into one; its pet hatches Molten), drawn like
+-- the Molten pets (Shared/PetVariants): the shell jet black, a little lighter where it was lighter so its bands still
+-- read; its painted pattern glowing, hot red where it was dark and orange to gold where it was light (very dark
+-- details, such as eyes, stay black); glowing cracks running up its sides; a fiery light and rising embers.
+local OBSIDIAN: Color = { 22, 14, 14 }
+local OBSIDIAN_LIGHT: Color = { 48, 32, 28 }
+local LAVA_RED: Color = { 255, 40, 16 }
+local LAVA_ORANGE: Color = { 255, 84, 12 }
+local LAVA_GOLD: Color = { 255, 150, 30 }
+local MOLTEN_LIGHT: Light = { color = { 255, 110, 30 }, brightness = 2, range = 14 }
+local MOLTEN_EMBERS: Particles = { color = { 255, 120, 40 }, style = "Embers", rate = 8 }
+-- The cracks: how many run up the egg, how wide each is (degrees round the egg), and how far they zigzag.
+local CRACKS = 3
+local CRACK_WIDTH = 9
+local CRACK_WANDER = 22
+
+local function luminance(color: Color): number
+	return (0.299 * color[1] + 0.587 * color[2] + 0.114 * color[3]) / 255
+end
+
+local function mix(a: Color, b: Color, t: number): Color
+	local u = math.clamp(t, 0, 1)
+	return {
+		math.round(a[1] + (b[1] - a[1]) * u),
+		math.round(a[2] + (b[2] - a[2]) * u),
+		math.round(a[3] + (b[3] - a[3]) * u),
+	}
+end
+
+-- An egg that looks like its pet is mostly painted: when its paint covers more than MOLTEN_PAINTED_SHARE of its
+-- surface, its most used paint colours (MOLTEN_HIDE_SHARE of its paint) are its hide and turn black like the shell, as
+-- a Molten pet's hide does, and only its other colours (its markings and details) glow.
+local MOLTEN_PAINTED_SHARE = 0.4
+local MOLTEN_HIDE_SHARE = 0.6
+
+local function moltenLook(self: Egg)
+	for layer = 1, LAYERS do
+		self.layerColor[layer] = if luminance(self.layerColor[layer]) < 0.5 then OBSIDIAN else OBSIDIAN_LIGHT
+		self.layerMaterial[layer] = DEFAULT_MATERIAL
+		self.layerTransparency[layer] = 0
+	end
+	-- Which paint is hide.
+	local counts: { [number]: number } = {}
+	local painted = 0
+	for _, cell in self.cells do
+		counts[cell.look] = (counts[cell.look] or 0) + 1
+		painted += 1
+	end
+	local hide: { [number]: boolean } = {}
+	if painted > #self:surface() * MOLTEN_PAINTED_SHARE then
+		local order = {}
+		for id in counts do
+			if self.looks[id].material ~= "Neon" then
+				table.insert(order, id)
+			end
+		end
+		table.sort(order, function(a, b)
+			return counts[a] > counts[b]
+		end)
+		local covered = 0
+		for _, id in order do
+			if covered >= painted * MOLTEN_HIDE_SHARE then
+				break
+			end
+			hide[id] = true
+			covered += counts[id]
+		end
+	end
+	for id, look in self.looks do
+		local light = luminance(look.color)
+		if hide[id] or (look.material ~= "Neon" and light < 0.12) then
+			local black = if light < 0.5 then OBSIDIAN else OBSIDIAN_LIGHT
+			self.looks[id] = { color = black, material = DEFAULT_MATERIAL, transparency = 0 }
+			hide[id] = true
+		else
+			local color = if look.material == "Neon"
+				then LAVA_GOLD
+				elseif light < 0.45 then LAVA_RED
+				else mix(LAVA_ORANGE, LAVA_GOLD, (light - 0.45) / 0.55)
+			self.looks[id] = { color = color, material = "Neon", transparency = look.transparency }
+		end
+	end
+	-- The cracks run through the shell and the black hide.
+	local turn = self.seed % 60
+	for _, cell in self:surface() do
+		local paint = self.cells[cellKey(cell.x, cell.y, cell.z)]
+		if cell.facing == "side" and (paint == nil or hide[paint.look]) then
+			for crack = 0, CRACKS - 1 do
+				local centre = crack * 360 / CRACKS
+					+ turn
+					+ CRACK_WANDER * math.sin(cell.height * math.pi * 3 + crack * 2)
+				local off = math.abs((cell.angle - centre + 180) % 360 - 180)
+				if off < CRACK_WIDTH then
+					self:set(cell.x, cell.y, cell.z, LAVA_RED, "Neon")
+					break
+				end
+			end
+		end
+	end
+	self.lightInfo = MOLTEN_LIGHT
+	self.particleInfo = MOLTEN_EMBERS
+end
+
 ----------------------------------------------------------------------------------------------------------------
 -- Public
 
@@ -657,9 +760,12 @@ end
 
 local cache: { [string]: Model } = {}
 
--- The model for an egg (a design name such as "MossStag"), or nil if there is no such egg.
-function EggModels.get(kind: string): Model?
-	local cached = cache[kind]
+-- The model for an egg (a design name such as "MossStag"), or nil if there is no such egg. `variant` "Molten" draws it
+-- as a magma egg (see moltenLook); any other variant draws it as usual.
+function EggModels.get(kind: string, variant: string?): Model?
+	local molten = variant == "Molten"
+	local key = if molten then kind .. "|Molten" else kind
+	local cached = cache[key]
 	if cached then
 		return cached
 	end
@@ -669,7 +775,7 @@ function EggModels.get(kind: string): Model?
 		return nil
 	end
 	local place = places()[kind]
-	local rarity = if place then place.rarity else design.shelved
+	local rarity = if place then place.rarity else design.premium or design.shelved
 	if rarity == nil or Rarities.Info[rarity] == nil then
 		return nil
 	end
@@ -677,6 +783,9 @@ function EggModels.get(kind: string): Model?
 	local egg = newEgg(design.profile or "Classic", design.seed or hashOf(kind))
 	design.draw(egg)
 	rarityExtras(egg, rarity)
+	if molten then
+		moltenLook(egg)
+	end
 
 	local boxes: { Box } = {}
 	shellBoxes(egg, boxes)
@@ -686,7 +795,7 @@ function EggModels.get(kind: string): Model?
 		kind = kind,
 		zone = if place then place.zone else 0,
 		rarity = rarity,
-		shelved = place == nil,
+		shelved = place == nil and design.premium == nil,
 		name = design.name,
 		hatches = design.hatches,
 		boxes = boxes,
@@ -694,7 +803,7 @@ function EggModels.get(kind: string): Model?
 		particles = egg.particleInfo,
 		loose = countLoose(egg),
 	}
-	cache[kind] = model
+	cache[key] = model
 	return model
 end
 

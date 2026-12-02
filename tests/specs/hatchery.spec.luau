@@ -535,6 +535,60 @@ return function(harness)
 			expect.equal(#Hatchery.ready(data, OPEN + 6 * 3600), 1)
 		end)
 
+		it("waits for the player to open a grown egg, and refuses at the pet limit", function()
+			local data = newData()
+			addEgg(data, "a", 1, "Common", "Leafy")
+			Hatchery.place(data, "a", 20, 0, OPEN)
+			local opened, reason = Hatchery.open(data, "a", OPEN + 29, "pet-1", 0.5)
+			expect.falsy(opened)
+			expect.equal(reason, "NotReady")
+			expect.equal(select(2, Hatchery.open(data, "nope", OPEN + 30, "pet-1", 0.5)), "NoEgg")
+
+			-- At the limit the egg waits, ready, until a pet goes.
+			for index = 1, Tuning.MAX_PETS do
+				table.insert(data.Pets, pet("full" .. index, "Common"))
+			end
+			opened, reason = Hatchery.open(data, "a", OPEN + 30, "pet-1", 0.5)
+			expect.falsy(opened)
+			expect.equal(reason, "TooManyPets")
+			expect.equal(#data.Hatching, 1, "still in the pen")
+			table.remove(data.Pets)
+			opened = Hatchery.open(data, "a", OPEN + 3600, "pet-1", 0.5)
+			expect.equal(opened.kind, "Squirrel")
+			expect.equal(#data.Hatching, 0)
+			expect.equal(#data.Pets, Tuning.MAX_PETS)
+		end)
+
+		it("hatches a fused egg's pet with the egg's mutation", function()
+			local data = newData()
+			addEgg(data, "a", 1, "Common", "Leafy")
+			data.Eggs[1].variant = "Molten"
+			local entry = Hatchery.place(data, "a", 20, 0, OPEN)
+			expect.equal(entry.variant, "Molten")
+			expect.equal(Hatchery.open(data, "a", OPEN + 30, "pet-1", 0.5).variant, "Molten")
+		end)
+
+		it("adds up the growth left and finishes it (Skip Growth)", function()
+			local data = newData()
+			data.PenLevel = 2
+			addEgg(data, "a", 1, "Common", "Leafy")
+			addEgg(data, "b", 1, "Epic", "Bear")
+			Hatchery.place(data, "a", 20, 0, OPEN)
+			Hatchery.place(data, "b", 40, 0, OPEN)
+			expect.near(Hatchery.growthLeft(data, OPEN + 10), 20 + 15 * 60 - 10, 1e-6)
+			expect.near(Hatchery.growthLeft(data, OPEN + 10, "b"), 15 * 60 - 10, 1e-6)
+
+			-- Skip on one egg.
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 10, "b"), 1)
+			expect.equal(Hatchery.growthLeft(data, OPEN + 10, "b"), 0)
+			expect.truthy(Hatchery.open(data, "b", OPEN + 10, "pet-b", 0.5), "ready to open")
+			-- Grow All: every growing egg.
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 10), 1)
+			expect.equal(Hatchery.growthLeft(data, OPEN + 10), 0)
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 10), 0, "nothing left to finish")
+			expect.truthy(Hatchery.open(data, "a", OPEN + 10, "pet-a", 0.5))
+		end)
+
 		it("banks each closure's boost on every hatching egg", function()
 			local data = newData()
 			addEgg(data, "a", 1, "Epic", "Bear")

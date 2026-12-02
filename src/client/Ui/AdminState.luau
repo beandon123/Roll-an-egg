@@ -34,7 +34,7 @@ local AdminState = {
 	flying = scope:Value(false),
 	flySpeed = scope:Value(80),
 	walkSpeed = scope:Value(16),
-	-- The server event running now ("Avalanche"), or nil.
+	-- The server event running now ("Titan" or "MagmaRain"), or nil.
 	event = scope:Value(nil :: string?),
 
 	inventory = scope:Value(nil :: Inventory?),

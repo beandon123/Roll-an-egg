@@ -45,6 +45,7 @@ local Tuning = Load.shared("Config", "Tuning")
 local EggController = require(script.Parent.EggController)
 local InventoryController = require(script.Parent.InventoryController)
 local MountController = require(script.Parent.MountController)
+local MagmaRainController = require(script.Parent.MagmaRainController)
 local ObstacleController = require(script.Parent.ObstacleController)
 local RiderAnimationController = require(script.Parent.RiderAnimationController)
 local UiState = require(script.Parent.Parent.Ui.UiState)
@@ -420,13 +421,21 @@ local function release(reason: string)
 	if reason == "Dismount" then
 		-- Leap forward off the egg, toward the next one.
 		startLeap(humanoid, root, Vector3.new(0, Tuning.LEAP_UP_SPEED, eggSpeed + 4))
-	elseif reason == "ThrownOff" then
-		-- Lost their balance (ran out of stamina): tumble off to one side, stunned. Only a lucky landing on another
-		-- egg saves them.
+	elseif reason == "ThrownOff" or reason == "Knocked" or reason == "Trampled" then
+		-- Lost their balance (ran out of stamina), or knocked off by a meteor or a Titan egg (decided 1 Dec 2026):
+		-- tumble off to one side, stunned (knocked off, thrown higher and further). Only a lucky landing on another egg
+		-- saves them.
 		stunnedUntil = os.clock() + Tuning.STUN_TIME
 		humanoid.PlatformStand = true
 		RiderAnimationController.Tumble(localPlayer.UserId)
-		startLeap(humanoid, root, Vector3.new(side * 16, Tuning.LEAP_UP_SPEED * 0.6, eggSpeed * 0.5))
+		local knocked = reason ~= "ThrownOff"
+		startLeap(
+			humanoid,
+			root,
+			if knocked
+				then Vector3.new(side * 30, Tuning.LEAP_UP_SPEED, eggSpeed * 0.8)
+				else Vector3.new(side * 16, Tuning.LEAP_UP_SPEED * 0.6, eggSpeed * 0.5)
+		)
 		task.delay(Tuning.STUN_TIME, function()
 			if humanoid.Parent and humanoid.Health > 0 then
 				humanoid.PlatformStand = false
@@ -557,6 +566,10 @@ end
 local function onRideEnded(reason: string, info)
 	if reason == "ThrownOff" then
 		UiState.showToast("Out of stamina!", OUCH_COLOR)
+	elseif reason == "Knocked" then
+		UiState.showToast("A meteor knocked you off!", OUCH_COLOR)
+	elseif reason == "Trampled" then
+		UiState.showToast("Trampled by the Titan Egg!", OUCH_COLOR)
 	end
 
 	-- A hop off (or going over the edge) was already handled on this device when it happened.
@@ -1050,6 +1063,7 @@ function RideController.Start()
 	if gotSnapshot and typeof(snapshot) == "table" then
 		EggController.LoadSnapshot(snapshot.eggs)
 		ObstacleController.LoadKnocked(snapshot.knocked)
+		MagmaRainController.LoadSnapshot(snapshot.meteors)
 		if snapshot.stamina then
 			UiState.staminaState = snapshot.stamina
 			UiState.maxStamina:set(snapshot.stamina.max)

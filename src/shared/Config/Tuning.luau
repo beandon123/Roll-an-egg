@@ -56,8 +56,6 @@ Tuning.RARE_EGGS = {
 	Eternal = { sunrise = 0.05, dayEvery = 10, luckShare = 1 },
 	Divine = { sunrise = 0.015, dayEvery = 37.5, luckShare = 0.5 },
 } :: { [string]: { sunrise: number, dayEvery: number, luckShare: number } }
--- During an Egg Avalanche, eggs drop this many times as often (and up to this many times as many per zone).
-Tuning.AVALANCHE_EGG_MULTIPLIER = 2
 -- Eggs appear on the ground at the start of their zone. This is the gap in studs between the zone's start line
 -- and the back of a new egg.
 Tuning.EGG_SPAWN_GAP = 2
@@ -105,6 +103,9 @@ Tuning.JUMP_MAGNET_RANGE = 10
 Tuning.JUMP_MAGNET_HEIGHT = 20
 Tuning.JUMP_MAGNET_PULL = 9
 Tuning.JUMP_MAGNET_SPEED = 70
+-- A Titan egg (Config/Events) stands far taller than a leap reaches: the magnet takes hold from any height beside it and
+-- draws the jumper up its side onto its top at up to this many studs a second (proposed).
+Tuning.JUMP_MAGNET_TALL_SPEED = 160
 -- Minimum seconds between mount requests the server will accept from one player.
 Tuning.MOUNT_REQUEST_COOLDOWN = 0.2
 -- Seconds a player cannot mount after being thrown off.
@@ -171,6 +172,7 @@ Tuning.PET_RIDE_RARITY_COST = {
 	Mythic = 6,
 	Secret = 8,
 	Eternal = 10,
+	Divine = 13,
 } :: { [string]: number }
 Tuning.PET_RIDE_MIN_SECONDS = 2
 -- A pet its rider leaves on the runway (leaping off it, bucked off, or onto an egg) keeps running on down the runway,
@@ -212,6 +214,9 @@ Tuning.HIT_GRAZE = 0.6
 -- Hatching (times are per rarity, in Config/Rarities)
 -- How many times as fast eggs hatch while the runway is closed.
 Tuning.HATCH_BOOST = 30
+-- The most pets a player can own, pen and inventory together (decided; it can't be upgraded). At the limit eggs still
+-- grow, but a ready egg can't be opened until a pet is sold.
+Tuning.MAX_PETS = 100
 
 -- Offline earnings (Logic/Offline). Coming back, a player gets the dollars their pen would have earned in their first
 -- OFFLINE_CAP seconds away (decided: one hour, and nothing for any time beyond it), shown in a "Welcome Back!" popup,

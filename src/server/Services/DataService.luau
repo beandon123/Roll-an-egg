@@ -59,6 +59,8 @@ local TEMPLATE = {
 	PackStamina = 1,
 	-- Every pet and variant the player has ever had ("Fox/Gold" -> true), for the Top Collectors board.
 	Discovered = {},
+	-- The Index rewards claimed (Shared/Collection): "pet:Fox", "page:Zone1" -> true.
+	IndexClaimed = {},
 	-- Offline earnings (Logic/Offline): when the player was last in a server (server time; 0 = never), and their
 	-- latest earnings from time away: what they earned, how much has been paid, and how long they were away.
 	LastSeen = 0,

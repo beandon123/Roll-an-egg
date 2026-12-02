@@ -20,9 +20,10 @@ local function rgb(color: { number }): Color3
 end
 
 -- The Model for one kind of egg (a design name such as "MossStag"), sized by its spec (Shared/EggSpec: the egg's
--- radius and half its length, in studs). It is built at the origin; move it with Model:PivotTo.
-function EggRig.build(kind: string, spec: { radius: number, halfLength: number }): Model
-	local design = EggModels.get(kind)
+-- radius and half its length, in studs). `variant` "Molten" builds it as a magma egg (Shared/EggModels). It is built at
+-- the origin; move it with Model:PivotTo.
+function EggRig.build(kind: string, spec: { radius: number, halfLength: number }, variant: string?): Model
+	local design = EggModels.get(kind, variant)
 	assert(design, `no egg model called {kind}`)
 	-- Studs per voxel: the egg's widest layer is EggModels.RADIUS voxels from the middle.
 	local voxel = spec.radius / EggModels.RADIUS

@@ -225,7 +225,8 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 	end
 
 	local spec = PlotModels.penEggSize(entry.kg, entry.rarity)
-	local egg = EggRig.build(entry.kind, spec)
+	-- A magma egg (Magma Rain) looks it in the pen too.
+	local egg = EggRig.build(entry.kind, spec, entry.variant)
 	-- The egg model lies with its top towards +X; stand it on end.
 	local root = egg.PrimaryPart :: BasePart
 	local move = base
@@ -269,6 +270,17 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 	local time = textLabel(bar, "Time", "", UDim2.fromScale(1, 1), UDim2.new())
 	time.ZIndex = 2
 	time.Font = Enum.Font.GothamBold
+
+	-- Open, once the egg is ready (decided: hatching is manual). Each device shows it only on its own player's ready
+	-- eggs (HatchController); the server checks again when it is used (PlotService).
+	local open = Instance.new("ProximityPrompt")
+	open.Name = "Open"
+	open.ActionText = "Open"
+	open.ObjectText = "Egg"
+	open.HoldDuration = 0
+	open.MaxActivationDistance = 14
+	open.RequiresLineOfSight = false
+	open.Parent = bed
 	return model
 end
 

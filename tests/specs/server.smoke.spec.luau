@@ -166,6 +166,75 @@ return function(harness)
 	end
 
 	describe("Server: starting up", function()
+		it("builds no 3D views for the Index, which shows paintings, but can still build the shelved ones", function()
+			local session = startServer()
+			expect.falsy(
+				session:service("ReplicatedStorage"):FindFirstChild("IndexScenes"),
+				"the cards show painted pictures (Config/Index.PICTURES, decided 1 Dec 2026)"
+			)
+			-- The shelved views (Map/IndexScenes, shown with Config/Index.PICTURES = "Views"): one down a path into
+			-- every zone, and the Golem Egg's sanctum.
+			local IndexScenes = session:require(session:service("ServerScriptService").Server.Map.IndexScenes)
+			local scenes = IndexScenes.buildAll()
+			expect.equal(scenes.Parent, session:service("ReplicatedStorage"))
+			local Collection = session:require(session:service("ReplicatedStorage").Shared.Collection)
+			expect.equal(#scenes:GetChildren(), #Collection.Pages, "one for each Index page")
+			for _, page in Collection.Pages do
+				local scene = scenes:FindFirstChild(page.id)
+				expect.truthy(scene and scene:IsA("Model"), page.id)
+				-- How to show it: its sky, its light, and the shot: standing on the path, looking down it into the zone.
+				expect.equal(typeof(scene:GetAttribute("SkyTop")), "Color3", `{page.id} sky`)
+				expect.equal(typeof(scene:GetAttribute("SkyBottom")), "Color3")
+				expect.equal(typeof(scene:GetAttribute("Ambient")), "Color3")
+				local eye, target = scene:GetAttribute("Eye"), scene:GetAttribute("Target")
+				expect.equal(typeof(eye), "Vector3")
+				expect.equal(typeof(target), "Vector3")
+				expect.truthy((target - eye).Unit.Z > 0.95, `{page.id} looks down the path`)
+				expect.truthy(scene:GetAttribute("FieldOfView") > 20)
+				-- Its ground, its cliffs and its props, every part fixed in place and
+				-- out of the way; nothing a picture cannot show, and not too many parts for a picture. Far things fade
+				-- into the haze: the ground far off is nearer the horizon's colour than the ground at the camera's feet.
+				local count = 0
+				local nearest, furthest
+				for _, item in scene:GetDescendants() do
+					expect.falsy(item:IsA("ParticleEmitter") or item:IsA("Light"), `{page.id}: {item.ClassName}`)
+					if item:IsA("BasePart") then
+						count += 1
+						expect.truthy(item.Anchored and not item.CanCollide and not item.CanQuery, item:GetFullName())
+						if item.Size.Y == 2 and item.Size.X >= 120 then
+							if nearest == nil or item.CFrame.Position.Z < nearest.CFrame.Position.Z then
+								nearest = item
+							end
+							if furthest == nil or item.CFrame.Position.Z > furthest.CFrame.Position.Z then
+								furthest = item
+							end
+						end
+					end
+				end
+				local horizon = scene:GetAttribute("SkyBottom")
+				local function away(part)
+					local color = part.Color
+					return math.abs(color.R - horizon.R) + math.abs(color.G - horizon.G) + math.abs(color.B - horizon.B)
+				end
+				expect.truthy(furthest.CFrame.Position.Z > 200, `{page.id}: the ground reaches far off`)
+				expect.truthy(away(furthest) < away(nearest), `{page.id}: far off fades into the haze`)
+				expect.truthy(count >= 40 and count <= 700, `{page.id}: {count} parts`)
+				expect.truthy(#scene:GetChildren() >= 20, `{page.id}: ground, cliffs and props`)
+			end
+			-- The Golem Egg's sanctum: a golem's heart over the dais, glowing runes and a halo, and no golem (the owner
+			-- had the Fortress Golem taken out, 30 Nov 2026).
+			local sanctum = scenes.GolemEgg
+			expect.truthy(sanctum:FindFirstChild("Heart"), "the golem's heart")
+			expect.falsy(sanctum:FindFirstChild("FortressGolem"), "no golem")
+			local glowing = 0
+			for _, part in sanctum:GetChildren() do
+				if part:IsA("BasePart") and part.Material == roblox.Enum.Material.Neon then
+					glowing += 1
+				end
+			end
+			expect.truthy(glowing >= 60, `runes, halo, crystals and stars glow ({glowing})`)
+		end)
+
 		it("builds the map: zones with banks and gates, and every obstacle", function()
 			local session = startServer()
 			local map = session:service("Workspace"):FindFirstChild("Map")
@@ -287,6 +356,39 @@ return function(harness)
 			expect.truthy(grade.Saturation > 0 and grade.Saturation < 0.3, "a little more colour")
 			expect.equal(session:service("Players").RespawnTime, 2)
 			expect.equal(#session.warnings, 0, "warnings: " .. table.concat(session.warnings, "; "))
+		end)
+
+		it("lets only map parts big enough to notice cast shadows", function()
+			-- Decided 30 Nov 2026: nine map parts in ten cast a shadow, studs and floor tiles included.
+			local session = startServer()
+			local Performance = session:require(session:service("ReplicatedStorage").Shared.Config.Performance)
+			local map = session:service("Workspace").Map
+			local parts, casting, small = 0, 0, {}
+			for _, part in map:GetDescendants() do
+				if part:IsA("BasePart") then
+					parts += 1
+					if part.CastShadow then
+						casting += 1
+						local size = part.Size
+						if not Performance.castsShadow(size.X, size.Y, size.Z) then
+							local top = part
+							while top.Parent ~= map do
+								top = top.Parent
+							end
+							small[top.Name] = (small[top.Name] or 0) + 1
+						end
+					end
+				end
+			end
+			local where = {}
+			for name, count in small do
+				table.insert(where, `{name} {count}`)
+			end
+			expect.equal(#where, 0, "small parts casting shadows: " .. table.concat(where, ", "))
+			expect.truthy(casting < parts * 0.6, `{casting} of {parts} parts cast shadows`)
+			expect.truthy(casting > parts * 0.2, "the big ones still do")
+			-- The hub's floor tiles cast none.
+			expect.equal(map.HubSquares:GetChildren()[1].CastShadow, false)
 		end)
 
 		it("rolls a lineup at sunrise, and tells everyone about its Secret and rarer eggs only", function()
@@ -979,56 +1081,70 @@ return function(harness)
 			expect.near(root.CFrame.Position.Z, z, 1e-3)
 		end)
 
-		it("puts an egg down at the spot the player clicks in their pen, where it hatches into a pet", function()
-			local session = startServer()
-			local player = session:addPlayer(1, "Tester")
-			session:heartbeat(1 / 60)
-			local InventoryService = services(session)
-			InventoryService.AddEgg(player, 1, "Common", "Leafy")
-			local data = session.profiles.Player_1.Data
-			local uid = data.Eggs[1].uid
+		it(
+			"puts an egg down at the spot the player clicks in their pen, where it grows, waits and is opened",
+			function()
+				local session = startServer()
+				local player = session:addPlayer(1, "Tester")
+				session:heartbeat(1 / 60)
+				local InventoryService = services(session)
+				InventoryService.AddEgg(player, 1, "Common", "Leafy")
+				local data = session.profiles.Player_1.Data
+				local uid = data.Eggs[1].uid
 
-			-- A spot outside their pen (another player's plot), or no spot at all: nothing happens but a hint.
-			local otherX, otherZ = plots(session).point(2, 30, 10)
-			session:fromClient("PlaceEgg", player, uid, otherX, otherZ)
-			expect.equal(#data.Hatching, 0)
-			expect.truthy(string.find(lastNotice(session, player), "inside your pen"), lastNotice(session, player))
-			session:heartbeat(0.3)
-			session:fromClient("PlaceEgg", player, uid)
-			session:fromClient("PlaceEgg", player, uid, 0 / 0, 5)
-			expect.equal(#data.Hatching, 0)
+				-- A spot outside their pen (another player's plot), or no spot at all: nothing happens but a hint.
+				local otherX, otherZ = plots(session).point(2, 30, 10)
+				session:fromClient("PlaceEgg", player, uid, otherX, otherZ)
+				expect.equal(#data.Hatching, 0)
+				expect.truthy(string.find(lastNotice(session, player), "inside your pen"), lastNotice(session, player))
+				session:heartbeat(0.3)
+				session:fromClient("PlaceEgg", player, uid)
+				session:fromClient("PlaceEgg", player, uid, 0 / 0, 5)
+				expect.equal(#data.Hatching, 0)
 
-			-- A spot in their own pen: it goes down there, wherever the player is standing.
-			local spotX, spotZ = plots(session).point(1, 30, 10)
-			session:heartbeat(0.3)
-			session:fromClient("PlaceEgg", player, uid, spotX, spotZ)
-			expect.equal(#data.Eggs, 0)
-			local entry = data.Hatching[1]
-			expect.near(entry.along, 10, 1e-6)
-			expect.near(entry.inward, 30, 1e-6)
-			local egg = plotModel(session, 1).Eggs["Egg_" .. uid]
-			expect.equal(egg:GetAttribute("EggKind"), "Leafy")
-			expect.equal(egg:GetAttribute("EggName"), "Leafy Egg")
-			local x, z = plots(session).point(1, entry.inward, entry.along)
-			expect.near(egg.Bed.CFrame.Position.X, x, 1e-3)
-			expect.near(egg.Bed.CFrame.Position.Z, z, 1e-3)
-			expect.equal(#session:lastSent("InventoryChanged", player).args[1].hatching, 1)
+				-- A spot in their own pen: it goes down there, wherever the player is standing.
+				local spotX, spotZ = plots(session).point(1, 30, 10)
+				session:heartbeat(0.3)
+				session:fromClient("PlaceEgg", player, uid, spotX, spotZ)
+				expect.equal(#data.Eggs, 0)
+				local entry = data.Hatching[1]
+				expect.near(entry.along, 10, 1e-6)
+				expect.near(entry.inward, 30, 1e-6)
+				local egg = plotModel(session, 1).Eggs["Egg_" .. uid]
+				expect.equal(egg:GetAttribute("EggKind"), "Leafy")
+				expect.equal(egg:GetAttribute("EggName"), "Leafy Egg")
+				local x, z = plots(session).point(1, entry.inward, entry.along)
+				expect.near(egg.Bed.CFrame.Position.X, x, 1e-3)
+				expect.near(egg.Bed.CFrame.Position.Z, z, 1e-3)
+				expect.equal(#session:lastSent("InventoryChanged", player).args[1].hatching, 1)
 
-			-- A Common egg takes 30 seconds.
-			session:heartbeat(1, 29)
-			task.wait(0.6)
-			expect.equal(#data.Pets, 0)
-			session:heartbeat(1, 2)
-			task.wait(0.6)
-			expect.equal(#data.Pets, 1)
-			local pet = data.Pets[1]
-			expect.equal(pet.kind, "Squirrel")
-			expect.truthy(pet.variant, "a variant")
-			expect.equal(pet.inPen, true)
-			expect.equal(session:lastSent("PetHatched", player).args[1].kind, "Squirrel")
-			expect.truthy(egg:GetAttribute("HatchedAt"), "bursting open")
-			expect.equal(plotModel(session, 1):GetAttribute("Pets"), `Squirrel:{pet.variant}:{pet.kg}`)
-		end)
+				-- A Common egg takes 30 seconds to grow; opening it before then does nothing but a hint.
+				session:heartbeat(1, 29)
+				session:fromClient("OpenEgg", player, uid)
+				expect.equal(#data.Pets, 0)
+				expect.equal(lastNotice(session, player), "This egg is still growing")
+				-- Once grown it waits, ready, until the player opens it (hatching is manual).
+				session:heartbeat(1, 2)
+				task.wait(0.6)
+				expect.equal(#data.Pets, 0, "not by itself")
+				expect.equal(#data.Hatching, 1)
+				-- The Open prompt at the egg works for its owner only.
+				local other = session:addPlayer(2, "Other")
+				session:heartbeat(1 / 60)
+				session:fire(egg.Bed.Open, "Triggered", other)
+				expect.equal(#data.Pets, 0, "not someone else's")
+				session:fire(egg.Bed.Open, "Triggered", player)
+				expect.equal(#data.Pets, 1)
+				expect.equal(#data.Hatching, 0)
+				local pet = data.Pets[1]
+				expect.equal(pet.kind, "Squirrel")
+				expect.truthy(pet.variant, "a variant")
+				expect.equal(pet.inPen, true)
+				expect.equal(session:lastSent("PetHatched", player).args[1].kind, "Squirrel")
+				expect.truthy(egg:GetAttribute("HatchedAt"), "bursting open")
+				expect.equal(plotModel(session, 1):GetAttribute("Pets"), `Squirrel:{pet.variant}:{pet.kg}`)
+			end
+		)
 
 		it("puts claimed eggs in the player's Roblox inventory, one tool per kind of egg", function()
 			local session = startServer()
@@ -1122,7 +1238,7 @@ return function(harness)
 			expect.truthy(math.sqrt(dx * dx + dz * dz) >= 8 - 1e-6, "spaced apart")
 		end)
 
-		it("hatches eggs that finished while the player was away, from an old save too", function()
+		it("keeps eggs that finished while the player was away ready to open, from an old save too", function()
 			local session = startServer()
 			local now = session.clock
 			session.saved.Player_1 = {
@@ -1145,11 +1261,15 @@ return function(harness)
 			local player = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
 			local data = session.profiles.Player_1.Data
-			expect.equal(#data.Pets, 1)
-			expect.equal(data.Pets[1].kind, "Bear")
+			expect.equal(#data.Pets, 0, "waiting to be opened")
+			expect.equal(#data.Hatching, 1)
 			expect.equal(data.Nests, nil, "moved over")
 			expect.equal(data.SchemaVersion, 3)
 			expect.truthy(data.Dollars >= 5)
+			-- Opened from the Growing Eggs panel.
+			session:fromClient("OpenEgg", player, "x")
+			expect.equal(#data.Pets, 1)
+			expect.equal(data.Pets[1].kind, "Bear")
 			expect.equal(session:lastSent("PetHatched", player).args[1].kind, "Bear")
 		end)
 
@@ -2046,7 +2166,7 @@ return function(harness)
 				session:heartbeat(1 / 60)
 				local ok, message = admin(session, player, "ShowZonePets", { zone = 0 })
 				expect.truthy(ok, message)
-				expect.truthy(string.find(message, "Golem Egg", 1, true), message)
+				expect.truthy(string.find(message, "Giants Egg", 1, true), message)
 				local folder = session:service("Workspace").AdminPets.ZonePets
 				local GolemEgg = harness.load("src/shared/Config/GolemEgg")
 				local PetModels = harness.load("src/shared/PetModels")
@@ -2221,47 +2341,121 @@ return function(harness)
 	end)
 
 	describe("Server: admin panel, events and the runway cycle", function()
-		-- How many eggs drop in a minute.
-		local function dropsInAMinute(session)
-			session:clearSent()
-			session:heartbeat(0.1, 600)
-			return #session:sent("EggSpawned", "all")
-		end
-
-		it("starts an Egg Avalanche that drops twice the eggs, until stopped", function()
-			local normal = dropsInAMinute(startServer())
-
+		it("starts and stops an event, one at a time, and knows no others", function()
 			local session = startServer()
 			local player = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
-			local ok, message = admin(session, player, "StartEvent", { event = "Avalanche" })
+			local ok, message = admin(session, player, "StartEvent", { event = "MagmaRain" })
 			expect.truthy(ok, message)
 			local workspace = session:service("Workspace")
-			expect.equal(workspace:GetAttribute("ServerEvent"), "Avalanche")
-			local announced = false
-			for _, entry in session:sent("Announce", "all") do
-				announced = announced or entry.args[1]:find("EGG AVALANCHE") ~= nil
-			end
-			expect.truthy(announced, "announced")
-			expect.falsy((admin(session, player, "StartEvent", { event = "Avalanche" })), "already on")
-			local avalanche = dropsInAMinute(session)
-			expect.truthy(avalanche > normal * 1.5, `{avalanche} eggs in an Avalanche, {normal} normally`)
+			expect.equal(workspace:GetAttribute("ServerEvent"), "MagmaRain")
+			expect.falsy((admin(session, player, "StartEvent", { event = "MagmaRain" })), "already on")
+			expect.falsy((admin(session, player, "StartEvent", { event = "Avalanche" })), "the Egg Avalanche is gone")
 
 			expect.truthy((admin(session, player, "StopEvent")))
 			expect.equal(workspace:GetAttribute("ServerEvent"), nil)
 			expect.falsy((admin(session, player, "StopEvent")), "nothing left to stop")
-			ok, message = admin(session, player, "StartEvent", { event = "Titan" })
-			expect.falsy(ok)
-			expect.equal(message, "The Titan Egg event isn't built yet.")
+			expect.falsy((admin(session, player, "StartEvent", { event = "Nonsense" })))
 		end)
 
-		it("closes and reopens the runway on demand, ending an Avalanche at the closure", function()
+		-- The events' notices sent to everyone (event, stage, info), in order.
+		local function notices(session)
+			local list = {}
+			for _, entry in session:sent("EventNotice", "all") do
+				table.insert(list, { event = entry.args[1], stage = entry.args[2], info = entry.args[3] })
+			end
+			return list
+		end
+
+		it(
+			"starts Titan eggs in the zones asked for, several at once and alongside Magma Rain, until stopped",
+			function()
+				local session = startServer()
+				local player = session:addPlayer(1, "Tester")
+				session:heartbeat(1 / 60)
+				session:clearSent()
+				local ok, message = admin(session, player, "StartEvent", { event = "Titan", zone = 2 })
+				expect.truthy(ok, message)
+				local workspace = session:service("Workspace")
+				expect.equal(workspace:GetAttribute("ServerEvent"), "Titan")
+				expect.equal(workspace:GetAttribute("TitanZones"), "2")
+				session:heartbeat(1 / 60, 2)
+				local titan
+				for _, entry in session:sent("EggSpawned", "all") do
+					if entry.args[1].kg >= 50_000_000 then
+						titan = entry.args[1]
+					end
+				end
+				expect.truthy(titan, "a Titan egg landed")
+				expect.equal(titan.zone, 2)
+				local landed = notices(session)[1]
+				expect.equal(landed.event, "Titan")
+				expect.equal(landed.stage, "Landed")
+				expect.equal(landed.info.zone, 2)
+				expect.equal(landed.info.kind, titan.kind)
+
+				-- Another Titan egg, and Magma Rain too, all at once (decided 1 Dec 2026, from the admin panel).
+				ok, message = admin(session, player, "StartEvent", { event = "Titan", zone = 4 })
+				expect.truthy(ok, message)
+				expect.equal(workspace:GetAttribute("TitanZones"), "2,4")
+				ok, message = admin(session, player, "StartEvent", { event = "MagmaRain" })
+				expect.truthy(ok, message)
+				expect.equal(workspace:GetAttribute("ServerEvent"), "Titan,MagmaRain")
+				session:heartbeat(1 / 60, 2)
+				local titans = 0
+				for _, entry in session:sent("EggSpawned", "all") do
+					if entry.args[1].kg >= 50_000_000 then
+						titans += 1
+					end
+				end
+				expect.equal(titans, 2, "two Titan eggs")
+
+				-- Stopping one leaves the other on.
+				session:clearSent()
+				expect.truthy((admin(session, player, "StopEvent", { event = "MagmaRain" })))
+				expect.equal(workspace:GetAttribute("ServerEvent"), "Titan")
+				expect.truthy((admin(session, player, "StopEvent", { event = "Titan" })))
+				session:heartbeat(1 / 60)
+				expect.equal(workspace:GetAttribute("ServerEvent"), nil)
+				expect.equal(workspace:GetAttribute("TitanZones"), nil)
+				expect.equal(notices(session)[1].stage, "Ended")
+				local gone = {}
+				for _, entry in session:sent("EggRemoved", "all") do
+					gone[entry.args[1]] = true
+				end
+				expect.truthy(gone[titan.id], "its egg goes")
+				expect.falsy((admin(session, player, "StopEvent", { event = "Titan" })), "not on")
+			end
+		)
+
+		it("starts Magma Rain, dropping meteors on the runway until the runway closes", function()
+			local session = startServer()
+			local player = session:addPlayer(1, "Tester")
+			session:heartbeat(0.1, 20)
+			session:clearSent()
+			local ok, message = admin(session, player, "StartEvent", { event = "MagmaRain" })
+			expect.truthy(ok, message)
+			local workspace = session:service("Workspace")
+			expect.equal(workspace:GetAttribute("ServerEvent"), "MagmaRain")
+			expect.equal(notices(session)[1].stage, "Started")
+			session:heartbeat(0.1, 300)
+			local meteors = session:sent("MeteorFalling", "all")
+			expect.truthy(#meteors >= 5, `{#meteors} meteors in 30 seconds`)
+			local meteor = meteors[1].args[1]
+			expect.truthy(meteor.landAt > 0 and meteor.radius > 0 and meteor.z >= 0)
+			admin(session, player, "CloseRunway")
+			session:heartbeat(1 / 60, 2)
+			expect.equal(workspace:GetAttribute("ServerEvent"), nil, "over at the closure")
+			expect.equal(notices(session)[#notices(session)].stage, "Ended")
+		end)
+
+		it("closes and reopens the runway on demand, ending an event at the closure", function()
 			local session = startServer()
 			local player = session:addPlayer(1, "Tester")
 			session:heartbeat(0.1, 100)
 			local CycleClock = session:require(session:service("ReplicatedStorage").Shared.CycleClock)
 			local workspace = session:service("Workspace")
-			admin(session, player, "StartEvent", { event = "Avalanche" })
+			admin(session, player, "StartEvent", { event = "MagmaRain" })
 			expect.falsy((admin(session, player, "OpenRunway")), "already open")
 
 			session:clearSent()
@@ -2272,7 +2466,7 @@ return function(harness)
 			expect.truthy(workspace:GetAttribute("CycleOffset") > 0, "every device is told the new offset")
 			expect.truthy(#session:sent("EggRemoved", "all") > 0, "the closure clears the eggs")
 			expect.equal(session:lastSent("EggRemoved", "all").args[2], "Closure")
-			expect.equal(workspace:GetAttribute("ServerEvent"), nil, "the Avalanche ends at the closure")
+			expect.equal(workspace:GetAttribute("ServerEvent"), nil, "the event ends at the closure")
 			expect.falsy((admin(session, player, "CloseRunway")), "already closed")
 
 			ok = admin(session, player, "OpenRunway")
@@ -2302,14 +2496,35 @@ return function(harness)
 			expect.falsy((admin(session, player, "StopLuck")), "nothing left to end")
 		end)
 
-		it("runs the Egg Avalanche on its own once an hour", function()
-			-- Cycle 1014 is an Avalanche cycle (6 of every 12; a cycle is 5 minutes).
-			local session = startServer({ clock = 300 * 1014 + 5 })
+		it("runs Magma Rain on its own on the half hour, warning a minute before", function()
+			-- Cycle 1014 is a Magma Rain cycle (6 of every 12; a cycle is 5 minutes).
+			local session = startServer({ clock = 300 * 1014 - 40 })
 			session:heartbeat(1 / 60)
-			expect.equal(session:service("Workspace"):GetAttribute("ServerEvent"), "Avalanche")
+			local soon = session:lastSent("EventNotice", "all")
+			expect.equal(soon.args[1], "MagmaRain")
+			expect.equal(soon.args[2], "Soon")
+			expect.equal(soon.args[3].seconds, 40)
+			session:heartbeat(1, 45)
+			expect.equal(session:service("Workspace"):GetAttribute("ServerEvent"), "MagmaRain")
 			-- It ends when the runway closes and does not start again in the next cycle.
 			session:heartbeat(1, 300)
 			expect.equal(session:service("Workspace"):GetAttribute("ServerEvent"), nil)
+		end)
+
+		it("runs the Titan Egg on its own on the hour", function()
+			-- Cycle 1008 is a Titan Egg cycle (0 of every 12).
+			local session = startServer({ clock = 300 * 1008 + 5 })
+			session:heartbeat(1 / 60, 3)
+			local workspace = session:service("Workspace")
+			expect.equal(workspace:GetAttribute("ServerEvent"), "Titan")
+			expect.truthy(tonumber(workspace:GetAttribute("TitanZones")), "the zone it landed in")
+			local titans = 0
+			for _, entry in session:sent("EggSpawned", "all") do
+				if entry.args[1].kg >= 50_000_000 then
+					titans += 1
+				end
+			end
+			expect.equal(titans, 1, "one Titan egg")
 		end)
 	end)
 
@@ -2888,6 +3103,56 @@ return function(harness)
 			session:heartbeat(1 / 60)
 			expect.equal(dataOf(session, 1).MaxStaminaBonus, 500)
 			expect.equal(session:lastSent("StaminaChanged", player).args[4], 600)
+		end)
+
+		it("finishes growing every egg with Grow All, or one with Skip, priced by the time left", function()
+			local session = startServer()
+			local player = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local Server = session:service("ServerScriptService").Server
+			local InventoryService = session:require(Server.Services.InventoryService)
+			local Plots = session:require(session:service("ReplicatedStorage").Shared.Plots)
+			local data = dataOf(session, 1)
+			session:fromClient("RequestPurchase", player, "GrowAll")
+			expect.equal(purchaseResult(session, player)[3], "No eggs are growing.")
+
+			InventoryService.AddEgg(player, 1, "Epic", "Bear")
+			InventoryService.AddEgg(player, 1, "Mythic", "ToadstoolKing")
+			for index, spot in { 20, 40 } do
+				local x, z = Plots.point(1, spot, 0)
+				session:heartbeat(0.3)
+				session:fromClient("PlaceEgg", player, data.Eggs[1].uid, x, z)
+				expect.equal(#data.Hatching, index)
+			end
+			local bear, king = data.Hatching[1], data.Hatching[2]
+
+			-- Skip on one egg finishes that egg only.
+			task.wait(SHOP_COOLDOWN)
+			session:fromClient("RequestPurchase", player, "Skip:" .. bear.uid)
+			local result = purchaseResult(session, player)
+			expect.equal(result[2], true)
+			expect.equal(result[3], "Your egg is ready to open! (Studio test purchase)")
+			local HatchMath = session:require(session:service("ReplicatedStorage").Shared.HatchMath)
+			expect.equal(HatchMath.timeLeft(bear.placedAt, bear.bonus, bear.rarity, session.clock), 0)
+			expect.truthy(
+				HatchMath.timeLeft(king.placedAt, king.bonus, king.rarity, session.clock) > 0,
+				"still growing"
+			)
+			task.wait(SHOP_COOLDOWN)
+			session:fromClient("RequestPurchase", player, "Skip:" .. bear.uid)
+			expect.equal(purchaseResult(session, player)[3], "This egg is ready to open!")
+
+			-- Grow All finishes the rest.
+			task.wait(SHOP_COOLDOWN)
+			session:fromClient("RequestPurchase", player, "GrowAll")
+			expect.equal(purchaseResult(session, player)[3], "Your egg is ready to open! (Studio test purchase)")
+			expect.equal(HatchMath.timeLeft(king.placedAt, king.bonus, king.rarity, session.clock), 0)
+			expect.equal(#data.Pets, 0, "ready, not opened")
+			for _, uid in { bear.uid, king.uid } do
+				session:heartbeat(0.3)
+				session:fromClient("OpenEgg", player, uid)
+			end
+			expect.equal(#data.Pets, 2)
 		end)
 
 		it("boosts the whole server's luck and tells everyone", function()
@@ -4005,6 +4270,111 @@ return function(harness)
 			admin(session, player, "Stick", { action = "ClearTrained" })
 			expect.equal(data.TrainedStamina, 0)
 			expect.equal((admin(session, player, "Stick", { action = "Nope" })), false)
+		end)
+	end)
+
+	describe("Server: Golem Egg, Sell (n), fusing and the Index", function()
+		local function invoke(session, name, player, ...)
+			local results = table.pack(session:remote(name).OnServerInvoke(player, ...))
+			session:heartbeat(1 / 60)
+			return table.unpack(results, 1, results.n)
+		end
+
+		local function golem(uid, kind, fields)
+			local pet = {
+				uid = uid,
+				kind = kind,
+				egg = "Foxtail",
+				zone = 1,
+				rarity = "Uncommon",
+				variant = "Normal",
+				kg = 50000,
+				inPen = false,
+				hatchedAt = 0,
+			}
+			for key, value in fields or {} do
+				pet[key] = value
+			end
+			return pet
+		end
+
+		it("opens bought Golem Eggs at once into golems and tells the player what they got", function()
+			local session = startServer()
+			local player = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local data = dataOf(session, 1)
+
+			session:fromClient("RequestPurchase", player, "GolemEgg3")
+			session:heartbeat(1 / 60)
+			local result = purchaseResult(session, player)
+			expect.equal(result[1], "GolemEgg3")
+			expect.equal(result[2], true)
+			expect.truthy(result[3]:match("^You opened 3 Giants Eggs!"), result[3])
+			expect.equal(#data.Pets, 3)
+			for _, pet in data.Pets do
+				expect.equal(pet.egg, "GolemEgg")
+				expect.equal(pet.zone, 7)
+			end
+			local opened = session:lastSent("GolemEggsOpened", player).args[1]
+			expect.equal(#opened, 3)
+			expect.equal(opened[1].uid, data.Pets[1].uid)
+
+			-- No room under the pet limit: refused before any prompt.
+			for index = 1, 99 do
+				table.insert(data.Pets, golem("filler" .. index, "Fox"))
+			end
+			task.wait(SHOP_COOLDOWN)
+			session:fromClient("RequestPurchase", player, "GolemEgg1")
+			result = purchaseResult(session, player)
+			expect.equal(result[2], false)
+			expect.truthy(result[3]:match("too many pets"), result[3])
+		end)
+
+		it("sells the picked pets and eggs, fuses three pets into an egg, and pays Index rewards", function()
+			local session = startServer()
+			local player = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local data = dataOf(session, 1)
+			data.Pets = {
+				golem("f1", "Fox"),
+				golem("f2", "Fox"),
+				golem("f3", "Fox"),
+				golem("s1", "Fox"),
+				golem("pen", "Fox", { inPen = true }),
+			}
+			data.Discovered["Fox/Normal"] = true
+
+			local sold, dollars = invoke(session, "SellItems", player, { "s1", "pen" }, {})
+			expect.equal(sold, 1, "not the pen pet")
+			expect.equal(dollars, 240)
+			expect.equal(data.Dollars, 240)
+			expect.equal((invoke(session, "SellItems", player, "nonsense", {})), 0)
+
+			session:heartbeat(0.3)
+			local ok, egg = invoke(session, "FusePets", player, { "f1", "f2", "f3" })
+			expect.equal(ok, true)
+			expect.equal(egg.kind, "Foxtail")
+			expect.equal(#data.Eggs, 1)
+			expect.equal(data.Eggs[1].variant, "Normal")
+			expect.equal(#data.Pets, 1)
+			local sent = session:lastSent("InventoryChanged", player).args[1]
+			expect.equal(#sent.eggs, 1, "the egg shows in the inventory")
+			session:heartbeat(0.3)
+			local refused, why = invoke(session, "FusePets", player, { "pen", "pen", "pen" })
+			expect.equal(refused, false)
+			expect.equal(why, "Invalid", "the same pet three times is one uid")
+
+			local state = invoke(session, "GetIndex", player)
+			expect.truthy(table.find(state.discovered, "Fox/Normal"))
+			local claimed, paid, after = invoke(session, "ClaimIndex", player, "pet:Fox")
+			expect.equal(claimed, true)
+			expect.equal(paid.dollars, 160)
+			expect.equal(paid.stamina, 8)
+			expect.equal(data.MaxStaminaBonus, 8)
+			expect.truthy(table.find(after.claimed, "pet:Fox"))
+			expect.equal(session:lastSent("StaminaChanged", player).args[4], 108)
+			task.wait(0.3)
+			expect.equal((invoke(session, "ClaimIndex", player, "pet:Fox")), false, "once only")
 		end)
 	end)
 end

@@ -61,8 +61,10 @@ Weights.RUNWAY_ROLL = {
 	{ from = 20_000_000, to = 49_999_999, chance = 0.3 },
 } :: { Piece }
 
--- The eggs of the Titanic egg event (not built yet), the only Titanic ones: 50 million kg up to 99 million kg, the
--- heaviest the rarest.
+-- The eggs of the Titan Egg event (Config/Events), the only Titanic ones: 50 million kg up to 99 million kg, the
+-- heaviest the rarest. An egg this heavy is a Titan egg (Shared/EggSpec): much bigger, harder to ride, and it tramples
+-- whoever is in its way.
+Weights.TITANIC_KG = 50_000_000
 Weights.TITANIC_ROLL = {
 	{ from = 50_000_000, to = 70_000_000, chance = 70 },
 	{ from = 70_000_000, to = 90_000_000, chance = 25 },

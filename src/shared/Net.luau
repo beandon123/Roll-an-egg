@@ -18,9 +18,17 @@ local EVENTS = {
 	"ObstacleKnocked", -- (originalId, time): someone ran into it; it and its copies shake and go (Shared/Obstacles)
 	"Announce", -- (text, colorRgb?)
 	"LuckChanged", -- (boosts): see LuckBoost
+	-- (event, stage, info): a server event (Config/Events) is coming ("Soon", in info.seconds), has begun ("Started"),
+	-- its Titan egg has landed or been won ("Landed", "Claimed"), or it is over ("Ended"). info: { zone?, rarity?,
+	-- kind?, kg?, seconds?, winner? }. Every device shows it on screen.
+	"EventNotice",
+	"MeteorFalling", -- (meteor { id, lateral, z, landAt, radius }): Magma Rain; show its marker and its fall
+	"EggMutated", -- (eggId, variant): a meteor turned an egg nobody was riding into a magma egg ("Molten")
 	-- Server -> one player
 	"RideStarted", -- (eggId, { startTime, startStamina, drain, claimTime, combo })
-	"RideEnded", -- (reason, { eggId, zone, rarity, kind }): Dismount, ThrownOff, FellOff (over the edge), Died, Left
+	-- (reason, { eggId, zone, rarity, kind }): Dismount, ThrownOff, FellOff (over the edge), Died, Left, Knocked (a
+	-- meteor), Trampled (a Titan egg)
+	"RideEnded",
 	"StaminaChanged", -- (value, time, rate, max): see StaminaMath
 	"ObstacleHit", -- (obstacleId, tier): the rider's egg hit an obstacle (Shared/Obstacles)
 	"PetHit", -- (obstacleId, tier): the player's pet ran into an obstacle; their device slows it for a moment
@@ -30,7 +38,9 @@ local EVENTS = {
 	"DollarsChanged", -- (dollars, incomePerSecond)
 	"Notice", -- (text, colorRgb?): a message for this player alone
 	"MountChanged", -- (petUid or "", speed): the pet the player is riding now, if any
-	"PetBucked", -- (petKind): the player's stamina ran out on their pet, and it bucked them off
+	-- (petKind, by?): the player's stamina ran out on their pet, and it bucked them off; or (by "Titan" or "Meteor") a
+	-- Titan egg or a meteor knocked them off it
+	"PetBucked",
 	"PlayerStateUpdated", -- ({ dollars, penLevel, stickLevel, staminaMultiplier, passes, packs, revives }): on change
 	"PurchaseResult", -- (itemId, ok, message)
 	"TrailsUpdated", -- (ownedTrailIds, equippedTrailId): "" when none is equipped
@@ -42,6 +52,7 @@ local EVENTS = {
 	"ReviveOffer", -- (endsAt or nil): the player may use a revive until endsAt (server time); nil: they have none
 	"Revived", -- (revivesLeft): a revive was used; the player's device puts them back in the air above an egg
 	"OfflineEarnings", -- ({ amount, away } or nil): show the Welcome Back popup (Logic/Offline); nil: close it, paid
+	"GolemEggsOpened", -- (pets): the Golem Eggs the player bought have opened into these golems (Logic/GolemEggs)
 	-- Player -> server
 	"RequestMount", -- (eggId)
 	"RequestDismount", -- ()
@@ -61,6 +72,7 @@ local EVENTS = {
 	"UseRevive", -- (): yes, use a revive
 	"DeclineRevive", -- (): no thanks; go back to the hub
 	"ClaimOffline", -- (): take the offline earnings at x1 ("Claim!" on the Welcome Back popup, or closing it)
+	"OpenEgg", -- (eggUid): open a ready egg in the player's pen (the Growing Eggs panel's Open button)
 }
 
 -- Frequent messages where a lost one does not matter, because a newer one follows.
@@ -78,6 +90,10 @@ local FUNCTIONS = {
 	"BuyTrail", -- player -> server: (trailId) -> (ok, result): see Logic/Stalls' TrailResult
 	"EquipTrail", -- player -> server: (trailId) -> (ok, result)
 	"SellEggs", -- player -> server: (eggKind, count) -> (sold, dollars)
+	"SellItems", -- player -> server: ({ petUid }, { eggUid }) -> (sold, dollars): the Sell stall's "Sell (n)"
+	"FusePets", -- player -> server: ({ petUid, petUid, petUid }) -> (ok, egg or reason): the fuse machine (Logic/Fuse)
+	"GetIndex", -- player -> server: () -> { discovered, claimed }: the Index's state (Shared/Collection)
+	"ClaimIndex", -- player -> server: (key or "All") -> (ok, { dollars, stamina, count }, state): an Index reward
 }
 
 local Net = {}

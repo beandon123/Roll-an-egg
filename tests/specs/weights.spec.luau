@@ -174,6 +174,10 @@ return function(harness)
 				local last = 0
 				for _, rarity in Rarities.Order do
 					local spec = EggSpec.get(7, rarity, kg) or EggSpec.get(3, rarity, kg) or EggSpec.get(1, rarity, kg)
+					if spec == nil and rarity == "Divine" then
+						-- No zone drops a Divine egg yet (only the Golem Egg's Fortress Golem is Divine).
+						continue
+					end
 					expect.truthy(spec, rarity)
 					expect.near(spec.radius, Weight.eggRadius(kg) * Rarities.Info[rarity].size, 1e-9)
 					expect.truthy(spec.radius > last, `{rarity} at {kg} kg is bigger`)

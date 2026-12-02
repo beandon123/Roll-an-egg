@@ -23,6 +23,8 @@ type Design = {
 	-- Set on eggs taken out of the game for now: the rarity they last dropped as. Shelved eggs are in no zone's
 	-- lineup (see Config/Zones), but stay here so they can come back.
 	shelved: string?,
+	-- Set on eggs sold in the shop rather than dropped on the runway (the Golem Egg): the rarity it is drawn at.
+	premium: string?,
 	draw: (Egg) -> (),
 }
 
@@ -2724,6 +2726,133 @@ Designs.Mosasaurus = {
 		egg:band(16, 16, PREHISTORIC.eternal, NEON)
 		egg:light(PREHISTORIC.glow, 3, 18)
 		egg:particles("Bubbles", PREHISTORIC.glow, 14)
+	end,
+}
+
+-- The Golem Egg (Config/GolemEgg), sold in the shop for a limited time, redrawn 29 Nov 2026 (the owner: "make the
+-- Golem egg ... 100x better"): a relic of old temple stone, built of staggered carved blocks in three weathered tones
+-- with dark mortar between them; a band of amber runes glowing round its middle; a crack of molten gold splitting its
+-- right side down to the heart of it; a golem's face on its front (a heavy jutting brow, deep-set eyes of glowing
+-- crystal, a carved grille of a mouth); mossy boulders for shoulders, each with a glowing rune; a cap of moss with
+-- vines hanging down and little flowers; a crown of glowing crystal shards rising from its top; and rubble round its
+-- foot. Drawn at Divine, the Fortress Golem's rarity.
+local GOLEM = {
+	stone = rgb(128, 126, 120),
+	stoneLight = rgb(172, 166, 150),
+	stoneDark = rgb(92, 90, 92),
+	mortar = rgb(52, 50, 58),
+	moss = rgb(84, 150, 58),
+	mossLight = rgb(146, 204, 82),
+	mossDark = rgb(48, 104, 44),
+	rune = rgb(255, 176, 40),
+	runeHot = rgb(255, 236, 150),
+	crystal = rgb(110, 236, 255),
+	crystalDeep = rgb(40, 150, 230),
+	flower = rgb(255, 120, 190),
+	petal = rgb(255, 244, 200),
+}
+
+-- The courses of blocks, bottom to top ({ first layer, last layer, blocks round the egg }).
+local GOLEM_COURSES = { { 1, 3, 6 }, { 4, 6, 8 }, { 7, 9, 8 }, { 10, 12, 8 }, { 13, 16, 6 } }
+
+Designs.GolemEgg = {
+	name = "Giants Egg",
+	hatches = "a golem",
+	seed = 97,
+	premium = "Divine",
+	profile = "Round",
+	draw = function(egg)
+		egg:base(GOLEM.stone)
+		-- Carved blocks, staggered course by course, each in one of three tones, with mortar between.
+		egg:paint(function(cell)
+			for index, course in GOLEM_COURSES do
+				if cell.y >= course[1] and cell.y <= course[2] then
+					if cell.y == course[1] and index > 1 and cell.facing == "side" then
+						return GOLEM.mortar
+					end
+					local span = 360 / course[3]
+					local turned = (cell.angle + (if index % 2 == 0 then span / 2 else 0)) % 360
+					if cell.facing == "side" and turned % span < span * 0.16 then
+						return GOLEM.mortar
+					end
+					local tone = egg:noise(math.floor(turned / span), index, 0, 11)
+					return if tone < 0.34 then GOLEM.stone elseif tone < 0.67 then GOLEM.stoneLight else GOLEM.stoneDark
+				end
+			end
+			return nil
+		end)
+		-- The rune band round its middle: a small glowing glyph carved in the face of each block of the third course.
+		egg:paint(function(cell)
+			if cell.facing ~= "side" or cell.y < 7 or cell.y > 9 then
+				return nil
+			end
+			local span = 360 / 8
+			local inBlock = (cell.angle % 360) % span / span
+			if cell.angle > 60 and cell.angle < 120 then
+				return nil
+			end
+			if cell.y == 8 and inBlock > 0.3 and inBlock < 0.85 then
+				return GOLEM.rune, NEON
+			end
+			if cell.y == 9 and inBlock > 0.5 and inBlock < 0.65 then
+				return GOLEM.runeHot, NEON
+			end
+			return nil
+		end)
+		-- A crack of molten gold down its right side, glowing hotter at its heart.
+		crack(
+			egg,
+			{ { 16, 140 }, { 13, 128 }, { 10, 134 }, { 7, 118 }, { 4, 124 }, { 1, 110 } },
+			GOLEM.rune,
+			NEON,
+			0.75
+		)
+		crack(egg, { { 12, 130 }, { 8, 124 }, { 5, 120 } }, GOLEM.runeHot, NEON, 0.4)
+		crack(egg, { { 7, 118 }, { 8, 150 }, { 6, 170 } }, GOLEM.rune, NEON, 0.5)
+		-- Hairline runes glowing on its back.
+		crack(egg, { { 3, 230 }, { 6, 250 }, { 5, 270 } }, GOLEM.rune, NEON, 0.45)
+		crack(egg, { { 11, 290 }, { 13, 310 }, { 12, 330 } }, GOLEM.rune, NEON, 0.45)
+		-- The face: a heavy jutting brow, deep-set eyes of glowing crystal, a carved grille of a mouth.
+		for angle = 64, 116, 4 do
+			local x, z = egg:outward(12, angle, 0)
+			egg:set(x, 12, z, GOLEM.stoneDark)
+		end
+		for angle = 72, 108, 6 do
+			local x, z = egg:outward(13, angle, 0)
+			egg:set(x, 13, z, GOLEM.stoneDark)
+		end
+		crack(egg, { { 11, 66 }, { 11, 84 } }, GOLEM.mortar, nil, 0.7)
+		crack(egg, { { 11, 96 }, { 11, 114 } }, GOLEM.mortar, nil, 0.7)
+		egg:spot(10.6, 75, 1.5, GOLEM.crystal, NEON)
+		egg:spot(10.6, 105, 1.5, GOLEM.crystal, NEON)
+		crack(egg, { { 6, 80 }, { 6, 100 } }, GOLEM.mortar, nil, 0.75)
+		stripes(egg, 36, 4, GOLEM.stoneLight, 6, 6, 0, 2)
+		-- Boulder shoulders, mossy on top, each with a glowing rune.
+		egg:pair(-9, 8, -2, -6, 11, 2, GOLEM.stoneDark)
+		egg:pair(-9, 9, -2, -7, 10, 1, GOLEM.stone)
+		egg:pair(-9, 11, -2, -6, 11, 1, GOLEM.moss)
+		egg:pair(-8, 12, -1, -7, 12, 0, GOLEM.mossLight)
+		pairCells(egg, { { -9, 9, 2 }, { -9, 10, 2 }, { -8, 10, 2 } }, GOLEM.rune, NEON)
+		-- A cap of moss with vines hanging down, and little flowers in it.
+		egg:band(14, 16, GOLEM.moss)
+		blotches(egg, GOLEM.mossDark, 0.35, 21, 14, 16)
+		speckle(egg, GOLEM.mossLight, 0.22, 5, 14, 16)
+		streaks(egg, GOLEM.moss, 9, 31, 12, 13, 5)
+		streaks(egg, GOLEM.mossDark, 5, 37, 11, 13, 4)
+		spots(egg, GOLEM.flower, { { 14.5, 30, 1 }, { 15, 200, 1 }, { 14.5, 300, 1 } })
+		spots(egg, GOLEM.petal, { { 14.5, 160, 1 }, { 15, 250, 1 } })
+		-- A crown of crystal shards rising from its top.
+		local C = { GOLEM.crystal, NEON }
+		local G = { GOLEM.crystalDeep, GLASS, 0.15 }
+		cells(egg, { { -1, 17, 0 }, { 0, 17, -1 }, { -1, 18, 0 }, { -1, 18, -1 } }, C[1], C[2])
+		cells(egg, { { 0, 17, 0 }, { -1, 17, -1 }, { 0, 18, -1 } }, G[1], G[2], G[3])
+		cells(egg, { { 1, 16, 1 }, { 2, 17, 1 } }, C[1], C[2])
+		cells(egg, { { -2, 16, -2 }, { -3, 17, -2 } }, C[1], C[2])
+		cells(egg, { { -2, 16, 1 }, { 1, 16, -2 } }, G[1], G[2], G[3])
+		-- Rubble round its foot.
+		blotches(egg, GOLEM.stoneDark, 0.4, 41, 1, 2)
+		egg:light(GOLEM.rune, 3, 16)
+		egg:particles("Sparkles", GOLEM.runeHot, 16)
 	end,
 }
 

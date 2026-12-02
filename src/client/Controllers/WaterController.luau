@@ -8,12 +8,18 @@
 -- nothing behind it, and from inside you see the surface overhead and the inside of the walls.
 --
 -- The water (a Model the map keeps loaded on every device) is looked for until it turns up.
+--
+-- Its light is drawn, and moves, only for a camera near the water (Config/Performance.WATER_RANGE, decided
+-- 30 Nov 2026: it moved every frame on every device, even at the hub). In Performance Mode it holds still.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Performance = require(ReplicatedStorage.Shared.Config.Performance)
 local ZoneMoods = require(ReplicatedStorage.Shared.ZoneMoods)
+
+local PerformanceController = require(script.Parent.PerformanceController)
 
 local WaterController = {}
 
@@ -45,6 +51,8 @@ local nets: { Net } = {}
 local bands: { Band } = {}
 local faces: { Face } = {}
 local nextLook = 0
+-- Whether every face's light is off because the camera is far from the water.
+local facesHidden = false
 
 local function track(item: Instance)
 	local count = #nets + #bands
@@ -65,6 +73,8 @@ local function track(item: Instance)
 				normal = normal,
 				inside = item:GetAttribute("Seen") == "Inside",
 			})
+			-- (Shown or hidden on the next frame, like the rest.)
+			facesHidden = false
 		end
 	end
 end
@@ -111,7 +121,24 @@ local function update()
 		-- The rest of it, as it arrives.
 		found.DescendantAdded:Connect(track)
 	end
+	-- Far from the water nothing of its light is drawn, or moved.
+	local camera = Workspace.CurrentCamera
+	local fromZ, toZ = ZoneMoods.waterSpan()
+	local eyeZ = if camera then camera.CFrame.Position.Z else math.huge
+	if eyeZ < fromZ - Performance.WATER_RANGE or eyeZ > toZ + Performance.WATER_RANGE then
+		if not facesHidden then
+			facesHidden = true
+			for _, face in faces do
+				face.gui.Enabled = false
+			end
+		end
+		return
+	end
+	facesHidden = false
 	showFaces()
+	if PerformanceController.IsOn() then
+		return
+	end
 	for _, net in nets do
 		net.frame.Position = net.home
 			+ UDim2.fromOffset(

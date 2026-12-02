@@ -68,9 +68,14 @@ function Weight.rollEgg(random01: number): number
 	return Weight.roll(Config.RUNWAY_ROLL, random01)
 end
 
--- A Titanic egg's weight (the Titanic egg event): 50 million kg to 99 million kg.
+-- A Titanic egg's weight (the Titan Egg event): 50 million kg to 99 million kg.
 function Weight.rollTitanic(random01: number): number
 	return Weight.roll(Config.TITANIC_ROLL, random01)
+end
+
+-- Whether an egg this heavy is a Titan egg (Config/Weights.TITANIC_KG: 50 million kg and up).
+function Weight.isTitanic(kg: number?): boolean
+	return kg ~= nil and Weight.clean(kg) >= Config.TITANIC_KG
 end
 
 -- A runway egg's weight worked out from some text (an egg's or a pet's id), always the same for the same text: for

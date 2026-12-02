@@ -286,7 +286,7 @@ local function build()
 		table.insert(groups, entry)
 		byGroup[zone.id] = entry
 	end
-	local golems = { id = "golems", name = "Golem Egg", pets = {} }
+	local golems = { id = "golems", name = "Giants Egg", pets = {} }
 	table.insert(groups, golems)
 	byGroup[0] = golems
 	for _, kind in PetModels.all() do

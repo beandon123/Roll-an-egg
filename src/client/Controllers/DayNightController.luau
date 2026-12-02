@@ -14,6 +14,13 @@
 --
 -- Some zones have a light of their own (Shared/ZoneMoods), from where this device's camera is: under the Ocean's
 -- water the fog closes in, deep blue, and everything is tinted blue; through the Volcano a warm haze hangs in the air.
+--
+-- During Magma Rain (Config/Events) the light turns warm and smoky everywhere, the hub too, blended in over a few seconds
+-- (see MAGMA below; MagmaRainController shows the meteors and the falling ash and embers). It stays day.
+--
+-- The sun moves on in small steps every couple of seconds, and goes straight to night as the runway closes
+-- (CycleClock.sunTime), since every move of it makes the device work out its light and shadows again. In
+-- Performance Mode the fog comes a little closer in (Config/Performance.MODE), so less is drawn.
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -22,8 +29,32 @@ local Workspace = game:GetService("Workspace")
 local Load = require(script.Parent.Parent.Load)
 local CycleClock = Load.shared("CycleClock")
 local HubLayout = Load.shared("HubLayout")
+local Performance = Load.shared("Config", "Performance")
 local Runway = Load.shared("Runway")
 local ZoneMoods = Load.shared("ZoneMoods")
+
+local MagmaRainController = require(script.Parent.MagmaRainController)
+local PerformanceController = require(script.Parent.PerformanceController)
+
+-- The time of day last given to Lighting, so it is only set when the sun moves.
+local shownSun: number? = nil
+
+-- Magma Rain (decided 1 Dec 2026: "turn the skies into a dark volcanic atmosphere"), blended in over a few seconds as it
+-- begins and ends (MagmaRainController.Weight): the light dims a little and turns warm, a smoky red-brown haze hangs in
+-- the distance, and everything is tinted a touch ember red. It stays day (decided 1 Dec 2026, after the first play
+-- test: "magma rain makes the sky turn to night, it shouldnt, it also makes the map just a bit too dark"; it had sunk the
+-- sun to dusk, 18.35, with a much darker light). Roblox's sky itself can only change colour with the time of day (dusk
+-- is night at once), an Atmosphere (which this place does not draw) or pictures of a sky.
+local MAGMA = {
+	brightness = 2.35,
+	ambient = Color3.fromRGB(132, 108, 102),
+	outdoor = Color3.fromRGB(164, 128, 116),
+	fog = Color3.fromRGB(196, 132, 108),
+	fogStart = 100,
+	fogEnd = 600,
+	tint = Color3.fromRGB(255, 232, 218),
+	exposure = 0,
+}
 
 -- How much darker a zone's own fog is at night than by day.
 local MOOD_NIGHT_DIM = 0.35
@@ -252,10 +283,16 @@ end
 local function update()
 	local now = Workspace:GetServerTimeNow()
 	local daylight = CycleClock.daylight(now)
-	Lighting.ClockTime = CycleClock.clockTime(now)
-	Lighting.Brightness = NIGHT.brightness + (DAY.brightness - NIGHT.brightness) * daylight
-	Lighting.Ambient = NIGHT.ambient:Lerp(DAY.ambient, daylight)
-	Lighting.OutdoorAmbient = NIGHT.outdoor:Lerp(DAY.outdoor, daylight)
+	local magma = MagmaRainController.Weight()
+	local sun = CycleClock.sunTime(now, Performance.SUN_STEP)
+	if sun ~= shownSun then
+		shownSun = sun
+		Lighting.ClockTime = sun
+	end
+	local brightness = NIGHT.brightness + (DAY.brightness - NIGHT.brightness) * daylight
+	Lighting.Brightness = brightness + (MAGMA.brightness - brightness) * magma
+	Lighting.Ambient = NIGHT.ambient:Lerp(DAY.ambient, daylight):Lerp(MAGMA.ambient, magma)
+	Lighting.OutdoorAmbient = NIGHT.outdoor:Lerp(DAY.outdoor, daylight):Lerp(MAGMA.outdoor, magma)
 	local exposure = NIGHT.exposure + (DAY.exposure - NIGHT.exposure) * daylight
 
 	-- The fog, and a zone's own light where the camera is.
@@ -276,6 +313,17 @@ local function update()
 			tintColor = tintColor:Lerp(rgb(mood.tint), weight)
 			exposure += mood.exposure * weight
 		end
+	end
+	if magma > 0 then
+		fog = fog:Lerp(MAGMA.fog, magma)
+		fogStart += (math.min(fogStart, MAGMA.fogStart) - fogStart) * magma
+		fogEnd += (math.min(fogEnd, MAGMA.fogEnd) - fogEnd) * magma
+		tintColor = tintColor:Lerp(MAGMA.tint, magma)
+		exposure += MAGMA.exposure * magma
+	end
+	if PerformanceController.IsOn() then
+		fogStart *= Performance.MODE.fogScale
+		fogEnd *= Performance.MODE.fogScale
 	end
 	Lighting.ExposureCompensation = exposure
 	Lighting.FogColor = fog

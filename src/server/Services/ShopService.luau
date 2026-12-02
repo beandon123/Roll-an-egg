@@ -10,6 +10,7 @@
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -19,9 +20,11 @@ local LuckBoost = require(Shared.LuckBoost)
 local Net = require(Shared.Net)
 local NumberFormat = require(Shared.NumberFormat)
 local PetModels = require(Shared.PetModels)
+local GolemEgg = require(Shared.Config.GolemEgg)
 local Shop = require(Shared.Config.Shop)
 local Trails = require(Shared.Config.Trails)
 
+local GolemEggs = require(script.Parent.Parent.Logic.GolemEggs)
 local Packs = require(script.Parent.Parent.Logic.Packs)
 local Revives = require(script.Parent.Parent.Logic.Revives)
 
@@ -38,6 +41,10 @@ local PURCHASE_ID_MEMORY = 100
 local REQUEST_COOLDOWN = 0.5
 
 local LUCK_COLOR = { 90, 230, 120 }
+-- The message to the whole server when someone hatches an Eternal golem or a Molten one from the Golem Egg.
+local GOLEM_COLOR = { 255, 150, 60 }
+-- Rolls the Golem Eggs' golems.
+local rng = Random.new()
 -- The game pass that doubles what a player's pen earns, and by how much.
 local DOUBLE_DOLLARS = "DoubleDollars"
 local DOUBLE_DOLLARS_MULTIPLIER = 2
@@ -51,6 +58,8 @@ local lastRequestAt: { [Player]: number } = {}
 -- Server luck boosts (Shared/LuckBoost) and the luck last applied.
 local luckBoosts: { LuckBoost.Boost } = {}
 local appliedLuck = 1
+-- Skip Growth: the egg each player last asked to skip (its uid), or false for Grow All, until the purchase arrives.
+local skipTargets: { [Player]: string | false } = {}
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -193,10 +202,43 @@ local function grant(player: Player, reward: Shop.Grant): string
 			table.remove(parts, 1)
 		end
 		return `{pack.name} unlocked! {table.concat(parts, ", ")}`
+	elseif reward.kind == "GolemEggs" then
+		local golems = GolemEggs.open(data, reward.count, function()
+			return rng:NextNumber()
+		end, function()
+			return HttpService:GenerateGUID(false)
+		end, now())
+		InventoryService.Changed(player)
+		Net.GolemEggsOpened:FireClient(player, golems)
+		for _, golem in golems do
+			if golem.rarity == "Eternal" or golem.rarity == "Divine" or golem.variant == "Molten" then
+				local about = PetModels.describe(golem.kind)
+				local name = if about then about.name else golem.kind
+				local what = if golem.variant == "Normal" then name else `{golem.variant} {name}`
+				Net.Announce:FireAllClients(
+					`{player.DisplayName} hatched a {what} from the {GolemEgg.NAME}!`,
+					GOLEM_COLOR
+				)
+			end
+		end
+		return if #golems == 1 then `You opened a {GolemEgg.NAME}!` else `You opened {#golems} {GolemEgg.NAME}s!`
 	elseif reward.kind == "OfflineTriple" then
 		local message = OfflineService.Triple(player)
 		pushState(player)
 		return message
+	elseif reward.kind == "SkipGrowth" then
+		-- The egg the player asked to skip, or all of them (Grow All). If that egg is no longer growing (or the
+		-- purchase arrives after a rejoin, with nothing remembered), every growing egg is finished instead.
+		local target = skipTargets[player]
+		skipTargets[player] = nil
+		local count = if typeof(target) == "string" then InventoryService.FinishGrowing(player, target) else 0
+		if count == 0 then
+			count = InventoryService.FinishGrowing(player)
+		end
+		if count == 1 then
+			return "Your egg is ready to open!"
+		end
+		return if count > 1 then `{count} eggs are ready to open!` else "Your eggs are ready to open!"
 	end
 	error(`unknown grant {reward.kind}`)
 end
@@ -259,6 +301,24 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Requests from players
 
+-- Whether Roblox's rules forbid this player buying items with random contents (the Golem Egg), where they live. Asked
+-- once a player; if Roblox cannot be asked (Studio, tests), they are not.
+local randomItemsRestricted: { [Player]: boolean } = {}
+local function paidRandomItemsRestricted(player: Player): boolean
+	local known = randomItemsRestricted[player]
+	if known ~= nil then
+		return known
+	end
+	local ok, info = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+	local restricted = ok and typeof(info) == "table" and info.ArePaidRandomItemsRestricted == true
+	if ok then
+		randomItemsRestricted[player] = restricted
+	end
+	return restricted
+end
+
 -- "Buy this with Robux": shows Roblox's prompt. Items without an ID yet are granted straight away in Studio
 -- (so the shop can be tested) and refused in a live game.
 local function onRequestPurchase(player: Player, itemId: unknown)
@@ -314,12 +374,40 @@ local function onRequestPurchase(player: Player, itemId: unknown)
 			return
 		end
 		productId, reward = pack.productId, { kind = "Pack", packId = pack.id }
+	elseif GolemEgg.BundlesById[itemId] then
+		local bundle = GolemEgg.BundlesById[itemId]
+		local room = GolemEggs.room(data)
+		if not GolemEgg.onSale(now()) then
+			sendResult(player, itemId, false, `The {GolemEgg.NAME} has left the shop!`)
+			return
+		elseif paidRandomItemsRestricted(player) then
+			sendResult(player, itemId, false, "Eggs with random pets can't be bought where you live.")
+			return
+		elseif room < bundle.count then
+			local what = if bundle.count == 1 then "a golem" else `{bundle.count} golems`
+			sendResult(player, itemId, false, `You have too many pets! Sell some to make room for {what}.`)
+			return
+		end
+		productId, reward = bundle.productId, { kind = "GolemEggs", count = bundle.count }
 	elseif itemId == Shop.OfflineTriple.id then
 		if not OfflineService.CanTriple(player) then
 			sendResult(player, itemId, false, "There's nothing to claim.")
 			return
 		end
 		productId, reward = Shop.OfflineTriple.productId, { kind = "OfflineTriple" }
+	elseif itemId == Shop.GROW_ALL_ID or string.sub(itemId, 1, #Shop.SKIP_PREFIX) == Shop.SKIP_PREFIX then
+		-- Grow All, or Skip on one egg ("Skip:" and its uid): the price follows the time left, worked out here.
+		local uid = if itemId == Shop.GROW_ALL_ID then nil else string.sub(itemId, #Shop.SKIP_PREFIX + 1)
+		if uid and (#uid == 0 or #uid > 64) then
+			return
+		end
+		local step = Shop.skipGrowthStep(InventoryService.GrowthLeft(player, uid))
+		if step == nil then
+			sendResult(player, itemId, false, if uid then "This egg is ready to open!" else "No eggs are growing.")
+			return
+		end
+		skipTargets[player] = uid or false
+		productId, reward = step.productId, { kind = "SkipGrowth" }
 	else
 		local product = Shop.ProductsById[itemId]
 		if product == nil then
@@ -441,6 +529,8 @@ function ShopService.Init()
 	Players.PlayerRemoving:Connect(function(player)
 		ownedPasses[player] = nil
 		lastRequestAt[player] = nil
+		skipTargets[player] = nil
+		randomItemsRestricted[player] = nil
 	end)
 end
 

@@ -24,6 +24,14 @@ function EggMotion.lostTime(slow: Slow?, now: number): number
 	return lost
 end
 
+-- How fast an egg is rolling at `now`, as a share of its usual speed: Tuning.SLOW_FACTOR during a slow-down, else 1.
+function EggMotion.speedFactor(slow: Slow?, now: number): number
+	if slow and slow.at and now >= slow.at and now < slow.at + slow.duration then
+		return Tuning.SLOW_FACTOR
+	end
+	return 1
+end
+
 -- A slow-down of `duration` seconds starting at `now`, on top of any before it.
 function EggMotion.addSlow(slow: Slow?, now: number, duration: number): Slow
 	return { lost = EggMotion.lostTime(slow, now), at = now, duration = duration }

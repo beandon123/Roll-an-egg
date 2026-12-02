@@ -1,7 +1,8 @@
 -- The players' plots at the hub: each player gets one when they join and gives it back when they leave.
 --
 -- A plot (Workspace.Map.Plots.PlotN, built by Map/PlotModels, laid out by Shared/Plots) is one open pen: its size
--- follows the owner's pen level, eggs they put down hatch where they lie, and their pets roam it. Attributes:
+-- follows the owner's pen level, eggs they put down grow where they lie (and have an Open prompt for when they are
+-- ready), and their pets roam it. Attributes:
 --     Plot  Owner (UserId, 0 when free), OwnerName, PenLevel, Pets (the pets roaming the pen, as "Kind:Variant:Kg",
 --           comma-separated; the clients draw and walk them, each at its weight's size: PenController)
 --     Egg   Uid, EggKind, EggName, Rarity, Kg, PlacedAt, Bonus, and HatchedAt once it hatches (it is removed a moment
@@ -38,6 +39,7 @@ local owners: { [number]: Player } = {}
 local plotOf: { [Player]: number } = {}
 local upgradeHandler: ((Player) -> ())? = nil
 local trainHandler: ((Player, number) -> ())? = nil
+local openHandler: ((Player, string) -> ())? = nil
 
 -- Puts the plot's eggs in step with the owner's hatching eggs: new ones are built, gone ones removed (unless they
 -- have just hatched, and are bursting open).
@@ -61,6 +63,15 @@ local function syncEggs(plot: Model, index: number, hatching: { Hatchery.Incubat
 		local model = PlotModels.buildEgg(folder, index, entry)
 		local about = EggModels.describe(entry.kind)
 		model:SetAttribute("EggName", if about then about.name else "Egg")
+		local open = (model :: any).Bed.Open :: ProximityPrompt
+		open.ObjectText = if about then about.name else "Egg"
+		local uid = entry.uid
+		open.Triggered:Connect(function(player: Player)
+			-- Only the plot's owner can open its eggs.
+			if owners[index] == player and openHandler then
+				openHandler(player, uid)
+			end
+		end)
 	end
 end
 
@@ -129,6 +140,12 @@ end
 -- (TrainingService puts them on it).
 function PlotService.OnTrainPressed(handler: (Player, number) -> ())
 	trainHandler = handler
+end
+
+-- Who uses the Open prompt on a ready egg in their own pen is handed to `handler`, with the egg's uid
+-- (InventoryService opens it).
+function PlotService.OnOpenPressed(handler: (Player, string) -> ())
+	openHandler = handler
 end
 
 -- A plot's model (Workspace.Map.Plots.PlotN).

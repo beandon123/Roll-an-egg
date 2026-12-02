@@ -13,12 +13,16 @@ export type Setting = {
 	kind: "Slider" | "Toggle",
 	-- 0-1 for sliders, true/false for toggles.
 	default: number | boolean,
+	-- Only shown and used on this kind of device ("Touch": phones and tablets; "Computer": everything else). A
+	-- setting kept apart for each kind of device has one entry for each, so a player's choice on their phone does not
+	-- follow them to their computer.
+	device: ("Touch" | "Computer")?,
 }
 
 local Settings = {}
 
 -- Sections in the order the panel shows them.
-Settings.Sections = { "Audio", "Pets", "Comfort" }
+Settings.Sections = { "Audio", "Pets", "Comfort", "Graphics" }
 
 local list: { Setting } = {
 	{ key = "MusicVolume", section = "Audio", label = "Music", icon = "🎵", kind = "Slider", default = 1 },
@@ -42,6 +46,26 @@ local list: { Setting } = {
 		default = false,
 	},
 	{ key = "Vibration", section = "Comfort", label = "Vibration", icon = "📳", kind = "Toggle", default = true },
+	-- Performance Mode (Config/Performance.MODE): on by default on phones and tablets, off on computers (decided
+	-- 30 Nov 2026).
+	{
+		key = "PerformanceModeTouch",
+		section = "Graphics",
+		label = "Performance Mode",
+		icon = "⚡",
+		kind = "Toggle",
+		default = true,
+		device = "Touch",
+	},
+	{
+		key = "PerformanceMode",
+		section = "Graphics",
+		label = "Performance Mode",
+		icon = "⚡",
+		kind = "Toggle",
+		default = false,
+		device = "Computer",
+	},
 }
 
 local byKey: { [string]: Setting } = {}
@@ -52,15 +76,21 @@ end
 Settings.List = list
 Settings.ByKey = byKey
 
--- The settings in one section, in display order.
-function Settings.inSection(section: string): { Setting }
+-- The settings in one section, in display order. Given `device`, only those for that kind of device (and those for
+-- every device).
+function Settings.inSection(section: string, device: ("Touch" | "Computer")?): { Setting }
 	local found = {}
 	for _, setting in list do
-		if setting.section == section then
+		if setting.section == section and (device == nil or setting.device == nil or setting.device == device) then
 			table.insert(found, setting)
 		end
 	end
 	return found
+end
+
+-- The key of the Performance Mode setting for this kind of device.
+function Settings.performanceKey(device: "Touch" | "Computer"): string
+	return if device == "Touch" then "PerformanceModeTouch" else "PerformanceMode"
 end
 
 -- A value for `key` made safe to save, or nil if it cannot be (unknown key, wrong type, not a number).

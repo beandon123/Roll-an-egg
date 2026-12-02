@@ -275,15 +275,17 @@ end
 
 local BUCKED_COLOR = Color3.fromRGB(255, 150, 90)
 
--- The player's pet has bucked them off (their stamina ran out): up and backwards, staggering for a moment.
-local function bucked(kind: string)
+-- The player's pet has bucked them off (their stamina ran out), or a Titan egg or a meteor knocked them off it (`by`,
+-- decided 1 Dec 2026): up and backwards, staggering for a moment.
+local function bucked(kind: string, by: string?)
 	seat(false)
 	local about = PetModels.describe(kind)
-	UiState.showToast(
-		`{if about then "Your " .. about.name else "Your pet"} bucked you off! Out of stamina.`,
-		BUCKED_COLOR,
-		3
-	)
+	local pet = if about then about.name else "pet"
+	local text = if by == "Titan"
+		then `The Titan Egg knocked you off your {pet}!`
+		elseif by == "Meteor" then `A meteor knocked you off your {pet}!`
+		else `{if about then "Your " .. about.name else "Your pet"} bucked you off! Out of stamina.`
+	UiState.showToast(text, BUCKED_COLOR, 3)
 	local character = localPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")

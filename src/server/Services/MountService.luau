@@ -295,6 +295,16 @@ function MountService.Buck(player: Player)
 	Net.PetBucked:FireClient(player, kind)
 end
 
+-- A Titan egg or a meteor (`by`: "Titan" or "Meteor") knocked the player off their pet (decided 1 Dec 2026): it runs on
+-- and fades away, and their device throws them into a leap and says why.
+function MountService.KnockOff(player: Player, by: string)
+	local state = stateOf(player)
+	local kind = if state.model then state.model.Name else ""
+	state.wants = false
+	unsummon(player, true)
+	Net.PetBucked:FireClient(player, kind, by)
+end
+
 -- Tells this service who to ask before a player gets on a pet, and to tell when they get off. `changed(player, on,
 -- drain)` (drain: the stamina a second riding this pet costs, when getting on) returns false to keep them off (too
 -- tired).

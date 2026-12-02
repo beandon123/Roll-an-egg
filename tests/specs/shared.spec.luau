@@ -75,6 +75,37 @@ return function(harness)
 			expect.equal(CycleClock.daylight(start + 300), 1)
 		end)
 
+		it("moves the sun on in small steps, and straight to midnight as the runway closes", function()
+			-- Decided 30 Nov 2026: every move of the sun makes each device work its light and shadows out again.
+			local start = 300 * 12
+			local step = 0.05
+			expect.equal(CycleClock.sunTime(start, step), CycleClock.MORNING)
+			local moves = 0
+			local last = CycleClock.sunTime(start, step)
+			for tenth = 1, CycleClock.CLOSE_AT * 10 - 1 do
+				local time = start + tenth / 10
+				local sun = CycleClock.sunTime(time, step)
+				-- Never ahead of the true time of day, and never more than a step behind it.
+				local hours = CycleClock.clockTime(time)
+				expect.truthy(sun <= hours + 1e-9 and sun > hours - step - 1e-9, `the sun at {tenth / 10}s`)
+				if sun ~= last then
+					expect.near(sun - last, step, 1e-9, "one step at a time")
+					moves += 1
+				end
+				last = sun
+			end
+			-- About one move every two seconds of the day, not one a frame.
+			local expected = (CycleClock.AFTERNOON - CycleClock.MORNING) / step
+			expect.truthy(moves >= expected - 1 and moves <= expected, `{moves} moves`)
+			-- The moon is up the moment the runway closes (the light still dims over the second: daylight).
+			for _, into in { 0, 0.3, 1, 9.9 } do
+				expect.equal(CycleClock.sunTime(start + CycleClock.CLOSE_AT + into, step), CycleClock.MIDNIGHT)
+			end
+			expect.equal(CycleClock.sunTime(start + 300, step), CycleClock.MORNING)
+			-- With no step, it is the time of day itself.
+			expect.equal(CycleClock.sunTime(start + 100, 0), CycleClock.clockTime(start + 100))
+		end)
+
 		it("raises the night wall across the runway for the 10-second night, counting down to day", function()
 			local start = 300 * 12
 			-- Nowhere to be seen all day.
@@ -122,24 +153,56 @@ return function(harness)
 			end
 		end)
 
-		it("schedules each event once an hour, 30 minutes apart", function()
+		it("takes turns between the Titan Egg and Magma Rain, each once an hour, 30 minutes apart", function()
 			expect.equal(CycleClock.EVENT_PERIOD * CycleClock.CYCLE_LENGTH, 3600)
-			expect.equal((CycleClock.AVALANCHE_CYCLE - CycleClock.TITAN_CYCLE) * CycleClock.CYCLE_LENGTH, 1800)
-			local titans, avalanches = 0, 0
+			expect.equal((CycleClock.MAGMA_CYCLE - CycleClock.TITAN_CYCLE) * CycleClock.CYCLE_LENGTH, 1800)
+			local titans, rains = 0, 0
 			for index = 0, 23 do
 				local event = CycleClock.eventForCycle(index)
 				if event == "Titan" then
 					titans += 1
-				elseif event == "Avalanche" then
-					avalanches += 1
+				elseif event == "MagmaRain" then
+					rains += 1
+				else
+					expect.equal(event, nil, "no other event")
 				end
 			end
 			-- 24 cycles x 5 minutes = 2 hours.
 			expect.equal(titans, 2)
-			expect.equal(avalanches, 2)
+			expect.equal(rains, 2)
 			expect.equal(CycleClock.eventForCycle(12), "Titan")
-			expect.equal(CycleClock.eventForCycle(18), "Avalanche")
+			expect.equal(CycleClock.eventForCycle(18), "MagmaRain")
 			expect.equal(CycleClock.eventForCycle(15), nil)
+		end)
+
+		it("lists the events on, one or both at once", function()
+			expect.equal(CycleClock.eventsValue({}), nil)
+			expect.equal(CycleClock.eventsValue({ MagmaRain = true }), "MagmaRain")
+			expect.equal(CycleClock.eventsValue({ MagmaRain = true, Titan = true }), "Titan,MagmaRain")
+			local both = CycleClock.eventsOn("Titan,MagmaRain")
+			expect.truthy(both.Titan and both.MagmaRain)
+			expect.truthy(CycleClock.eventsOn("MagmaRain").MagmaRain)
+			expect.falsy(CycleClock.eventsOn("MagmaRain").Titan)
+			expect.equal(next(CycleClock.eventsOn(nil)), nil)
+			expect.equal(next(CycleClock.eventsOn("Avalanche")), nil, "no such event")
+		end)
+
+		it("counts down to the next event, which begins at the start of its cycle", function()
+			local period = CycleClock.EVENT_PERIOD * CycleClock.CYCLE_LENGTH
+			-- An hour's worth of cycles from a Titan cycle.
+			local start = 1000 * period
+			local event, seconds = CycleClock.nextEvent(start + 10)
+			expect.equal(event, "MagmaRain", "during the Titan Egg, Magma Rain is next")
+			expect.near(seconds, 1800 - 10)
+			event, seconds = CycleClock.nextEvent(start + 1799)
+			expect.equal(event, "MagmaRain")
+			expect.near(seconds, 1)
+			event, seconds = CycleClock.nextEvent(start + 1800)
+			expect.equal(event, "Titan", "once Magma Rain begins, the Titan Egg is next")
+			expect.near(seconds, 1800)
+			event, seconds = CycleClock.nextEvent(start + period - 5)
+			expect.equal(event, "Titan")
+			expect.near(seconds, 5)
 		end)
 
 		it("can be moved ahead, for every device at once", function()
@@ -711,7 +774,7 @@ return function(harness)
 		end)
 
 		it("lists the rare rarities in the game, and the zones that have each", function()
-			-- Divine waits in the config until it is a rarity.
+			-- Divine is a rarity (the Fortress Golem), but waits in the config until a zone has a Divine egg.
 			expect.equal(table.concat(EggSpec.rareRarities(), ","), "Secret,Eternal")
 			expect.equal(EggSpec.rareZoneCount("Secret"), 5)
 			expect.equal(EggSpec.rareZoneCount("Eternal"), 3)

@@ -660,11 +660,14 @@ commands.StartEvent = function(_, args)
 	if not isString(args.event) then
 		return false, "Start which event?"
 	end
-	return EventService.StartEvent(args.event)
+	-- A Titan egg can be landed in a chosen zone (any zone if not).
+	local zone = if typeof(args.zone) == "number" and args.zone == args.zone then math.floor(args.zone) else nil
+	return EventService.StartEvent(args.event, zone)
 end
 
-commands.StopEvent = function()
-	return EventService.StopEvent()
+-- Stops one event (`event`: "Titan" or "MagmaRain"), or every event on.
+commands.StopEvent = function(_, args)
+	return EventService.StopEvent(if isString(args.event) then args.event else nil)
 end
 
 commands.StartLuck = function(player, args)

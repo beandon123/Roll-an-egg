@@ -6,11 +6,12 @@
 --               Egg's golems can be spawned and stood in a row too (not given: their egg is not built yet), with the new
 --               looks drawn for pets beside them to compare
 --     Me        flight, walk speed, stamina, and what is in your inventory
---     Events    start or stop an Egg Avalanche; close or open the runway now
+--     Events    start the Titan Egg or Magma Rain, or stop the one on; close or open the runway now
 --     Teleport  the hub, the Model Showroom, the end cliff, any zone, any other player
 -- It only reads AdminState (and UiState for the runway cycle). Its buttons call the `run` function it is given,
 -- which sends the command to the server and puts the answer in the status line (see AdminController).
 
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Load = require(script.Parent.Parent.Load)
@@ -298,6 +299,121 @@ local function weightPicker(scope, order: number)
 	end)
 end
 
+-- The weight slider (decided 1 Dec 2026: "give me a slider for choosing what kg i want to spawn an egg or pet in"): from
+-- 100 kg at its left end to 99 million kg at its right, along the scale of powers of ten as weights go (Shared/Weight),
+-- to three figures. The weight `fraction` of the way along it (0 to 1).
+function AdminPanel.weightAt(fraction: number): number
+	local low, high = math.log10(Weight.Config.MIN_KG), math.log10(Weight.Config.MAX_KG)
+	local kg = 10 ^ (low + (high - low) * math.clamp(fraction, 0, 1))
+	local step = 10 ^ math.max(0, math.floor(math.log10(kg)) - 2)
+	return Weight.clean(math.round(kg / step) * step)
+end
+
+-- How far along the weight slider a weight is, from 0 (100 kg) to 1 (99 million kg).
+function AdminPanel.fractionOf(kg: number): number
+	local low, high = math.log10(Weight.Config.MIN_KG), math.log10(Weight.Config.MAX_KG)
+	return math.clamp((math.log10(Weight.clean(kg)) - low) / (high - low), 0, 1)
+end
+
+-- The slider under the weight buttons: clicking or dragging along it sets the weight eggs and pets are dropped, given
+-- and spawned at (AdminState.weight), to any weight; the buttons above it still pick a rolled weight or a round one.
+local function weightSlider(scope, order: number)
+	local track: GuiObject? = nil
+	local dragging = false
+	local function setFrom(x: number)
+		local bar = track
+		if bar == nil or bar.AbsoluteSize.X <= 0 then
+			return
+		end
+		AdminState.weight:set(AdminPanel.weightAt((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X))
+	end
+	local function pointer(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	table.insert(
+		scope,
+		UserInputService.InputChanged:Connect(function(input: InputObject)
+			if
+				dragging
+				and (
+					input.UserInputType == Enum.UserInputType.MouseMovement
+					or input.UserInputType == Enum.UserInputType.Touch
+				)
+			then
+				setFrom(input.Position.X)
+			end
+		end)
+	)
+	table.insert(
+		scope,
+		UserInputService.InputEnded:Connect(function(input: InputObject)
+			if pointer(input) then
+				dragging = false
+			end
+		end)
+	)
+	local at = scope:Computed(function(use)
+		local kg = use(AdminState.weight)
+		return if kg > 0 then AdminPanel.fractionOf(kg) else 0
+	end)
+	track = scope:New("Frame")({
+		Name = "Track",
+		Position = UDim2.fromOffset(9, 28),
+		Size = UDim2.new(1, -18, 0, 10),
+		BackgroundColor3 = BUTTON,
+		Active = true,
+		[OnEvent("InputBegan")] = function(input: InputObject)
+			if pointer(input) then
+				dragging = true
+				setFrom(input.Position.X)
+			end
+		end,
+		[Children] = {
+			corner(scope, 5),
+			scope:New("Frame")({
+				Name = "Fill",
+				BackgroundColor3 = SELECTED,
+				Size = scope:Computed(function(use)
+					return UDim2.fromScale(use(at), 1)
+				end),
+				[Children] = { corner(scope, 5) },
+			}),
+			scope:New("Frame")({
+				Name = "Knob",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = scope:Computed(function(use)
+					return UDim2.fromScale(use(at), 0.5)
+				end),
+				Size = UDim2.fromOffset(18, 18),
+				BackgroundColor3 = WHITE,
+				Visible = scope:Computed(function(use)
+					return use(AdminState.weight) > 0
+				end),
+				[Children] = { corner(scope, 9) },
+			}),
+		},
+	})
+	return scope:New("Frame")({
+		Name = "WeightSlider",
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, 46),
+		BackgroundTransparency = 1,
+		[Children] = {
+			label(scope, {
+				Name = "Value",
+				Size = UDim2.new(1, 0, 0, 20),
+				Text = scope:Computed(function(use)
+					local kg = use(AdminState.weight)
+					return if kg > 0 then `Any weight: {Weight.format(kg)}` else "Any weight: slide along (now Random)"
+				end),
+				Color = MUTED,
+				TextSize = 12,
+			}),
+			track,
+		},
+	})
+end
+
 ----------------------------------------------------------------------------------------------------------------
 -- Tabs
 
@@ -319,7 +435,10 @@ local function eggsTab(scope, run: Run)
 				end
 			),
 		}),
-		section(scope, "Weight", "Weight: eggs below are dropped and given at it", 3, { weightPicker(scope, 1) }),
+		section(scope, "Weight", "Weight: eggs below are dropped and given at it", 3, {
+			weightPicker(scope, 1),
+			weightSlider(scope, 2),
+		}),
 		section(scope, "EggList", "Eggs: drop on the runway, or give to your inventory", 4, {
 			scope:Computed(function(use, inner)
 				local zone = Zones.List[use(AdminState.eggZone)]
@@ -408,7 +527,10 @@ local function petsTab(scope, run: Run)
 				AdminState.petMutation:set(value)
 			end),
 		}),
-		section(scope, "Weight", "Weight: the pets below are given and spawned at it", 3, { weightPicker(scope, 1) }),
+		section(scope, "Weight", "Weight: the pets below are given and spawned at it", 3, {
+			weightPicker(scope, 1),
+			weightSlider(scope, 2),
+		}),
 		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 4, {
 			scope:Computed(function(use, inner)
 				local zoneId = use(AdminState.petZone)
@@ -810,35 +932,59 @@ local function eventsTab(scope, run: Run)
 				Name = "Status",
 				LayoutOrder = 1,
 				Text = scope:Computed(function(use)
-					local event = use(AdminState.event)
-					if event == nil then
+					local running = CycleClock.eventsOn(use(AdminState.event))
+					local names = {}
+					for _, event in CycleClock.EVENT_ORDER do
+						if running[event] then
+							table.insert(names, CycleClock.EVENT_NAMES[event])
+						end
+					end
+					if #names == 0 then
 						return "No event running."
 					end
-					return `Running: {CycleClock.EVENT_NAMES[event] or event}, until the runway closes`
+					return `Running: {table.concat(names, " and ")}, until the runway closes`
 				end),
 			}),
+			-- Both events can be on at once, and each Start the Titan Egg lands one more Titan egg (decided 1 Dec 2026).
 			grid(scope, "Buttons", 2, 2, {
 				button(scope, {
-					Name = "StartAvalanche",
+					Name = "StartTitan",
 					LayoutOrder = 1,
-					Text = "Start an Egg Avalanche",
+					Text = "Start a Titan Egg",
 					OnClick = function()
-						run("StartEvent", { event = "Avalanche" })
+						run("StartEvent", { event = "Titan" })
 					end,
 				}),
 				button(scope, {
-					Name = "StopEvent",
+					Name = "StartMagmaRain",
 					LayoutOrder = 2,
-					Text = "Stop the event",
+					Text = "Start Magma Rain",
 					OnClick = function()
-						run("StopEvent")
+						run("StartEvent", { event = "MagmaRain" })
+					end,
+				}),
+				button(scope, {
+					Name = "StopTitan",
+					LayoutOrder = 3,
+					Text = "Stop the Titan Eggs",
+					OnClick = function()
+						run("StopEvent", { event = "Titan" })
+					end,
+				}),
+				button(scope, {
+					Name = "StopMagmaRain",
+					LayoutOrder = 4,
+					Text = "Stop Magma Rain",
+					OnClick = function()
+						run("StopEvent", { event = "MagmaRain" })
 					end,
 				}),
 			}),
 			label(scope, {
 				Name = "Note",
 				LayoutOrder = 3,
-				Text = "Egg Avalanche: twice the eggs in every zone. The Titan Egg event is not built yet.",
+				Text = "Both can run at once; each Start a Titan Egg lands another. On their own they take turns "
+					.. "every 30 minutes.",
 				Color = MUTED,
 				TextSize = 12,
 				Font = Enum.Font.Gotham,

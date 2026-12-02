@@ -51,6 +51,8 @@ local playersByUserId: { [number]: Player } = {}
 local lastLateralAt: { [Player]: number } = {}
 -- When each player was first seen on the runway on foot, without an egg under them (see checkLeaps).
 local offEggSince: { [Player]: number } = {}
+-- Told when the Titan Egg event's egg lands or is won (EventService puts it on everyone's screen).
+local titanListener: ((stage: string, info: { [string]: any }) -> ())? = nil
 -- Players who missed their leap and are being offered a revive (Logic/Revives), by UserId.
 local reviveOffers: Revives.Offers = {}
 
@@ -219,6 +221,32 @@ local function dispatch(events)
 			if player then
 				MountService.Buck(player)
 			end
+		elseif kind == "PetKnocked" then
+			-- A Titan egg or a meteor knocked them off their pet.
+			local player = playersByUserId[event.rider]
+			if player then
+				MountService.KnockOff(player, event.by)
+			end
+		elseif kind == "MeteorFalling" then
+			Net.MeteorFalling:FireAllClients(event.meteor)
+		elseif kind == "EggMutated" then
+			Net.EggMutated:FireAllClients(event.id, event.variant)
+		elseif kind == "TitanLanded" then
+			if titanListener then
+				titanListener("Landed", event)
+			end
+		elseif kind == "TitanClaimed" then
+			if titanListener then
+				local player = playersByUserId[event.rider]
+				titanListener("Claimed", {
+					titanId = event.titanId,
+					zone = event.zone,
+					rarity = event.rarity,
+					kind = event.kind,
+					kg = event.kg,
+					winner = if player then player.DisplayName else "Someone",
+				})
+			end
 		elseif kind == "StaminaChanged" then
 			local player = playersByUserId[event.rider]
 			if player then
@@ -231,7 +259,7 @@ local function dispatch(events)
 			-- Into the inventory now; the rider keeps rolling on the egg until they get off.
 			local player = playersByUserId[event.rider]
 			if player then
-				InventoryService.AddEgg(player, event.zone, event.rarity, event.kind, nil, event.kg)
+				InventoryService.AddEgg(player, event.zone, event.rarity, event.kind, nil, event.kg, event.variant)
 			end
 			Net.EggClaimed:FireAllClients(event.id, event.rider, event.rarity, event.kind)
 		end
@@ -264,9 +292,11 @@ local function onRequestMount(player: Player, eggId: unknown)
 	z = Runway.nearestImage(z, root.Position.Z)
 	local offset = root.Position - Vector3.new(x, y, z)
 	local across = Vector3.new(offset.X, 0, offset.Z).Magnitude
+	-- A Titan egg stands far taller than a leap: it can be got onto from low down its side.
+	local below = if egg.spec.titan then egg.spec.radius + Tuning.MOUNT_TOLERANCE else Tuning.MOUNT_TOLERANCE
 	local inReach = across <= egg.spec.halfLength + Tuning.MOUNT_TOLERANCE
 		and offset.Y <= egg.spec.radius + Tuning.MOUNT_TOLERANCE
-		and offset.Y >= -Tuning.MOUNT_TOLERANCE
+		and offset.Y >= -below
 
 	sim:requestMount(player.UserId, eggId, time, inReach)
 end
@@ -316,6 +346,28 @@ local function onReportHit(player: Player, obstacleId: unknown)
 	if spot then
 		sim:reportPetHit(player.UserId, obstacleId, spot, now())
 	end
+end
+
+-- Where every player is, for Magma Rain's meteors to fall near them (RunwaySim.setWatchers): at their egg while they
+-- ride one (their character is held on it on their own device, not here), else where their character is.
+local function watchers(time: number): { RunwaySim.Watcher }
+	local list = {}
+	for userId, player in playersByUserId do
+		local rider = sim:getRider(userId)
+		local egg = if rider and rider.eggId then sim:getEgg(rider.eggId) else nil
+		if egg then
+			local x, _, z = sim:eggCenter(egg, time)
+			table.insert(list, { id = userId, lateral = Runway.lateralOf(x, z), z = z })
+		else
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				local position = root.Position
+				table.insert(list, { id = userId, lateral = Runway.lateralOf(position.X, position.Z), z = position.Z })
+			end
+		end
+	end
+	return list
 end
 
 -- The server's own check on everyone riding a pet down the runway.
@@ -409,6 +461,8 @@ local function onGetSnapshot(player: Player)
 		eggs = sim:snapshot(),
 		-- Obstacles someone ran into that are not back yet: { obstacle = original id, time }.
 		knocked = sim:knockedObstacles(time),
+		-- Magma Rain's meteors still falling: { id, lateral, z, landAt, radius }.
+		meteors = sim:meteorsFalling(),
 		stamina = if rider
 			then {
 				value = rider.staminaValue,
@@ -569,9 +623,31 @@ function RunwayService.Dismount(player: Player)
 	sim:requestDismount(player.UserId, now())
 end
 
--- How many eggs drop, as a multiple of the usual rate (2 during an Egg Avalanche).
-function RunwayService.SetEggRate(multiplier: number)
-	sim:setEggRate(multiplier, now())
+-- Lands a Titan egg of the Titan Egg event (one more, if some are on already): `kind` (one of the zone's eggs of
+-- `rarity`), weighing `kg`, lands at the start of zone `zoneId` now (RunwaySim.startTitan). Returns whether it landed.
+function RunwayService.StartTitan(zoneId: number, rarity: string, kind: string, kg: number): boolean
+	return sim:startTitan(zoneId, rarity, kind, kg, now()) ~= nil
+end
+
+-- Ends the Titan Egg event: its eggs land no more (and go now, unless someone is riding one).
+function RunwayService.StopTitan()
+	sim:stopTitan()
+end
+
+-- The Titan Egg event's eggs still to be won ({ titanId, zone, rarity, kind, kg, ... }), oldest first.
+function RunwayService.GetTitans(): { RunwaySim.Titan }
+	return sim:getTitans()
+end
+
+-- Starts or stops Magma Rain's meteors.
+function RunwayService.SetMagmaRain(on: boolean)
+	sim:setMagmaRain(on, now())
+end
+
+-- `listener(stage, info)` is told when the Titan Egg event's egg lands ("Landed": { id, zone, rarity, kind, kg,
+-- first }) or is won ("Claimed": { zone, rarity, kind, kg, winner }).
+function RunwayService.OnTitan(listener: (stage: string, info: { [string]: any }) -> ())
+	titanListener = listener
 end
 
 -- The zone a player's character is standing in (1 when they are at the hub).
@@ -613,6 +689,9 @@ function RunwayService.Start()
 	RunService.Heartbeat:Connect(function()
 		local time = now()
 		sim:setPhase(CycleClock.getState(time).phase)
+		if sim:isMagmaRain() then
+			sim:setWatchers(watchers(time))
+		end
 		sim:step(time)
 		checkPets(time)
 		dispatch(sim:takeEvents())

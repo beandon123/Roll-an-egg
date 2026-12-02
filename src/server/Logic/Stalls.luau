@@ -141,4 +141,51 @@ function Stalls.sellEggs(data, kind: string, count: number): (number, number)
 	return sold, dollars
 end
 
+-- Whether a pet may be sold at the Sell stall: not while it is in the pen (like the owner's reference: "equipped in
+-- your pen cannot be sold"), nor while it is the pet the player rides.
+function Stalls.canSellPet(data, pet: { uid: string, inPen: boolean }): boolean
+	return not pet.inPen and data.Mount ~= pet.uid
+end
+
+-- Sells the pets and eggs picked on the Sell stall's cards, by uid (the stall's "Sell (n)"): pets for their price
+-- (Shared/PetWorth.sellPrice), eggs for half their stamina requirement. Pets that may not be sold (Stalls.canSellPet),
+-- eggs already in the pen, and uids the player does not have are skipped. Returns how many were sold and the dollars
+-- they made.
+function Stalls.sellItems(data, petUids: { string }, eggUids: { string }): (number, number)
+	local sold, dollars = 0, 0
+	for _, uid in petUids do
+		local pet = nil
+		for _, candidate in data.Pets do
+			if candidate.uid == uid then
+				pet = candidate
+				break
+			end
+		end
+		if pet and Stalls.canSellPet(data, pet) then
+			local price = Hatchery.sell(data, uid)
+			if price then
+				sold += 1
+				dollars += price
+				data.Stats.PetsSold = (data.Stats.PetsSold or 0) + 1
+			end
+		end
+	end
+	for _, uid in eggUids do
+		for index, egg in data.Eggs do
+			if egg.uid == uid then
+				local value = Stalls.eggValue(egg)
+				if value then
+					table.remove(data.Eggs, index)
+					sold += 1
+					dollars += value
+					data.Dollars += value
+					data.Stats.EggsSold = (data.Stats.EggsSold or 0) + 1
+				end
+				break
+			end
+		end
+	end
+	return sold, dollars
+end
+
 return Stalls

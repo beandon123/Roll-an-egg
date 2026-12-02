@@ -3,10 +3,16 @@
 -- claim time and stamina. The zone and rarity set its speed and claim time; its weight (Shared/Weight, rolled when it
 -- drops) sets its size (rarer eggs a bit bigger on top: Config/Rarities `size`) and scales its stamina requirement,
 -- within the zone's range.
+--
+-- An egg of 50 million kg or more is a Titan egg (decided 1 Dec 2026; Config/Events.TITAN): only the Titan Egg event
+-- (and the admin panel) makes one. It is drawn twice as big as its weight would make a runway egg (never wider than
+-- most of its zone), rolls a little faster, takes twice as long to claim, and needs more stamina than any other egg
+-- of its zone (but not much more).
 
 local Config = script.Parent.Config
 local CycleClock = require(script.Parent.CycleClock)
 local Economy = require(Config.Economy)
+local Events = require(Config.Events)
 local Rarities = require(Config.Rarities)
 local Runway = require(script.Parent.Runway)
 local StaminaMath = require(script.Parent.StaminaMath)
@@ -20,6 +26,8 @@ export type Spec = {
 	-- Its weight in kg, and whether it is heavy enough to trample obstacles (Shared/Weight).
 	kg: number,
 	tramples: boolean,
+	-- A Titan egg (50 million kg or more): it tramples anyone in its way too (Logic/RunwaySim).
+	titan: boolean,
 	-- Rolling radius in studs.
 	radius: number,
 	-- Half the egg's side-to-side length in studs.
@@ -73,14 +81,58 @@ function EggSpec.staminaRange(zoneId: number): (number?, number?)
 	return lowest, ceiling
 end
 
+-- Where a rarity stands among the rarities a zone has (0 for its commonest, 1 for its rarest), or nil if the zone has
+-- no eggs of that rarity.
+local function rarityStanding(zoneId: number, rarity: string): number?
+	local zone = Zones.List[zoneId]
+	local info = Rarities.Info[rarity]
+	if zone == nil or info == nil or zone.stamina[rarity] == nil then
+		return nil
+	end
+	local lowest, highest = math.huge, -math.huge
+	for other in zone.stamina do
+		local order = Rarities.Info[other] and Rarities.Info[other].order
+		if order then
+			lowest, highest = math.min(lowest, order), math.max(highest, order)
+		end
+	end
+	if highest <= lowest then
+		return 0
+	end
+	return (info.order - lowest) / (highest - lowest)
+end
+
+-- The stamina a Titan egg of a zone and rarity needs at a weight (Config/Events.TITAN.stamina): more than the hardest
+-- egg the zone drops can need, from `least` times as much for the zone's commonest, lightest Titan to `most` times for
+-- its rarest, heaviest. Nil if that rarity cannot drop in that zone.
+function EggSpec.titanRequirement(zoneId: number, rarity: string, kg: number): number?
+	local standing = rarityStanding(zoneId, rarity)
+	local _, hardest = EggSpec.staminaRange(zoneId)
+	if standing == nil or hardest == nil then
+		return nil
+	end
+	local weight = Weight.clean(kg)
+	local heaviness = math.clamp(
+		math.log10(weight / Weight.Config.TITANIC_KG) / math.log10(Weight.Config.MAX_KG / Weight.Config.TITANIC_KG),
+		0,
+		1
+	)
+	local range = Events.TITAN.stamina
+	local factor = range.least + (range.most - range.least) * (standing + heaviness) / 2
+	return math.round(hardest * factor)
+end
+
 -- The stamina an egg of a zone and rarity needs at a weight: its rarity's requirement in the zone (Config/Zones), times
--- what its weight adds or takes off (Weight.staminaFactor), kept within the zone's range (staminaRange). Nil if that
--- rarity cannot drop in that zone.
+-- what its weight adds or takes off (Weight.staminaFactor), kept within the zone's range (staminaRange). A Titan egg
+-- needs more (titanRequirement). Nil if that rarity cannot drop in that zone.
 function EggSpec.requirement(zoneId: number, rarity: string, kg: number): number?
 	local zone = Zones.List[zoneId]
 	local base = zone and zone.stamina[rarity]
 	if base == nil then
 		return nil
+	end
+	if Weight.isTitanic(kg) then
+		return EggSpec.titanRequirement(zoneId, rarity, kg)
 	end
 	local lowest, highest = EggSpec.staminaRange(zoneId)
 	local requirement = math.round(base * Weight.staminaFactor(kg))
@@ -113,19 +165,29 @@ function EggSpec.get(zoneId: number, rarity: string, kg: number?): Spec?
 		return nil
 	end
 
+	local titan = Weight.isTitanic(weight)
 	local radius = Weight.eggRadius(weight) * info.size
+	local rollSpeed, claimTime = info.rollSpeed, info.claimTime
+	if titan then
+		-- Much bigger than any other egg, but never wider than most of its zone.
+		local widest = Runway.zoneWidth(zoneId) * Events.TITAN.maxWidthShare / 2 / Tuning.EGG_LENGTH_RATIO
+		radius = math.min(radius * Events.TITAN.size, widest)
+		rollSpeed = math.round(rollSpeed * Events.TITAN.speed)
+		claimTime *= Events.TITAN.claimTime
+	end
 	local spec: Spec = {
 		zone = zoneId,
 		rarity = rarity,
 		kg = weight,
 		tramples = Weight.tramples(weight),
+		titan = titan,
 		radius = radius,
 		halfLength = radius * Tuning.EGG_LENGTH_RATIO,
 		startZ = Runway.zoneStartZ(zoneId) + Tuning.EGG_SPAWN_GAP + radius,
-		rollSpeed = info.rollSpeed,
-		claimTime = info.claimTime,
+		rollSpeed = rollSpeed,
+		claimTime = claimTime,
 		requirement = requirement,
-		drain = StaminaMath.drainRate(requirement, info.claimTime, Tuning.DRAIN_FRACTION),
+		drain = StaminaMath.drainRate(requirement, claimTime, Tuning.DRAIN_FRACTION),
 	}
 	if typical then
 		cache[key] = spec
@@ -151,10 +213,10 @@ function EggSpec.lineupSize(zoneId: number): number
 	return math.max(1, math.round(Runway.zoneLength(zoneId) / Tuning.LINEUP_EGG_SPACING))
 end
 
--- Seconds between a zone's lineup eggs leaving its start at sunrise, with eggs dropping at `rate` times the usual
--- rate: LINEUP_LAUNCH_GAP, or less if the last egg would otherwise still be waiting when the first came round
--- again (then they leave evenly over one lap of the zone's slowest egg).
-function EggSpec.lineupGap(zoneId: number, rate: number): number
+-- Seconds between a zone's lineup eggs leaving its start at sunrise: LINEUP_LAUNCH_GAP, or less if the last egg would
+-- otherwise still be waiting when the first came round again (then they leave evenly over one lap of the zone's
+-- slowest egg).
+function EggSpec.lineupGap(zoneId: number): number
 	local slowest = math.huge
 	for _, rarity in Rarities.Order do
 		local spec = EggSpec.get(zoneId, rarity)
@@ -164,10 +226,10 @@ function EggSpec.lineupGap(zoneId: number, rate: number): number
 	end
 	local size = EggSpec.lineupSize(zoneId)
 	if size == 0 then
-		return Tuning.LINEUP_LAUNCH_GAP / math.max(1, rate)
+		return Tuning.LINEUP_LAUNCH_GAP
 	end
 	local lap = (Runway.fadeZ(zoneId) - Runway.zoneStartZ(zoneId)) / slowest
-	return math.min(Tuning.LINEUP_LAUNCH_GAP, lap / size) / math.max(1, rate)
+	return math.min(Tuning.LINEUP_LAUNCH_GAP, lap / size)
 end
 
 -- Picks an ordinary rarity for a zone from a random number in [0, 1), using the zone's drop weights (never a Secret
@@ -232,12 +294,13 @@ end
 -- Rare eggs: Secret and rarer (Tuning.RARE_EGGS). They have rolls of their own, at sunrise and every
 -- RARE_ROLL_INTERVAL seconds by day, in every zone that has an egg of that rarity.
 
--- The rare rarities in the game, from the most common (Secret) to the rarest. (Divine is listed in RARE_EGGS before
--- it is a rarity, and is left out until it is one.)
+-- The rare rarities the runway drops, from the most common (Secret) to the rarest: those in RARE_EGGS that some zone
+-- has an egg of. (Divine is a rarity since 29 Nov 2026, the Golem Egg's Fortress Golem, but no zone has a Divine egg
+-- yet, so it is left out until one does.)
 function EggSpec.rareRarities(): { string }
 	local list = {}
 	for _, rarity in Rarities.Order do
-		if Tuning.RARE_EGGS[rarity] then
+		if Tuning.RARE_EGGS[rarity] and EggSpec.rareZoneCount(rarity) > 0 then
 			table.insert(list, rarity)
 		end
 	end
@@ -296,6 +359,62 @@ function EggSpec.daytimeRareChance(rarity: string, luck: number?): number
 	end
 	local chance = 1 / (info.dayEvery * EggSpec.daytimeRareRolls() * zones)
 	return math.min(1, chance * EggSpec.rareLuck(rarity, luck))
+end
+
+-- The chance of each rarity a zone's Titan egg can be (Config/Events.TITAN), commonest first, adding up to 1: the
+-- zone's usual odds, every rarity above its commonest `tilt` times as likely, and each Secret or rarer rarity `rareStep`
+-- times as likely as the one before it. Empty for a zone with no eggs.
+function EggSpec.titanOdds(zoneId: number): { { rarity: string, chance: number } }
+	local zone = Zones.List[zoneId]
+	local odds = {}
+	if zone == nil or #zone.eggs == 0 then
+		return odds
+	end
+	local total = 0
+	local previous: number? = nil
+	for _, rarity in Rarities.Order do
+		if #EggSpec.eggsOf(zoneId, rarity) == 0 or zone.stamina[rarity] == nil then
+			continue
+		end
+		local weight = zone.weights[rarity]
+		if weight and weight > 0 then
+			if previous ~= nil then
+				weight *= Events.TITAN.tilt
+			end
+		elseif previous ~= nil and Tuning.RARE_EGGS[rarity] then
+			weight = previous * Events.TITAN.rareStep
+		else
+			weight = nil
+		end
+		if weight then
+			table.insert(odds, { rarity = rarity, chance = weight })
+			total += weight
+			previous = weight
+		end
+	end
+	for _, entry in odds do
+		entry.chance /= total
+	end
+	return odds
+end
+
+-- A zone's Titan egg: its rarity and which of the zone's eggs of that rarity, from two random numbers in [0, 1). Nil
+-- for a zone with no eggs.
+function EggSpec.rollTitan(zoneId: number, rarity01: number, kind01: number): (string?, string?)
+	local odds = EggSpec.titanOdds(zoneId)
+	if #odds == 0 then
+		return nil, nil
+	end
+	local running = 0
+	local rarity = odds[#odds].rarity
+	for _, entry in odds do
+		running += entry.chance
+		if rarity01 < running then
+			rarity = entry.rarity
+			break
+		end
+	end
+	return rarity, EggSpec.pickEgg(zoneId, rarity, kind01)
 end
 
 -- The zone and rarity an egg drops at, or nil if it is in no zone's lineup.

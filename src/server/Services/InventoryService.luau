@@ -1,6 +1,7 @@
 -- Each player's eggs, pen, pets and dollars. Claimed eggs arrive in the inventory, as tools in the player's Roblox
 -- inventory (EggToolService); the player holds one and clicks a spot in their pen to put it down there, where it
--- hatches on a timer into a pet (Gold, Diamond or Rainbow if lucky). Pets in the pen earn dollars
+-- grows on a timer and then waits, ready, until they open it (the Growing Eggs panel's Open button, or the Open
+-- prompt at the egg) and it hatches into a pet (Gold, Diamond or Rainbow if lucky). Pets in the pen earn dollars
 -- every second; pets can be sold; dollars buy a bigger pen. The rules are in Logic/Hatchery, Shared/HatchMath and
 -- Shared/PetWorth; this service runs them against the clock, saves the results, and keeps the player's device
 -- and plot up to date.
@@ -20,6 +21,7 @@ local EggModels = require(Shared.EggModels)
 local Net = require(Shared.Net)
 local NumberFormat = require(Shared.NumberFormat)
 local PetModels = require(Shared.PetModels)
+local Tuning = require(Shared.Config.Tuning)
 local Weight = require(Shared.Weight)
 
 local DataService = require(script.Parent.DataService)
@@ -104,7 +106,8 @@ function InventoryService.AddEgg(
 	rarity: string,
 	kind: string,
 	given: boolean?,
-	kg: number?
+	kg: number?,
+	variant: string?
 )
 	local data = DataService.GetData(player)
 	if data == nil then
@@ -117,6 +120,8 @@ function InventoryService.AddEgg(
 		kind = kind,
 		kg = if kg then Weight.clean(kg) else Weight.rollEgg(rng:NextNumber()),
 		claimedAt = now(),
+		-- A magma egg (Magma Rain) hatches Molten.
+		variant = variant,
 	})
 	if not given then
 		data.Stats.EggsClaimed += 1
@@ -204,25 +209,26 @@ function InventoryService.GetIncome(player: Player): number
 	return if data then incomeOf(player, data) else 0
 end
 
--- Hatches every egg of the player's that is ready. Returns whether any did.
-local function hatchReady(player: Player, time: number): boolean
+-- Opens one of the player's ready eggs (decided: hatching is manual; the Open button in the Growing Eggs panel, or
+-- the Open prompt at the egg in their pen) and hatches it. Returns the pet, or nil and why not (Hatchery.open).
+local function openEgg(player: Player, uid: string, quiet: boolean?)
 	local data = DataService.GetData(player)
 	if data == nil then
-		return false
+		return nil, "NoEgg"
 	end
-	local hatched = false
-	for _, entry in Hatchery.ready(data, time) do
-		local pet = Hatchery.hatch(data, entry, time, HttpService:GenerateGUID(false), rng:NextNumber())
-		if pet then
-			hatched = true
-			PlotService.Hatched(player, entry.uid, time)
-			Net.PetHatched:FireClient(player, pet)
-		end
-	end
-	if hatched then
+	local time = now()
+	local pet, reason = Hatchery.open(data, uid, time, HttpService:GenerateGUID(false), rng:NextNumber())
+	if pet then
+		PlotService.Hatched(player, uid, time)
+		Net.PetHatched:FireClient(player, pet)
 		changed(player)
+		sendDollars(player, data)
+	elseif not quiet and reason == "TooManyPets" then
+		notice(player, `You have too many pets ({Tuning.MAX_PETS}): sell one to open this egg`, WARN)
+	elseif not quiet and reason == "NotReady" then
+		notice(player, "This egg is still growing", WARN)
 	end
-	return hatched
+	return pet, reason
 end
 
 -- When a new cycle has started, bank the closure that just ended for everyone in the server.
@@ -291,7 +297,7 @@ local function onPlaceEgg(player: Player, eggUid: unknown, x: unknown, z: unknow
 	local entry, reason = Hatchery.place(data, eggUid :: string, inward, along, now())
 	if entry then
 		local about = EggModels.describe(entry.kind)
-		notice(player, `{if about then about.name else "Egg"} is hatching!`, GOOD)
+		notice(player, `{if about then about.name else "Egg"} is growing!`, GOOD)
 		changed(player)
 	elseif reason == "Full" then
 		notice(
@@ -303,6 +309,14 @@ local function onPlaceEgg(player: Player, eggUid: unknown, x: unknown, z: unknow
 		notice(player, "No room for an egg here: try another spot", WARN)
 	end
 	InventoryService.Push(player)
+end
+
+-- The player pressed Open on a ready egg in the Growing Eggs panel.
+local function onOpenEgg(player: Player, eggUid: unknown)
+	if not isUid(eggUid) or forRequest(player) == nil then
+		return
+	end
+	openEgg(player, eggUid :: string)
 end
 
 local function onSetInPen(player: Player, petUid: unknown, inPen: unknown)
@@ -413,9 +427,12 @@ function InventoryService.Init()
 	Net.SellPet.OnServerEvent:Connect(onSellPet)
 	Net.RidePet.OnServerEvent:Connect(onRidePet)
 	PlotService.OnUpgradePressed(onUpgrade)
+	Net.OpenEgg.OnServerEvent:Connect(onOpenEgg)
+	PlotService.OnOpenPressed(function(player: Player, uid: string)
+		openEgg(player, uid)
+	end)
 	DataService.OnLoaded(function(player, data)
-		-- Eggs that finished while the player was away hatch straight away.
-		hatchReady(player, now())
+		-- Eggs that finished while the player was away wait, ready to open.
 		changed(player)
 		sendDollars(player, data)
 	end)
@@ -430,27 +447,49 @@ function InventoryService.Start()
 	while true do
 		local time = now()
 		bankClosure(time)
-		for _, player in Players:GetPlayers() do
-			hatchReady(player, time)
-		end
 		payIncome(math.clamp(time - last, 0, 5))
 		last = time
 		task.wait(TICK)
 	end
 end
 
--- For the admin panel: finishes every egg hatching in the player's pen now. Returns how many hatched.
+-- Finishes growing the player's growing eggs, or the one with `uid` (Skip Growth, and the admin panel), so they are
+-- ready to open. Returns how many it finished.
+function InventoryService.FinishGrowing(player: Player, uid: string?): number
+	local data = DataService.GetData(player)
+	if data == nil then
+		return 0
+	end
+	local count = Hatchery.finishGrowing(data, now(), uid)
+	if count > 0 then
+		changed(player)
+	end
+	return count
+end
+
+-- Seconds of growth left on the player's growing eggs added up, or on the one with `uid`: what Skip Growth costs is
+-- worked out from it (Config/Shop).
+function InventoryService.GrowthLeft(player: Player, uid: string?): number
+	local data = DataService.GetData(player)
+	return if data then Hatchery.growthLeft(data, now(), uid) else 0
+end
+
+-- For the admin panel: finishes every egg growing in the player's pen and opens every ready one. Returns how many
+-- hatched.
 function InventoryService.FinishHatching(player: Player): number
 	local data = DataService.GetData(player)
 	if data == nil then
 		return 0
 	end
-	local count = #data.Hatching
-	for _, entry in data.Hatching do
-		entry.bonus += 1e7
+	Hatchery.finishGrowing(data, now())
+	local count = 0
+	for _, entry in table.clone(data.Hatching) do
+		if openEgg(player, entry.uid, true) then
+			count += 1
+		end
 	end
-	hatchReady(player, now())
-	return count - #data.Hatching
+	changed(player)
+	return count
 end
 
 return InventoryService

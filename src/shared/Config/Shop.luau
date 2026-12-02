@@ -18,6 +18,10 @@ export type Grant =
 	| { kind: "Revives", amount: number }
 	| { kind: "Pack", packId: string }
 	| { kind: "OfflineTriple" }
+	-- Golem Eggs (Config/GolemEgg): `count` of them, opened at once.
+	| { kind: "GolemEggs", count: number }
+	-- Skip Growth: finishes the egg (or eggs) the player asked to skip (ShopService remembers which).
+	| { kind: "SkipGrowth" }
 
 -- "Claim x3" on the Welcome Back popup (Logic/Offline): pays a player's offline earnings three times over instead of
 -- once. A developer product, like the rest, but never shown in the shop itself.
@@ -101,6 +105,7 @@ export type Pack = {
 }
 
 local Economy = require(script.Parent.Economy)
+local GolemEgg = require(script.Parent.GolemEgg)
 local Sticks = require(script.Parent.Sticks)
 local Zones = require(script.Parent.Zones)
 
@@ -413,6 +418,16 @@ function Shop.rewardForProductId(productId: number): (Grant?, string?)
 	if Shop.OfflineTriple.productId == productId then
 		return { kind = "OfflineTriple" }, Shop.OfflineTriple.id
 	end
+	for _, bundle in GolemEgg.bundles do
+		if bundle.productId == productId then
+			return { kind = "GolemEggs", count = bundle.count }, bundle.id
+		end
+	end
+	for _, step in Shop.SkipGrowthSteps do
+		if step.productId == productId then
+			return { kind = "SkipGrowth" }, Shop.GROW_ALL_ID
+		end
+	end
 	return nil, nil
 end
 
@@ -476,6 +491,55 @@ end
 -- times the doubling multiplier.
 function Shop.maxStamina(baseStamina: number, bonus: number, multiplier: number): number
 	return (baseStamina + bonus) * multiplier
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Skip Growth (decided): Grow All, in the Growing Eggs panel's header, finishes every growing egg; Skip, on one egg's
+-- row, finishes that egg. The price follows the time left (decided): Grow All adds up the time left on every growing
+-- egg, Skip uses that one egg's, counted at normal speed (proposed: the runway closure's 30x is not predicted).
+-- Robux = 29 x (hours left)^0.764 (proposed, from the owner's examples: about 29 for 1 hour, 79 for 3.5 hours, about
+-- 329 for 24 hours), rounded to the nearest price step. Each step is its own developer product (Roblox products have
+-- fixed prices), and both buttons use the same ones.
+
+-- The id the client sends to buy Grow All, and the start of the id for Skip on one egg ("Skip:" and the egg's uid).
+Shop.GROW_ALL_ID = "GrowAll"
+Shop.SKIP_PREFIX = "Skip:"
+
+Shop.SKIP_GROWTH_BASE = 29
+Shop.SKIP_GROWTH_POWER = 0.764
+
+export type SkipGrowthStep = { robux: number, productId: number }
+
+-- The price steps (decided: bigger steps above 300 Robux): every 10 up to 299 (9, 19 ... 299), then every 50 (349,
+-- 399 ... 999). 999 is the top price (about 100 hours left) (proposed).
+local skipGrowthSteps: { SkipGrowthStep } = {}
+for robux = 9, 299, 10 do
+	table.insert(skipGrowthSteps, { robux = robux, productId = 0 })
+end
+for robux = 349, 999, 50 do
+	table.insert(skipGrowthSteps, { robux = robux, productId = 0 })
+end
+Shop.SkipGrowthSteps = skipGrowthSteps
+
+-- The price step for skipping `secondsLeft` of growth, or nil when there is nothing to skip.
+function Shop.skipGrowthStep(secondsLeft: number): SkipGrowthStep?
+	if secondsLeft <= 0 then
+		return nil
+	end
+	local robux = Shop.SKIP_GROWTH_BASE * (secondsLeft / 3600) ^ Shop.SKIP_GROWTH_POWER
+	local best = skipGrowthSteps[1]
+	for _, step in skipGrowthSteps do
+		if math.abs(step.robux - robux) < math.abs(best.robux - robux) then
+			best = step
+		end
+	end
+	return best
+end
+
+-- What skipping `secondsLeft` of growth costs in Robux (0 when there is nothing to skip).
+function Shop.skipGrowthPrice(secondsLeft: number): number
+	local step = Shop.skipGrowthStep(secondsLeft)
+	return if step then step.robux else 0
 end
 
 return Shop

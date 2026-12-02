@@ -16,7 +16,8 @@ return function(harness)
 
 	describe("Rarities", function()
 		it("has info for every rarity, in order", function()
-			expect.equal(#Rarities.Order, 8)
+			expect.equal(#Rarities.Order, 9)
+			expect.equal(Rarities.Order[9], "Divine", "Divine, the rarest (decided 29 Nov 2026)")
 			for index, rarity in Rarities.Order do
 				local info = Rarities.Info[rarity]
 				expect.truthy(info, rarity)
@@ -41,18 +42,15 @@ return function(harness)
 			local common = Rarities.Info.Common.rollSpeed
 			-- 27 studs a second (half as fast again as the first pass), 30% faster, then 25% faster again.
 			expect.equal(common, 44, "27 x 1.3 x 1.25")
-			local expected = { 44, 50, 56, 63, 69, 75, 81, 88 }
+			local expected = { 44, 50, 56, 63, 69, 75, 81, 88, 94 }
 			for index, rarity in Rarities.Order do
 				expect.equal(Rarities.Info[rarity].rollSpeed, expected[index], rarity)
 			end
-			expect.equal(
-				Rarities.Info[Rarities.Order[#Rarities.Order]].rollSpeed,
-				common * 2,
-				"the rarest: twice as fast"
-			)
+			-- The rarest on the runway (Eternal) twice as fast; Divine, which no runway egg has yet, one step more.
+			expect.equal(Rarities.Info.Eternal.rollSpeed, common * 2, "the rarest on the runway: twice as fast")
 			for _, rarity in Rarities.Order do
 				local speed = Rarities.Info[rarity].rollSpeed
-				expect.truthy(speed >= common and speed <= common * 2, rarity)
+				expect.truthy(speed >= common and (speed <= common * 2 or rarity == "Divine"), rarity)
 				-- The same in every zone: all Mythic eggs roll at one speed.
 				for _, zone in Zones.List do
 					local spec = EggSpec.get(zone.id, rarity)
@@ -81,10 +79,10 @@ return function(harness)
 			expect.equal(Economy.PET_MIN_OVER_EGG, 1.1)
 			-- The Common egg speed before the eggs were made 25% faster (24 Nov 2026): 35, up to 70 for an Eternal.
 			expect.equal(Rarities.rollSpeedOf(1, Economy.PET_EGG_BASE_SPEED), 35)
-			expect.equal(Rarities.rollSpeedOf(#Rarities.Order, Economy.PET_EGG_BASE_SPEED), 70)
+			expect.equal(Rarities.rollSpeedOf(Rarities.RUNWAY_TOP_ORDER, Economy.PET_EGG_BASE_SPEED), 70)
 			-- On top of that: Mythic pets 50% faster, Secret 75%, Eternal 100%; and always at least 10% faster than an
 			-- egg of its rarity rolls now.
-			local boost = { Mythic = 1.5, Secret = 1.75, Eternal = 2 }
+			local boost = { Mythic = 1.5, Secret = 1.75, Eternal = 2, Divine = 2.25 }
 			for index, rarity in Rarities.Order do
 				local egg = Rarities.rollSpeedOf(index, Economy.PET_EGG_BASE_SPEED)
 				local floor = math.round(Rarities.Info[rarity].rollSpeed * 1.1)
@@ -495,6 +493,43 @@ return function(harness)
 			Shop.ProductsById.Dollars2.productId = 0
 		end)
 
+		it("prices Skip Growth by the time left, in the owner's steps", function()
+			-- The owner's examples and the table in docs/REQUEST.md.
+			local hour = 3600
+			local cases = {
+				{ 0.25, 9 },
+				{ 0.5, 19 },
+				{ 1, 29 },
+				{ 2, 49 },
+				{ 3, 69 },
+				{ 3.5, 79 },
+				{ 6, 119 },
+				{ 12, 189 },
+				{ 24, 349 },
+				{ 48, 549 },
+				{ 72, 749 },
+			}
+			for _, case in cases do
+				expect.equal(Shop.skipGrowthPrice(case[1] * hour), case[2], `{case[1]} hours`)
+			end
+			expect.equal(Shop.skipGrowthPrice(1), 9, "never less than the first step")
+			expect.equal(Shop.skipGrowthPrice(1000 * hour), 999, "999 at the top")
+			expect.equal(Shop.skipGrowthPrice(0), 0, "nothing to skip")
+			-- Every 10 up to 299, then every 50 up to 999.
+			expect.equal(#Shop.SkipGrowthSteps, 30 + 14)
+			for _, step in Shop.SkipGrowthSteps do
+				expect.equal(step.robux % 10, 9)
+				expect.truthy(step.robux <= 299 or (step.robux - 299) % 50 == 0, step.robux)
+			end
+
+			-- Every step is a developer product of its own, all paying for Skip Growth.
+			Shop.SkipGrowthSteps[4].productId = 558
+			local reward, itemId = Shop.rewardForProductId(558)
+			expect.equal(reward.kind, "SkipGrowth")
+			expect.equal(itemId, Shop.GROW_ALL_ID)
+			Shop.SkipGrowthSteps[4].productId = 0
+		end)
+
 		it("works out Max Stamina from the base, the bonus bought, and the doublings", function()
 			expect.equal(Shop.maxStamina(100, 0, 1), 100)
 			expect.equal(Shop.maxStamina(100, 500, 1), 600)
@@ -544,6 +579,71 @@ return function(harness)
 			expect.equal(values.ShowMyPets, true)
 			expect.equal(values.Junk, nil)
 			expect.equal(Settings.withDefaults(nil).Vibration, true)
+		end)
+
+		it("keeps Performance Mode apart for phones and tablets (on at first) and computers (off at first)", function()
+			-- Decided 30 Nov 2026.
+			local touchKey, computerKey = Settings.performanceKey("Touch"), Settings.performanceKey("Computer")
+			expect.truthy(touchKey ~= computerKey, "one setting for each kind of device")
+			expect.equal(Settings.ByKey[touchKey].device, "Touch")
+			expect.equal(Settings.ByKey[touchKey].default, true)
+			expect.equal(Settings.ByKey[computerKey].device, "Computer")
+			expect.equal(Settings.ByKey[computerKey].default, false)
+			expect.equal(
+				Settings.ByKey[touchKey].label,
+				Settings.ByKey[computerKey].label,
+				"the same switch to the player"
+			)
+			-- Each device shows only its own.
+			local function keys(device)
+				local found = {}
+				for _, setting in Settings.inSection("Graphics", device) do
+					table.insert(found, setting.key)
+				end
+				return found
+			end
+			expect.equal(#keys("Touch"), 1)
+			expect.equal(keys("Touch")[1], touchKey)
+			expect.equal(#keys("Computer"), 1)
+			expect.equal(keys("Computer")[1], computerKey)
+			-- Settings for every device show on both.
+			expect.equal(#Settings.inSection("Audio", "Touch"), #Settings.inSection("Audio"))
+			expect.equal(Settings.sanitize(touchKey, false), false)
+		end)
+	end)
+
+	describe("Performance", function()
+		local Performance = harness.load("src/shared/Config/Performance")
+
+		it("draws eggs out to just past the fog, and puts them away a little further out", function()
+			expect.equal(Performance.eggDrawDistance(650), 650 + Performance.EGG_DRAW_MARGIN)
+			expect.equal(Performance.eggHideDistance(650), 650 + Performance.EGG_HIDE_MARGIN)
+			expect.truthy(Performance.EGG_HIDE_MARGIN > Performance.EGG_DRAW_MARGIN, "put away further out")
+			-- Never further than about what a device loads of the map, never nearer than EGG_DRAW_MIN.
+			expect.equal(Performance.eggDrawDistance(100000), Performance.EGG_DRAW_MAX)
+			expect.equal(Performance.eggDrawDistance(10), Performance.EGG_DRAW_MIN)
+			expect.truthy(Performance.eggHideDistance(100000) > Performance.EGG_DRAW_MAX)
+			expect.truthy(Performance.EGG_DRAW_MAX <= 1024 + 100, "about the 1024-stud streaming radius")
+		end)
+
+		it("lets only parts big enough to notice cast shadows", function()
+			-- Studs, trims, floor tiles, pebbles: none.
+			expect.falsy(Performance.castsShadow(1, 0.4, 1), "a stud")
+			expect.falsy(Performance.castsShadow(8, 0.4, 8), "a floor tile")
+			expect.falsy(Performance.castsShadow(3, 3, 3), "a pebble")
+			expect.falsy(Performance.castsShadow(0.6, 30, 0.6), "a thin pole")
+			-- Big blocks, roofs and wide slabs: yes.
+			expect.truthy(Performance.castsShadow(4, 4, 4), "a block")
+			expect.truthy(Performance.castsShadow(20, 60, 12), "a wall")
+			expect.truthy(Performance.castsShadow(14, 0.5, 14), "a roof")
+			expect.truthy(Performance.castsShadow(2, 40, 2), "a tree trunk")
+		end)
+
+		it("thins what Performance Mode draws without turning anything off entirely", function()
+			for name, value in Performance.MODE do
+				expect.truthy(value > 0 and value < 1, name)
+			end
+			expect.equal(Performance.SUN_STEP > 0 and Performance.SUN_STEP <= 0.1, true, "small sun steps")
 		end)
 	end)
 end

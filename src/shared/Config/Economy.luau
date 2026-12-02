@@ -21,6 +21,8 @@ Economy.RARITY_INCOME = {
 	Mythic = 10,
 	Secret = 16,
 	Eternal = 25,
+	-- Divine (29 Nov 2026; proposed): the step up from Eternal is about the one from Secret to Eternal.
+	Divine = 40,
 }
 Economy.ZONE_SCALE = 10
 
@@ -56,7 +58,7 @@ Economy.VARIANTS = {
 -- 24 Nov 2026: 10% faster), up to 298 for a Prehistoric Eternal (PetWorth.mountSpeed).
 Economy.PET_EGG_BASE_SPEED = 27 * 1.3
 Economy.PET_SPEED_OVER_EGG = 1.2
-Economy.PET_SPEED_BOOST = { Mythic = 1.5, Secret = 1.75, Eternal = 2 } :: { [string]: number }
+Economy.PET_SPEED_BOOST = { Mythic = 1.5, Secret = 1.75, Eternal = 2, Divine = 2.25 } :: { [string]: number }
 Economy.PET_MIN_OVER_EGG = 1.1
 Economy.PET_ZONE_SPEEDUP = 1.1
 Economy.MOUNT_SPEED = {} :: { [string]: number }

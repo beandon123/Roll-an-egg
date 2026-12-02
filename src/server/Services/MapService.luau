@@ -17,7 +17,9 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local AdminTools = require(Shared.Config.AdminTools)
+local Index = require(Shared.Config.Index)
 local Obstacles = require(Shared.Obstacles)
+local Performance = require(Shared.Config.Performance)
 local Plots = require(Shared.Plots)
 local Runway = require(Shared.Runway)
 local Tuning = require(Shared.Config.Tuning)
@@ -26,6 +28,7 @@ local Zones = require(Shared.Config.Zones)
 
 local Build = require(script.Parent.Parent.Map.Build)
 local Cliffs = require(script.Parent.Parent.Map.Cliffs)
+local IndexScenes = require(script.Parent.Parent.Map.IndexScenes)
 local Scenery = require(script.Parent.Parent.Map.Scenery)
 local Stations = require(script.Parent.Parent.Map.Stations)
 
@@ -245,6 +248,20 @@ local function setUpSky()
 	grade.Parent = Lighting
 end
 
+-- Only parts big enough for their shadow to be noticed cast one (Config/Performance.castsShadow; decided 30 Nov
+-- 2026: nine parts in ten cast a shadow, studs and floor tiles included, and every device drew them all whenever the
+-- sun moved).
+local function trimShadows(map: Instance)
+	for _, part in map:GetDescendants() do
+		if part:IsA("BasePart") and part.CastShadow then
+			local size = part.Size
+			if not Performance.castsShadow(size.X, size.Y, size.Z) then
+				part.CastShadow = false
+			end
+		end
+	end
+end
+
 -- Sends characters that have fallen out of the world back to the hub.
 local function watchForFalls()
 	while true do
@@ -279,14 +296,36 @@ function MapService.Init()
 	-- No end cliff: the runway never ends, so the last zone goes on past it (see Shared/Runway).
 	Scenery.buildRepeats(map, lastZone)
 	buildObstacles(map)
+	trimShadows(map)
 
 	map.Parent = Workspace
+	-- Little scenes of each zone for the Index's cards (Map/IndexScenes), only while they show 3D views: they show
+	-- painted pictures (decided 1 Dec 2026), and the views are shelved.
+	if Index.PICTURES == "Views" then
+		IndexScenes.buildAll()
+	end
 
 	Players.RespawnTime = Tuning.RESPAWN_TIME
 	setUpSky()
 end
 
 function MapService.Start()
+	-- Once every service has built its part of the map (the plots, the leaderboards), only the big parts of those
+	-- cast shadows too, and so do the parts added later (a pen rebuilt for its next level), once they are finished.
+	local map = Workspace:FindFirstChild("Map")
+	if map then
+		trimShadows(map)
+		map.DescendantAdded:Connect(function(descendant)
+			if descendant:IsA("BasePart") then
+				task.defer(function()
+					local size = descendant.Size
+					if descendant.CastShadow and not Performance.castsShadow(size.X, size.Y, size.Z) then
+						descendant.CastShadow = false
+					end
+				end)
+			end
+		end)
+	end
 	watchForFalls()
 end
 

@@ -40,6 +40,18 @@
 -- one it rolls into, ridden or not; its rider is neither slowed nor loses stamina. A pet tramples the obstacles around
 -- its size or smaller the same way, but not bigger ones (decided 27 Nov 2026; Shared/Obstacles.petTramples).
 --
+-- Server events (decided 1 Dec 2026; Config/Events):
+--   * The Titan Egg: one egg of 50 million kg or more (a Titan egg: Shared/EggSpec) lands at the start of a zone and
+--     rolls down it lap after lap, until someone claims it or the runway closes (startTitan). Any Titan egg tramples
+--     whoever is in its way: an egg it catches up with is flattened (it cracks; a rider on it is knocked off), and
+--     anyone on a pet it rolls into is knocked off their pet.
+--   * Magma Rain: meteors fall on the runway now and then (setMagmaRain), each aimed near someone riding or at an egg
+--     nobody is riding, with a marker where it will land a few seconds before. Where it lands, it knocks everyone
+--     riding an egg or a pet off it, and an egg nobody was riding may turn into a magma egg (the Molten mutation, which
+--     its pet hatches with). A lineup egg stays magma lap after lap until the runway closes.
+-- Someone knocked off an egg (a "Knocked" or "Trampled" ride end) is thrown off it like a rider out of stamina, but
+-- loses no stamina; their device throws them into a leap, so they can still land on another egg.
+--
 -- This module holds the rules only. It never touches players, parts, or remotes: RunwayService feeds it the
 -- clock and player requests, then turns the events it emits into remotes and saved data. Keeping it free of
 -- Roblox objects means the whole rulebook is covered by tests that run outside Studio (see tests/).
@@ -51,6 +63,7 @@ local Shared = ReplicatedStorage.Shared
 
 local EggMotion = require(Shared.EggMotion)
 local EggSpec = require(Shared.EggSpec)
+local Events = require(Shared.Config.Events)
 local Obstacles = require(Shared.Obstacles)
 local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
@@ -91,6 +104,8 @@ export type Egg = {
 	crackAt: number?,
 	-- Its slow-downs from running into things (Shared/EggMotion), if it has had any.
 	slow: EggMotion.Slow?,
+	-- Its mutation, which its pet hatches with: "Molten" once a meteor has turned it into a magma egg; nil for none.
+	variant: string?,
 }
 
 export type Ride = {
@@ -120,11 +135,34 @@ export type Slot = {
 	nextLaunch: number,
 	-- Seconds from the chute to the fade line.
 	lapTime: number,
-	-- Added when an Egg Avalanche started mid-cycle; dropped again if it stops.
-	extra: boolean?,
 	-- Whether it has left the start yet today (a Secret or rarer egg is announced on its first lap only).
 	launched: boolean?,
+	-- Its mutation once a meteor has turned it into a magma egg ("Molten"): it stays one lap after lap.
+	variant: string?,
 }
+
+-- The Titan Egg event's egg (startTitan): which egg it is, the egg on the runway now (nil between laps), when it may
+-- land again (after cracking or going over the edge), who claimed it, and whether the event is over (the runway closed
+-- or an admin stopped it), after which it lands no more.
+export type Titan = {
+	-- Which of the Titan eggs on now it is (several can be: decided 1 Dec 2026, from the admin panel).
+	titanId: number,
+	zone: number,
+	rarity: string,
+	kind: string,
+	kg: number,
+	eggId: number?,
+	lastEggId: number?,
+	nextLaunch: number?,
+	claimedBy: number?,
+	over: boolean,
+}
+
+-- A meteor of Magma Rain: where it lands (`lateral` across the runway, `z` down it), when, and how far it hits.
+export type Meteor = { id: number, lateral: number, z: number, landAt: number, radius: number }
+
+-- Where a player is, for Magma Rain's meteors (setWatchers).
+export type Watcher = { id: number, lateral: number, z: number }
 
 export type Rider = {
 	id: number,
@@ -151,6 +189,9 @@ export type Rider = {
 	-- When their pet last ran into each obstacle, by id, so one hit counts once (the rider's report and the server's
 	-- own check may both see it).
 	petHits: { [number]: number },
+	-- Where the server last saw their pet (checkPet), and when: a Titan egg or a meteor knocks them off it there.
+	petSpot: PetSpot?,
+	petSpotAt: number,
 }
 
 -- Where a pet rider is, as the server sees it, for checking pet hits: across the runway (`lateral`) and down it
@@ -158,8 +199,9 @@ export type Rider = {
 -- (`bulk`, Shared/Obstacles.petBulk: it tramples obstacles around its size or smaller).
 export type PetSpot = { lateral: number, z: number, reachX: number, reachZ: number, speed: number, bulk: number? }
 
--- Why a ride ended. (ThrownOff: ran out of stamina. FellOff: steered over the edge at a gap.)
-export type RideEndReason = "Dismount" | "ThrownOff" | "FellOff" | "Died" | "Left"
+-- Why a ride ended. (ThrownOff: ran out of stamina. FellOff: steered over the edge at a gap. Knocked: a meteor landed
+-- on them. Trampled: a Titan egg rolled over them, flattening their egg.)
+export type RideEndReason = "Dismount" | "ThrownOff" | "FellOff" | "Died" | "Left" | "Knocked" | "Trampled"
 -- Why an egg left the runway. "Claimed" is a claimed egg disappearing when its owner gets off; "Fell", one that
 -- went over the edge with its rider.
 export type EggRemoveReason = "Faded" | "Cracked" | "Claimed" | "Closure" | "Fell"
@@ -182,11 +224,13 @@ export type SerializedEgg = {
 	bounceTime: number?,
 	-- Its slow-downs, if it has had any (Shared/EggMotion).
 	slow: EggMotion.Slow?,
+	-- Its mutation ("Molten": a magma egg), or nil.
+	variant: string?,
 }
 
 -- An egg that cracked, waiting to appear at the start of its zone again (mid-cycle eggs;
 -- lineup eggs just leave the start again sooner).
-type Respawn = { zone: number, rarity: string, kind: string, kg: number, at: number }
+type Respawn = { zone: number, rarity: string, kind: string, kg: number, at: number, variant: string? }
 
 export type Event =
 	-- `announce`: put the on-screen message for a Secret or rarer egg up (each mid-cycle drop, and a lineup egg's
@@ -245,9 +289,38 @@ export type Event =
 	| { type: "EdgeHit", rider: number, id: number, lateral: number, time: number }
 	-- The egg ran into something and slows down for a moment.
 	| { type: "EggSlowed", id: number, slow: EggMotion.Slow }
-	| { type: "Claimed", rider: number, id: number, zone: number, rarity: string, kind: string, kg: number }
+	| {
+		type: "Claimed",
+		rider: number,
+		id: number,
+		zone: number,
+		rarity: string,
+		kind: string,
+		kg: number,
+		variant: string?,
+		titan: boolean,
+	}
 	-- The rider's pet ran their stamina out and bucked them off.
 	| { type: "PetBucked", rider: number }
+	-- A Titan egg or a meteor knocked the rider off their pet (`by`: "Titan" or "Meteor").
+	| { type: "PetKnocked", rider: number, by: string }
+	-- The Titan Egg event's egg landed (`first`: the event's first landing, rather than coming round again).
+	| {
+		type: "TitanLanded",
+		titanId: number,
+		id: number,
+		zone: number,
+		rarity: string,
+		kind: string,
+		kg: number,
+		first: boolean,
+	}
+	-- Someone claimed the Titan Egg event's egg.
+	| { type: "TitanClaimed", titanId: number, rider: number, zone: number, rarity: string, kind: string, kg: number }
+	-- A meteor will land at `meteor` (Magma Rain): every device shows its marker and its fall.
+	| { type: "MeteorFalling", meteor: Meteor }
+	-- An egg nobody was riding turned into a magma egg (`variant`: "Molten").
+	| { type: "EggMutated", id: number, variant: string }
 
 local RunwaySim = {}
 RunwaySim.__index = RunwaySim
@@ -271,11 +344,21 @@ export type RunwaySim = typeof(setmetatable(
 		startEggGap: number,
 		respawns: { Respawn },
 		phase: Phase,
-		spawnRateMultiplier: number,
 		-- Server luck (1 = normal): rarer eggs drop more often. See Shared/LuckBoost.
 		luck: number,
 		-- Obstacles someone ran into that are not back yet: when each was hit, by its original's id.
 		knocked: Obstacles.Knocked,
+		-- The Titan Egg event's egg, while the event is on.
+		-- The Titan Egg event's eggs on now (startTitan), by titanId: several can be on at once.
+		titans: { [number]: Titan },
+		nextTitanId: number,
+		-- Magma Rain: whether it is raining meteors, when the next one is due, and those still falling, by id.
+		magma: boolean,
+		nextMeteorAt: number?,
+		meteors: { [number]: Meteor },
+		-- Where every player is (setWatchers): meteors fall near them.
+		watchers: { Watcher },
+		nextMeteorId: number,
 		events: { Event },
 	},
 	RunwaySim
@@ -301,9 +384,15 @@ function RunwaySim.new(random: () -> number, obstacles: typeof(Obstacles)?, weig
 		startEggGap = Tuning.START_EGG_GAP,
 		respawns = {},
 		phase = "Open" :: Phase,
-		spawnRateMultiplier = 1,
 		luck = 1,
 		knocked = {},
+		titans = {},
+		nextTitanId = 0,
+		magma = false,
+		nextMeteorAt = nil,
+		meteors = {},
+		watchers = {},
+		nextMeteorId = 0,
 		events = {},
 	}, RunwaySim)
 	return self
@@ -338,6 +427,7 @@ local function serialize(egg: Egg): SerializedEgg
 		owner = egg.ownerId,
 		bounceTime = egg.bounceTime,
 		slow = egg.slow,
+		variant = egg.variant,
 	}
 end
 
@@ -384,6 +474,13 @@ end
 
 function RunwaySim._removeEgg(self: RunwaySim, egg: Egg, reason: EggRemoveReason, by: number?)
 	self.eggs[egg.id] = nil
+	for _, titan in self.titans do
+		if titan.eggId == egg.id then
+			-- Between laps: it lands at the start of its zone again (startTitan), unless the event is over.
+			titan.eggId = nil
+			titan.lastEggId = egg.id
+		end
+	end
 	self:_emit({ type = "EggRemoved", id = egg.id, reason = reason, by = by })
 end
 
@@ -392,7 +489,7 @@ end
 export type Placement = { z: number?, lateral: number? }
 
 -- Puts an egg weighing `kg` on the ground at the start of its zone, leaving at `spawnTime`, or where `placement`
--- says. `slot` is the lineup slot it comes from, if any.
+-- says. `slot` is the lineup slot it comes from, if any; `variant` its mutation ("Molten": a magma egg), if any.
 function RunwaySim._launch(
 	self: RunwaySim,
 	zoneId: number,
@@ -402,7 +499,8 @@ function RunwaySim._launch(
 	spawnTime: number,
 	wild: boolean,
 	placement: Placement?,
-	slot: Slot?
+	slot: Slot?,
+	variant: string?
 ): Egg?
 	local spec = EggSpec.get(zoneId, rarity, kg)
 	if spec == nil then
@@ -445,10 +543,11 @@ function RunwaySim._launch(
 		bounceTime = nil,
 		crackAt = nil,
 		slow = nil,
+		variant = variant,
 	}
 	self:_setPath(egg, lateral, startZ)
 	self.eggs[egg.id] = egg
-	if placement == nil then
+	if placement == nil and not spec.titan then
 		self.lastStartLaunch[zoneId] = math.max(self.lastStartLaunch[zoneId] or -math.huge, spawnTime)
 	end
 	local firstLap = slot == nil or not slot.launched
@@ -459,7 +558,8 @@ function RunwaySim._launch(
 		type = "EggSpawned",
 		egg = serialize(egg),
 		wild = wild,
-		announce = firstLap and Rarities.Info[rarity].announce,
+		-- (A Titan egg has an announcement of its own.)
+		announce = firstLap and Rarities.Info[rarity].announce and not spec.titan,
 	})
 	return egg
 end
@@ -502,27 +602,16 @@ local function lapTimeOf(zoneId: number, spec: EggSpec.Spec): number
 	return (Runway.fadeZ(zoneId) - spec.startZ) / spec.rollSpeed
 end
 
--- How many eggs a zone's lineup holds at the current egg rate (EggSpec.lineupSize at the usual rate).
-local function lineupSize(zoneId: number, rate: number): number
-	local usual = EggSpec.lineupSize(zoneId)
-	if usual == 0 then
-		return 0
-	end
-	return math.max(1, math.round(usual * rate))
-end
-
--- Rolls `count` lineup eggs for a zone, leaving the chute EggSpec.lineupGap seconds apart (less while eggs drop
--- faster) from `firstLaunch`.
+-- Rolls `count` lineup eggs for a zone, leaving the chute EggSpec.lineupGap seconds apart from `firstLaunch`.
 function RunwaySim._rollSlots(
 	self: RunwaySim,
 	zoneId: number,
 	count: number,
 	firstLaunch: number,
-	extra: boolean,
 	into: { Slot },
 	rolled: { any }
 )
-	local gap = EggSpec.lineupGap(zoneId, self.spawnRateMultiplier)
+	local gap = EggSpec.lineupGap(zoneId)
 	for index = 1, count do
 		local rarity = EggSpec.rollRarity(zoneId, self.random(), self.luck)
 		local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
@@ -535,7 +624,6 @@ function RunwaySim._rollSlots(
 				kg = spec.kg,
 				nextLaunch = firstLaunch + (index - 1) * gap,
 				lapTime = lapTimeOf(zoneId, spec),
-				extra = if extra then true else nil,
 			})
 			table.insert(rolled, { zone = zoneId, rarity = rarity, kind = kind, kg = spec.kg })
 		end
@@ -577,7 +665,7 @@ function RunwaySim._rollLineup(self: RunwaySim, now: number)
 	local rolled = {}
 	for zoneId = 1, #Zones.List do
 		local first = #lineup + 1
-		self:_rollSlots(zoneId, lineupSize(zoneId, self.spawnRateMultiplier), now, false, lineup, rolled)
+		self:_rollSlots(zoneId, EggSpec.lineupSize(zoneId), now, lineup, rolled)
 		self:_rollSunriseRares(zoneId, lineup, rolled, first)
 	end
 	self.lineup = lineup
@@ -601,49 +689,11 @@ function RunwaySim._rollDaytimeRares(self: RunwaySim, now: number)
 	end
 end
 
--- Sets how many eggs drop, as a multiple of the usual (2 during an Egg Avalanche). Started mid-cycle, every zone's
--- lineup grows at once, the new eggs leaving the chute from now; stopped, those extra eggs stop coming back (the
--- ones already rolling finish their lap).
-function RunwaySim.setEggRate(self: RunwaySim, multiplier: number, now: number)
-	multiplier = if multiplier == multiplier then math.clamp(multiplier, 1, 10) else 1
-	if multiplier == self.spawnRateMultiplier then
-		return
-	end
-	self.spawnRateMultiplier = multiplier
-	self.nextWildAt = {}
-	local lineup = self.lineup
-	if lineup == nil or self.phase == "Closed" then
-		return
-	end
-	-- Drop the extras of an earlier Avalanche, then add what this rate needs beyond the sunrise lineup.
-	for index = #lineup, 1, -1 do
-		if lineup[index].extra then
-			table.remove(lineup, index)
-		end
-	end
-	local rolled = {}
-	for zoneId = 1, #Zones.List do
-		local have = 0
-		for _, slot in lineup do
-			if slot.zone == zoneId then
-				have += 1
-			end
-		end
-		local more = lineupSize(zoneId, multiplier) - have
-		if more > 0 then
-			self:_rollSlots(zoneId, more, now, true, lineup, rolled)
-		end
-	end
-	if #rolled > 0 then
-		self:_emit({ type = "LineupRolled", eggs = rolled })
-	end
-end
-
 -- The zone's mid-cycle eggs still on the runway.
 function RunwaySim._countWild(self: RunwaySim, zoneId: number): number
 	local count = 0
 	for _, egg in self.eggs do
-		if egg.zone == zoneId and egg.wild then
+		if egg.zone == zoneId and egg.wild and not egg.spec.titan then
 			count += 1
 		end
 	end
@@ -658,13 +708,24 @@ function RunwaySim._respawnSoon(self: RunwaySim, egg: Egg, now: number)
 	end
 	local at = now + Tuning.EGG_RESPAWN_DELAY
 	local slot = egg.slot
-	if slot and self.lineup and table.find(self.lineup, slot) then
+	local titan = self:_titanOf(egg.id, true)
+	if titan then
+		-- The Titan Egg event's egg lands again at the start of its zone.
+		titan.nextLaunch = at
+	elseif egg.spec.titan then
+		-- Any other Titan egg (an admin's) does not come back.
+		return
+	elseif slot and self.lineup and table.find(self.lineup, slot) then
 		slot.nextLaunch = math.min(slot.nextLaunch, at)
 	elseif slot == nil then
-		table.insert(
-			self.respawns,
-			{ zone = egg.zone, rarity = egg.rarity, kind = egg.kind, kg = egg.spec.kg, at = at }
-		)
+		table.insert(self.respawns, {
+			zone = egg.zone,
+			rarity = egg.rarity,
+			kind = egg.kind,
+			kg = egg.spec.kg,
+			at = at,
+			variant = egg.variant,
+		})
 	end
 end
 
@@ -695,8 +756,9 @@ function RunwaySim._leaveEgg(self: RunwaySim, egg: Egg, now: number, reason: Rid
 		return
 	end
 	self:_setPath(egg, egg.lateral, z)
-	-- Only running out of stamina cracks an egg: the rider lost their balance, so it bounces and cracks open.
-	local cracking = reason == "ThrownOff"
+	-- Running out of stamina cracks an egg (the rider lost their balance, so it bounces and cracks open), and so does a
+	-- Titan egg rolling over it. One a meteor knocked its rider off rolls on.
+	local cracking = reason == "ThrownOff" or reason == "Trampled"
 	if cracking then
 		egg.bounceTime = now
 		egg.crackAt = now + Tuning.CRACK_BOUNCE_TIME
@@ -757,6 +819,8 @@ function RunwaySim.addRider(self: RunwaySim, riderId: number, maxStamina: number
 		petDrain = Tuning.PET_RIDE_DRAIN,
 		petEmptyAt = math.huge,
 		petHits = {},
+		petSpot = nil,
+		petSpotAt = -math.huge,
 	}
 	self.riders[riderId] = rider
 	self:_setStamina(rider, maxStamina, now, self:_regenRate(rider))
@@ -837,7 +901,7 @@ function RunwaySim._endRide(self: RunwaySim, rider: Rider, now: number, reason: 
 	rider.ride = nil
 	self:_setStamina(rider, stamina, now, self:_regenRate(rider))
 
-	if reason == "ThrownOff" then
+	if reason == "ThrownOff" or reason == "Knocked" or reason == "Trampled" then
 		rider.stunnedUntil = now + Tuning.STUN_TIME
 	end
 	rider.lastLeaveTime = now
@@ -881,7 +945,23 @@ function RunwaySim._claim(self: RunwaySim, rider: Rider, ride: Ride, now: number
 		rarity = egg.rarity,
 		kind = egg.kind,
 		kg = egg.spec.kg,
+		variant = egg.variant,
+		titan = egg.spec.titan,
 	})
+	local titan = self:_titanOf(egg.id)
+	if titan and titan.claimedBy == nil then
+		-- This Titan egg is won: it lands no more.
+		titan.claimedBy = rider.id
+		self:_emit({
+			type = "TitanClaimed",
+			titanId = titan.titanId,
+			rider = rider.id,
+			zone = egg.zone,
+			rarity = egg.rarity,
+			kind = egg.kind,
+			kg = egg.spec.kg,
+		})
+	end
 end
 
 -- The egg slows down for `duration` seconds (Shared/EggMotion), on top of any slow-down it is already in.
@@ -1325,11 +1405,384 @@ function RunwaySim.checkPet(self: RunwaySim, riderId: number, spot: PetSpot, now
 	if rider == nil or not onPetNow(rider) then
 		return
 	end
+	-- Remembered for the Titan eggs and meteors (the next step).
+	rider.petSpot = spot
+	rider.petSpotAt = now
 	local obstacle =
 		self.obstacles.hitAt(spot.lateral, spot.z, spot.reachX, spot.reachZ, now, Tuning.HIT_BACKUP_INSET, self.knocked)
 	if obstacle and not petHitRecently(rider, obstacle, now) then
 		self:_petHit(rider, obstacle, now, spot.bulk)
 	end
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Server events: the Titan Egg and Magma Rain (decided 1 Dec 2026; Config/Events)
+
+-- How long the server's view of a pet rider is good for (checkPet refreshes it every step).
+local PET_SPOT_FRESH = 0.5
+
+-- Where a rider's pet is, if they are on it and the server saw it a moment ago.
+local function petSpotNow(rider: Rider, now: number): PetSpot?
+	local spot = rider.petSpot
+	if spot == nil or not onPetNow(rider) or now - rider.petSpotAt > PET_SPOT_FRESH then
+		return nil
+	end
+	return spot
+end
+
+-- How far a point `dx` across and `dz` along the runway from the middle of a box `halfX` by `halfZ` is outside it (0
+-- inside it).
+local function gapOutside(dx: number, dz: number, halfX: number, halfZ: number): number
+	local outX = math.max(0, math.abs(dx) - halfX)
+	local outZ = math.max(0, math.abs(dz) - halfZ)
+	return math.sqrt(outX * outX + outZ * outZ)
+end
+
+-- How fast an egg is rolling now, in studs a second (slower for a moment after running into something).
+function RunwaySim._speedNow(_self: RunwaySim, egg: Egg, now: number): number
+	return egg.spec.rollSpeed * EggMotion.speedFactor(egg.slow, now)
+end
+
+-- A Titan egg or a meteor (`by`) knocks a rider off their pet. They are off it at once; RunwayService sends it away
+-- and their device throws them into a leap.
+function RunwaySim._knockOffPet(self: RunwaySim, rider: Rider, now: number, by: string)
+	rider.onPet = false
+	rider.petSpot = nil
+	self:_restartStamina(rider, self:getStamina(rider.id, now), now)
+	self:_emit({ type = "PetKnocked", rider = rider.id, by = by })
+end
+
+-- A Titan egg rolls over an egg: it is flattened, bouncing once and cracking like an egg whose rider ran out of
+-- stamina (and coming back the same way). Its rider, if any, is knocked off.
+function RunwaySim._flatten(self: RunwaySim, egg: Egg, now: number)
+	local rider = if egg.riderId then self.riders[egg.riderId] else nil
+	if rider then
+		self:_endRide(rider, now, "Trampled")
+		return
+	end
+	if egg.ownerId ~= nil then
+		self:_removeEgg(egg, "Claimed", egg.ownerId)
+		return
+	end
+	self:_setPath(egg, self:eggLateral(egg, now), self:_eggZ(egg, now))
+	egg.bounceTime = now
+	egg.crackAt = now + Tuning.CRACK_BOUNCE_TIME
+	self:_emit({ type = "EggLeft", id = egg.id, time = now, lateral = egg.lateral, cracking = true })
+end
+
+-- Titan eggs trample whoever is in their way (decided 1 Dec 2026: "it would trample over anyone infront of them,
+-- knocking them off their eggs or pets"). An egg a Titan catches up with (ahead of the Titan's middle, touching it, and
+-- rolling slower than it) is flattened, as is everything under a Titan as it lands; anyone on a pet it touches is
+-- knocked off. (An egg overtaking a Titan from behind passes through it.)
+function RunwaySim._checkTitans(self: RunwaySim, now: number)
+	for _, titan in self.eggs do
+		if not titan.spec.titan or titan.crackAt ~= nil or self.eggs[titan.id] ~= titan then
+			continue
+		end
+		local titanZ = self:_eggZ(titan, now)
+		local titanX = self:eggLateral(titan, now)
+		local speed = self:_speedNow(titan, now)
+		local landing = now - titan.spawnTime < Events.TITAN.landTime
+		for _, egg in self.eggs do
+			if egg == titan or egg.spec.titan or egg.crackAt ~= nil then
+				continue
+			end
+			local dz = Runway.nearestImage(self:_eggZ(egg, now), titanZ) - titanZ
+			local touching = math.abs(dz) < titan.spec.radius + egg.spec.radius
+				and math.abs(self:eggLateral(egg, now) - titanX) < titan.spec.halfLength + egg.spec.halfLength
+			if touching and (landing or (dz >= 0 and self:_speedNow(egg, now) < speed)) then
+				self:_flatten(egg, now)
+			end
+		end
+		for _, rider in self.riders do
+			local spot = petSpotNow(rider, now)
+			if spot then
+				local dz = Runway.nearestImage(spot.z, titanZ) - titanZ
+				if
+					math.abs(dz) < titan.spec.radius + spot.reachZ
+					and math.abs(spot.lateral - titanX) < titan.spec.halfLength + spot.reachX
+				then
+					self:_knockOffPet(rider, now, "Titan")
+				end
+			end
+		end
+	end
+end
+
+-- The Titan egg (of the Titan Egg event) whose egg on the runway this is, or with `last`, whose egg it was last.
+function RunwaySim._titanOf(self: RunwaySim, eggId: number, last: boolean?): Titan?
+	for _, titan in self.titans do
+		if (if last then titan.lastEggId else titan.eggId) == eggId then
+			return titan
+		end
+	end
+	return nil
+end
+
+-- Lands a Titan egg at the start of its zone now (`first`: its first landing).
+function RunwaySim._landTitan(self: RunwaySim, titan: Titan, now: number, first: boolean): Egg?
+	local egg = self:_launch(titan.zone, titan.rarity, titan.kind, titan.kg, now, false)
+	if egg == nil then
+		return nil
+	end
+	titan.eggId = egg.id
+	titan.nextLaunch = nil
+	self:_emit({
+		type = "TitanLanded",
+		titanId = titan.titanId,
+		id = egg.id,
+		zone = titan.zone,
+		rarity = titan.rarity,
+		kind = titan.kind,
+		kg = titan.kg,
+		first = first,
+	})
+	return egg
+end
+
+-- Lands a Titan egg of the Titan Egg event: one of a zone's eggs (`kind`, of `rarity`), weighing `kg` (kept to a
+-- Titanic weight: 50 million kg or more), lands at the start of the zone now. It rolls down it lap after lap, and lands
+-- again a few seconds after cracking or going over the edge, until someone claims it or the event ends. Several can be
+-- on at once (each call adds one). Returns the egg, or nil if that egg cannot drop in that zone.
+function RunwaySim.startTitan(
+	self: RunwaySim,
+	zoneId: number,
+	rarity: string,
+	kind: string,
+	kg: number,
+	now: number
+): Egg?
+	local weight = math.max(Weight.clean(kg), Weight.Config.TITANIC_KG)
+	if EggSpec.get(zoneId, rarity, weight) == nil or not table.find(EggSpec.eggsOf(zoneId, rarity), kind) then
+		return nil
+	end
+	self.nextTitanId += 1
+	local titan: Titan = {
+		titanId = self.nextTitanId,
+		zone = zoneId,
+		rarity = rarity,
+		kind = kind,
+		kg = weight,
+		eggId = nil,
+		lastEggId = nil,
+		nextLaunch = nil,
+		claimedBy = nil,
+		over = false,
+	}
+	self.titans[titan.titanId] = titan
+	return self:_landTitan(titan, now, true)
+end
+
+-- Ends the Titan Egg event: its eggs land no more, and go now unless someone is riding one (they can still claim it).
+function RunwaySim.stopTitan(self: RunwaySim)
+	for _, titan in self.titans do
+		titan.over = true
+		local egg = if titan.eggId then self.eggs[titan.eggId] else nil
+		if egg and egg.riderId == nil then
+			self:_removeEgg(egg, "Closure")
+		end
+	end
+end
+
+-- The Titan Egg event's eggs still to be won (not claimed, and the event not over for them), oldest first.
+function RunwaySim.getTitans(self: RunwaySim): { Titan }
+	local list = {}
+	for _, titan in self.titans do
+		if not titan.over and titan.claimedBy == nil then
+			table.insert(list, titan)
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.titanId < b.titanId
+	end)
+	return list
+end
+
+-- Starts or stops Magma Rain. Meteors already falling still land.
+function RunwaySim.setMagmaRain(self: RunwaySim, on: boolean, now: number)
+	if on == self.magma then
+		return
+	end
+	self.magma = on
+	self.nextMeteorAt = if on then now + Events.MAGMA.meteorEvery * 0.5 * self.random() else nil
+end
+
+-- Whether it is raining meteors.
+function RunwaySim.isMagmaRain(self: RunwaySim): boolean
+	return self.magma
+end
+
+-- Tells the rules where every player is (RunwayService, every step), so Magma Rain's meteors fall where they can see
+-- them: `id` (as for riders), and where they are across (`lateral`) and down (`z`) the runway, at their egg while they
+-- ride one. A player at the hub has a `z` below 0.
+function RunwaySim.setWatchers(self: RunwaySim, watchers: { Watcher })
+	self.watchers = watchers
+end
+
+-- Where a new meteor will land at `landAt` (Events.MAGMA): near a player picked at random (setWatchers), on the runway
+-- in front of them (from the start of the runway, for a player at the hub): at the egg or pet they ride (`atRiders` of
+-- the time, when they ride one), at an egg nobody is riding in front of them (`atEggs`, when there is one), or anywhere
+-- in front of them. With nobody in the game, at an egg nobody is riding. Nil if there is nothing to aim at.
+function RunwaySim._meteorTarget(self: RunwaySim, now: number, landAt: number): (number?, number?)
+	local magma = Events.MAGMA
+	local function pick<T>(list: { T }): T
+		return list[math.clamp(math.floor(self.random() * #list) + 1, 1, #list)]
+	end
+	local function scattered(lateral: number, z: number, scatter: number): (number, number)
+		return lateral + (self.random() * 2 - 1) * scatter, z + (self.random() * 2 - 1) * scatter
+	end
+	-- Where an egg will be when the meteor lands: across and down the runway.
+	local function eggAt(egg: Egg): (number, number)
+		local z = Runway.wrapZ(EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, landAt, egg.slow))
+		return if egg.riderId then egg.lateral else self.obstacles.lateralAt(egg.path, z), z
+	end
+	-- An egg nobody is riding that will still be on the runway when the meteor lands.
+	local function free(egg: Egg): boolean
+		return egg.riderId == nil
+			and egg.ownerId == nil
+			and egg.crackAt == nil
+			and not egg.spec.titan
+			and EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, landAt, egg.slow) < egg.fadeZ
+	end
+
+	local watchers = self.watchers
+	if #watchers == 0 then
+		local eggs = {}
+		for _, egg in self.eggs do
+			if free(egg) then
+				table.insert(eggs, egg)
+			end
+		end
+		if #eggs == 0 then
+			return nil, nil
+		end
+		local lateral, z = eggAt(pick(eggs))
+		return scattered(lateral, z, magma.eggScatter)
+	end
+
+	local watcher = pick(watchers)
+	local rider = self.riders[watcher.id]
+	local roll = self.random()
+	if rider and roll < magma.atRiders then
+		-- At the egg or the pet they ride.
+		local egg = if rider.eggId then self.eggs[rider.eggId] else nil
+		if egg then
+			local lateral, z = eggAt(egg)
+			return scattered(lateral, z, magma.riderScatter)
+		end
+		local spot = petSpotNow(rider, now)
+		if spot then
+			return scattered(spot.lateral, spot.z + spot.speed * (landAt - now) * magma.petLead, magma.riderScatter)
+		end
+	end
+	local from = math.max(watcher.z, 0)
+	if roll < magma.atRiders + magma.atEggs then
+		-- At an egg nobody is riding in front of them.
+		local eggs = {}
+		for _, egg in self.eggs do
+			if free(egg) then
+				local lateral, z = eggAt(egg)
+				local ahead = Runway.nearestImage(z, from) - from
+				if ahead >= magma.nearest and ahead <= magma.farthest then
+					table.insert(eggs, { lateral = lateral, z = z })
+				end
+			end
+		end
+		if #eggs > 0 then
+			local target = pick(eggs)
+			return scattered(target.lateral, target.z, magma.eggScatter)
+		end
+	end
+	-- Anywhere on the runway in front of them.
+	local z = Runway.wrapZ(from + magma.nearest + self.random() * (magma.farthest - magma.nearest))
+	return (self.random() * 2 - 1) * Runway.halfWidthAt(z) * 0.85, z
+end
+
+-- Sends a meteor down: every device shows a marker where it will land, Events.MAGMA.warning seconds from now.
+function RunwaySim._dropMeteor(self: RunwaySim, now: number)
+	local landAt = now + Events.MAGMA.warning
+	local lateral, z = self:_meteorTarget(now, landAt)
+	if lateral == nil or z == nil then
+		return
+	end
+	local where = Runway.wrapZ(math.clamp(z, 0, Runway.LOOP_END + Runway.LOOP_LENGTH))
+	self.nextMeteorId += 1
+	local meteor: Meteor = {
+		id = self.nextMeteorId,
+		lateral = Runway.clampLateral(lateral, 2, where),
+		z = where,
+		landAt = landAt,
+		radius = Events.MAGMA.radius,
+	}
+	self.meteors[meteor.id] = meteor
+	self:_emit({ type = "MeteorFalling", meteor = meteor })
+end
+
+-- An egg nobody was riding turns into a magma egg: its pet will hatch Molten. A lineup egg stays one lap after lap.
+function RunwaySim._mutate(self: RunwaySim, egg: Egg, variant: string)
+	egg.variant = variant
+	if egg.slot then
+		egg.slot.variant = variant
+	end
+	self:_emit({ type = "EggMutated", id = egg.id, variant = variant })
+end
+
+-- A meteor lands: everyone riding an egg or a pet where it lands is knocked off (the egg rolls on), and each egg there
+-- that nobody was riding may turn into a magma egg (decided: "the only way for an egg to turn magma is one that is not
+-- being ridden in that moment").
+function RunwaySim._meteorLands(self: RunwaySim, meteor: Meteor, now: number)
+	for _, egg in self.eggs do
+		if egg.crackAt ~= nil or egg.spec.titan then
+			continue
+		end
+		local dz = Runway.nearestImage(self:_eggZ(egg, now), meteor.z) - meteor.z
+		local dx = self:eggLateral(egg, now) - meteor.lateral
+		if gapOutside(dx, dz, egg.spec.halfLength, egg.spec.radius) <= meteor.radius then
+			local rider = if egg.riderId then self.riders[egg.riderId] else nil
+			if rider then
+				self:_endRide(rider, now, "Knocked")
+			elseif egg.ownerId == nil and egg.variant == nil and self.random() < Events.MAGMA.moltenChance then
+				self:_mutate(egg, "Molten")
+			end
+		end
+	end
+	for _, rider in self.riders do
+		local spot = petSpotNow(rider, now)
+		if spot then
+			local dz = Runway.nearestImage(spot.z, meteor.z) - meteor.z
+			if gapOutside(spot.lateral - meteor.lateral, dz, spot.reachX, spot.reachZ) <= meteor.radius then
+				self:_knockOffPet(rider, now, "Meteor")
+			end
+		end
+	end
+end
+
+-- Magma Rain: a meteor now and then (while the runway is open), and those whose time has come land.
+function RunwaySim._rainMeteors(self: RunwaySim, now: number)
+	if self.magma and self.phase ~= "Closed" then
+		local at = self.nextMeteorAt or now
+		if now >= at then
+			self:_dropMeteor(now)
+			-- Each player has one near them every `meteorEvery` seconds or so: the more players, the shorter the gaps.
+			local gap = Events.MAGMA.meteorEvery / math.max(1, #self.watchers)
+			self.nextMeteorAt = now + math.max(Events.MAGMA.shortestGap, gap * (0.5 + self.random()))
+		end
+	end
+	for id, meteor in self.meteors do
+		if now >= meteor.landAt then
+			self.meteors[id] = nil
+			self:_meteorLands(meteor, now)
+		end
+	end
+end
+
+-- The meteors still falling, for a player who has just joined.
+function RunwaySim.meteorsFalling(self: RunwaySim): { Meteor }
+	local list = {}
+	for _, meteor in self.meteors do
+		table.insert(list, meteor)
+	end
+	return list
 end
 
 ----------------------------------------------------------------------------------------------------------------
@@ -1349,7 +1802,11 @@ function RunwaySim.setPhase(self: RunwaySim, phase: Phase)
 	self.phase = phase
 
 	if phase == "Closed" then
-		-- The runway closes: every egg without a rider disappears. Riders keep going.
+		-- The runway closes: every egg without a rider disappears. Riders keep going. The Titan Egg event is over: its
+		-- egg lands no more (someone riding it can still claim it).
+		for _, titan in self.titans do
+			titan.over = true
+		end
 		for _, egg in self.eggs do
 			if egg.riderId == nil then
 				self:_removeEgg(egg, "Closure")
@@ -1391,14 +1848,14 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 			while now >= slot.nextLaunch + slot.lapTime do
 				slot.nextLaunch += slot.lapTime
 			end
-			self:_launch(slot.zone, slot.rarity, slot.kind, slot.kg, slot.nextLaunch, false, nil, slot)
+			self:_launch(slot.zone, slot.rarity, slot.kind, slot.kg, slot.nextLaunch, false, nil, slot, slot.variant)
 			slot.nextLaunch += slot.lapTime
 		end
 	end
 
 	-- Always an egg at the start of every zone: if none has left a zone's start for a while, the zone's lineup egg
 	-- due next leaves now instead (and comes round again a lap from now).
-	local startGap = self.startEggGap / self.spawnRateMultiplier
+	local startGap = self.startEggGap
 	for zoneId = 1, #Zones.List do
 		local last = self.lastStartLaunch[zoneId]
 		if last == nil or now - last >= startGap then
@@ -1409,7 +1866,17 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 				end
 			end
 			if soonest then
-				self:_launch(zoneId, soonest.rarity, soonest.kind, soonest.kg, now, false, nil, soonest)
+				self:_launch(
+					zoneId,
+					soonest.rarity,
+					soonest.kind,
+					soonest.kg,
+					now,
+					false,
+					nil,
+					soonest,
+					soonest.variant
+				)
 				soonest.nextLaunch = now + soonest.lapTime
 			end
 		end
@@ -1418,14 +1885,25 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 	local waiting = {}
 	for _, respawn in self.respawns do
 		if now >= respawn.at then
-			self:_launch(respawn.zone, respawn.rarity, respawn.kind, respawn.kg, now, true)
+			self:_launch(respawn.zone, respawn.rarity, respawn.kind, respawn.kg, now, true, nil, nil, respawn.variant)
 		else
 			table.insert(waiting, respawn)
 		end
 	end
 	self.respawns = waiting
 
-	local interval = Tuning.WILD_DROP_INTERVAL / self.spawnRateMultiplier
+	-- Each Titan egg lands again at the start of its zone once it has gone (faded at the end of its lap, or a few seconds
+	-- after cracking or going over the edge), until someone claims it or the event is over. One that is won or over and
+	-- off the runway is forgotten.
+	for titanId, titan in self.titans do
+		if titan.eggId == nil and (titan.over or titan.claimedBy ~= nil) then
+			self.titans[titanId] = nil
+		elseif titan.eggId == nil and now >= (titan.nextLaunch or now) then
+			self:_landTitan(titan, now, false)
+		end
+	end
+
+	local interval = Tuning.WILD_DROP_INTERVAL
 	for zoneId = 1, #Zones.List do
 		local at = self.nextWildAt[zoneId]
 		if at == nil then
@@ -1433,7 +1911,7 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 			self.nextWildAt[zoneId] = at
 		end
 		if now >= at then
-			if self:_countWild(zoneId) < Tuning.WILD_DROP_MAX * self.spawnRateMultiplier then
+			if self:_countWild(zoneId) < Tuning.WILD_DROP_MAX then
 				local rarity = EggSpec.rollRarity(zoneId, self.random(), self.luck)
 				local kind = EggSpec.pickEgg(zoneId, rarity, self.random())
 				if kind then
@@ -1465,6 +1943,8 @@ function RunwaySim.step(self: RunwaySim, now: number)
 	self:_returnKnocked(now)
 	self:_checkObstacles(now)
 	self:_trampleObstacles(now)
+	self:_checkTitans(now)
+	self:_rainMeteors(now)
 
 	-- Pets that have run their riders' stamina out buck them off.
 	for _, rider in self.riders do

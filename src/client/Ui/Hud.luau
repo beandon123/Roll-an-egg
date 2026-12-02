@@ -1,9 +1,10 @@
 -- The on-screen HUD, built with Fusion. It only reads UiState; controllers change UiState and the HUD follows.
 --
--- Layout (phones first): luck boost top left; Shop and Settings tabs on the left edge; the wallet (Max Stamina,
--- dollars, eggs) bottom left; Eggs, Pets and Ride tabs on the right edge (Ui/Panels); stamina and claim meters bottom
--- centre (and, while rolling on the training stick, its card and 2x bubbles: Ui/TrainingUi); the day and night clock
--- bottom right. Across the very top, shiny white lines when a Secret or rarer egg spawns ("Secret spawned in
+-- Layout (phones first): luck boost top left; Shop, Index and Settings tabs on the left edge; the wallet (Max Stamina,
+-- dollars, eggs) bottom left; the Eggs, Pets and Ride tabs on the right edge (Ui/Panels; the left tabs are wide
+-- coloured bars with a picture and a name, the right ones square wooden tiles, Ui/IconButton); stamina and claim
+-- meters bottom centre (and, while rolling on the training stick, its card and 2x bubbles: Ui/TrainingUi); the day
+-- and night clock bottom right. Across the very top, shiny white lines when a Secret or rarer egg spawns ("Secret spawned in
 -- Volcano!"), one beneath another; short messages (toasts) just below them. The Shop and Settings panels open in the
 -- middle over a dimmed backdrop.
 
@@ -12,6 +13,10 @@ local Workspace = game:GetService("Workspace")
 local Load = require(script.Parent.Parent.Load)
 local NumberFormat = Load.shared("NumberFormat")
 
+local EventBanner = require(script.Parent.EventBanner)
+local HudIcons = require(script.Parent.HudIcons)
+local IconButton = require(script.Parent.IconButton)
+local IndexPanel = require(script.Parent.IndexPanel)
 local Panels = require(script.Parent.Panels)
 local ReviveUi = require(script.Parent.ReviveUi)
 local SettingsPanel = require(script.Parent.SettingsPanel)
@@ -116,45 +121,42 @@ local function bar(scope, props)
 	})
 end
 
--- A big tab on the left edge of the screen. Its left end hides off-screen, so it looks like it slides out.
+-- A tab on the left edge of the screen: a wide coloured bar with its picture and its name (Ui/IconButton, after the
+-- owner's reference of 30 Nov 2026). It opens its panel, or closes it if it is open.
 local function tab(scope, props)
-	return Widgets.button(scope, {
+	return IconButton.bar(scope, {
 		Name = props.Name,
 		LayoutOrder = props.LayoutOrder,
-		Size = UDim2.fromOffset(186, 64),
-		Color = props.Light,
-		Deep = props.Deep,
-		Radius = UDim.new(0, 22),
-		OnActivated = function()
+		Colors = props.Colors,
+		Picture = props.Picture,
+		Text = props.Name,
+		Badge = props.Badge,
+		Phase = props.LayoutOrder * 1.3,
+		Activated = function()
 			UiState.togglePanel(props.Name)
 		end,
-		Content = {
-			Widgets.speckles(scope, { { 0.55, 0.25, 10 }, { 0.68, 0.72, 7 }, { 0.9, 0.35, 12 } }),
-			scope:New("Frame")({
-				Name = "Bubble",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0, 56, 0.5, 0),
-				Size = UDim2.fromOffset(46, 46),
-				BackgroundColor3 = Theme.WHITE,
-				[Children] = {
-					Widgets.round(scope),
-					Widgets.stroke(scope, 3),
-					Widgets.text(scope, { Name = "Icon", Text = props.Icon, TextSize = 26 }),
-				},
-			}),
-			Widgets.text(scope, {
-				Name = "Label",
-				Position = UDim2.fromOffset(86, 0),
-				Size = UDim2.new(1, -92, 1, 0),
-				Text = props.Text,
-				TextColor3 = Theme.WHITE,
-				TextScaled = true,
-				MaxTextSize = 28,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Stroke = 3,
-			}),
-		},
 	})
+end
+
+-- Whether `position` (in screen pixels) is on something drawn over the backdrop: an open panel, or a popup over it.
+local function overBackdrop(backdrop: GuiObject, position: Vector2): boolean
+	local parent = backdrop.Parent
+	if parent == nil then
+		return false
+	end
+	for _, child in parent:GetChildren() do
+		if child ~= backdrop and child:IsA("GuiObject") and child.Visible and child.ZIndex > backdrop.ZIndex then
+			local topLeft, size = child.AbsolutePosition, child.AbsoluteSize
+			local inside = position.X >= topLeft.X
+				and position.X <= topLeft.X + size.X
+				and position.Y >= topLeft.Y
+				and position.Y <= topLeft.Y + size.Y
+			if inside then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- A dark band that fades out across the screen, behind the wallet's rows and the day and night timer. `fromRight`
@@ -374,6 +376,30 @@ function Hud.mount(playerGui: Instance)
 		return if use(UiState.rideDoomed) then DANGER_COLOR else CLAIM_COLOR
 	end)
 
+	-- Behind the open panel: dims the world, and closes the panel when clicked outside it. Clicks on the panel
+	-- itself (its title, its background, the gaps between its cards) reach this too, since panels are frames and
+	-- Roblox hands a click to the top button under it, so they are let through here (fixed 30 Nov 2026: clicking
+	-- anywhere in the Shop used to close it).
+	local backdrop: GuiObject
+	backdrop = scope:New("TextButton")({
+		Name = "Backdrop",
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 15,
+		AutoButtonColor = false,
+		Text = "",
+		BackgroundColor3 = Theme.BACKDROP,
+		BackgroundTransparency = 0.45,
+		Visible = scope:Computed(function(use)
+			return use(UiState.openPanel) ~= nil
+		end),
+		[OnEvent("Activated")] = function(input: InputObject?)
+			if input and overBackdrop(backdrop, Vector2.new(input.Position.X, input.Position.Y)) then
+				return
+			end
+			UiState.openPanel:set(nil)
+		end,
+	})
+
 	return scope:New("ScreenGui")({
 		Name = "Hud",
 		ResetOnSpawn = false,
@@ -416,31 +442,34 @@ function Hud.mount(playerGui: Instance)
 						},
 					}),
 
-					-- Left edge: the tabs that open the panels.
+					-- Left edge: the tabs that open the panels, one above another.
 					scope:New("Frame")({
 						Name = "Tabs",
 						AnchorPoint = Vector2.new(0, 0.5),
-						-- Pushed off the left edge so each tab's rounded end is hidden.
-						Position = UDim2.new(0, -26, 0.42, 0),
-						Size = UDim2.fromOffset(186, 140),
+						Position = UDim2.new(0, 10, 0.42, 0),
+						Size = UDim2.fromOffset(IconButton.BAR_WIDTH, IconButton.BAR_HEIGHT * 3 + IconButton.GAP * 2),
 						BackgroundTransparency = 1,
 						[Children] = {
-							Widgets.list(scope, { Padding = 10 }),
+							Widgets.list(scope, { Padding = IconButton.GAP }),
 							tab(scope, {
 								Name = "Shop",
 								LayoutOrder = 1,
-								Text = "Shop",
-								Icon = "🛒",
-								Light = Theme.Sections.Featured.light,
-								Deep = Theme.Sections.Featured.deep,
+								Colors = IconButton.Colors.Lime,
+								Picture = HudIcons.bag(scope),
+							}),
+							-- The Index (Ui/IndexPanel), with a count of the rewards waiting to be claimed.
+							tab(scope, {
+								Name = "Index",
+								LayoutOrder = 2,
+								Colors = IconButton.Colors.Sky,
+								Picture = HudIcons.book(scope),
+								Badge = IndexPanel.claimableCount,
 							}),
 							tab(scope, {
 								Name = "Settings",
-								LayoutOrder = 2,
-								Text = "Settings",
-								Icon = "⚙️",
-								Light = Theme.SKY,
-								Deep = Theme.SKY_DEEP,
+								LayoutOrder = 3,
+								Colors = IconButton.Colors.Purple,
+								Picture = HudIcons.gear(scope),
 							}),
 						},
 					}),
@@ -529,6 +558,10 @@ function Hud.mount(playerGui: Instance)
 							}),
 						},
 					}),
+
+					-- The server events: the timer just above the day and night clock, and the big splash as one
+					-- begins (Ui/EventBanner).
+					EventBanner.build(scope),
 
 					-- Messages such as "CLAIMED!".
 					scope:New("TextLabel")({
@@ -648,24 +681,11 @@ function Hud.mount(playerGui: Instance)
 					-- While rolling on the training stick: its card above the stamina bar, and the 2x bubbles.
 					TrainingUi.hud(scope),
 
-					-- Panels, over a backdrop that closes them when tapped.
-					scope:New("TextButton")({
-						Name = "Backdrop",
-						Size = UDim2.fromScale(1, 1),
-						ZIndex = 15,
-						AutoButtonColor = false,
-						Text = "",
-						BackgroundColor3 = Theme.BACKDROP,
-						BackgroundTransparency = 0.45,
-						Visible = scope:Computed(function(use)
-							return use(UiState.openPanel) ~= nil
-						end),
-						[OnEvent("Activated")] = function()
-							UiState.openPanel:set(nil)
-						end,
-					}),
+					-- Panels, over a backdrop that closes them when tapped outside them.
+					backdrop,
 					ShopPanel.build(scope),
 					SettingsPanel.build(scope),
+					IndexPanel.build(scope),
 					-- The Trails stall, Sell stall and fuse machine panels (hidden until a station is used).
 					StationPanels.build(scope),
 					-- The training stick's upgrade panel (from the sign beside the stick).
@@ -678,6 +698,8 @@ function Hud.mount(playerGui: Instance)
 					-- offline earnings.
 					ReviveUi.build(scope),
 					WelcomeBack.build(scope),
+					-- What the Golem Eggs just bought opened into.
+					ShopPanel.buildOpened(scope),
 				},
 			}),
 		},

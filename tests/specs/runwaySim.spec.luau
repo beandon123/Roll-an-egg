@@ -117,9 +117,9 @@ return function(harness)
 					"zone " .. zoneId
 				)
 				total += size
-				longest = math.max(longest, (size - 1) * EggSpec.lineupGap(zoneId, 1))
+				longest = math.max(longest, (size - 1) * EggSpec.lineupGap(zoneId))
 				-- Out within a lap, a few seconds apart.
-				expect.truthy(EggSpec.lineupGap(zoneId, 1) <= Tuning.LINEUP_LAUNCH_GAP, "gap")
+				expect.truthy(EggSpec.lineupGap(zoneId) <= Tuning.LINEUP_LAUNCH_GAP, "gap")
 			end
 			-- One egg every 62.5 studs: 13 in the Forest (800 studs long since 25 Nov 2026), 48 in the Prehistoric zone
 			-- (3,000).
@@ -518,19 +518,6 @@ return function(harness)
 			expect.equal(sim:spawnEgg(1, 0, "Common", nil, { z = 0 / 0 }).startZ, common.startZ, "nonsense is ignored")
 			-- Without a placement, eggs appear at the start of their zone, and say so.
 			expect.equal(sim:spawnEgg(2, 0, "Common").startZ, EggSpec.get(2, "Common").startZ)
-		end)
-
-		it("drops twice as many eggs at twice the rate (an Egg Avalanche)", function()
-			local function dropsInAMinute(multiplier)
-				local sim = newSim()
-				sim.spawnRateMultiplier = multiplier
-				for tick = 0, 600 do
-					sim:step(tick / 10)
-				end
-				return #eventsOfType(sim:takeEvents(), "EggSpawned")
-			end
-			local normal, avalanche = dropsInAMinute(1), dropsInAMinute(2)
-			expect.truthy(avalanche >= normal * 1.8, `{avalanche} in an Avalanche, {normal} normally`)
 		end)
 
 		it("clears every egg nobody is riding", function()
