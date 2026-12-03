@@ -400,7 +400,8 @@ local function animate(rider: Rider, eye: Vector3?)
 	if rig == nil or rig.humanoid.Health <= 0 then
 		return
 	end
-	if eye and (rig.root.Position - eye).Magnitude > ANIMATE_DISTANCE then
+	-- (CFrame.Position, the same thing as Position in Roblox, so the tests' stand-in for Studio can follow it too.)
+	if eye and (rig.root.CFrame.Position - eye).Magnitude > ANIMATE_DISTANCE then
 		return
 	end
 

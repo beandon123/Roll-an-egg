@@ -2,8 +2,10 @@
 -- Where every obstacle on the runway is, and what that means for eggs:
 --     * the layout: zone-themed obstacles in rows across the runway (kinds and sizes in Config/Obstacles)
 --     * paths: how an egg without a rider steers round them, so it never rolls through one
---     * hits: whether a ridden egg, which goes wherever its rider steers, has run into one
---     * timing: when obstacles that go off now and then (geysers, lava vents, clams) are in the way
+--     * hits: whether a ridden egg, which goes wherever its rider steers, or a pet carrying its rider, has run into one
+--     * timing: when obstacles that go off now and then (geysers, lava vents, flytraps) are in the way
+--     * knocks: an obstacle someone ran into shakes, sinks away and is out of everyone's way for a while
+--       (Config.KNOCK_*); the server keeps when each was hit, by its `original` (see below)
 -- The layout comes from a fixed seed per zone, so the server, every client and the map builder all get the same
 -- runway without sending it anywhere. Pure math (no Roblox APIs) so the test runner can load it outside Studio.
 
@@ -14,6 +16,9 @@ export type Tier = Config.Tier
 
 export type Obstacle = {
 	id: number,
+	-- The obstacle this one copies in the endless last zone's repeats (its own id if it is not a copy). Knocking one
+	-- knocks all of them, so being carried back one loop never brings a knocked obstacle back early.
+	original: number,
 	kind: string,
 	zone: number,
 	tier: Tier,
@@ -96,6 +101,38 @@ local function newBag(weights: { [string]: number }, random: () -> number): () -
 	end
 end
 
+-- Each zone's colossal stretches (Config.COLOSSAL_*), as { from z, to z }: one in each part of the zone, from a seed of
+-- their own. None in a zone kept small.
+local colossal: { [number]: { { number } } } = {}
+for zoneId = 1, Runway.ZONE_COUNT do
+	local random = newRandom(3571 * zoneId + 2903)
+	local first = Runway.zoneStartZ(zoneId) + Config.FIRST_ROW + 60
+	local room = Runway.zoneLength(zoneId) - Config.FIRST_ROW - 60 - Config.LAST_ROW - Config.COLOSSAL_LENGTH
+	local mix = Config.Zones[zoneId]
+	local count = if mix and mix.small then 0 else Config.COLOSSAL_STRETCHES
+	local list = {}
+	for index = 1, count do
+		local from = first + (index - 1 + random() * 0.6) * room / count
+		table.insert(list, { from, from + Config.COLOSSAL_LENGTH })
+	end
+	colossal[zoneId] = list
+end
+
+-- Where a zone's big obstacles are colossal, as { from z, to z } (zones past the last are its copies, which share
+-- its layout).
+function Obstacles.colossalStretches(zoneId: number): { { number } }
+	return colossal[math.clamp(zoneId, 1, Runway.ZONE_COUNT)]
+end
+
+local function isColossal(zoneId: number, z: number): boolean
+	for _, stretch in colossal[zoneId] do
+		if z >= stretch[1] and z <= stretch[2] then
+			return true
+		end
+	end
+	return false
+end
+
 -- The widest gap between a row's obstacles (and the runway's edges, from `low` to `high` across it).
 local function widestGap(placed: { { lo: number, hi: number } }, low: number, high: number): number
 	local spans = table.clone(placed)
@@ -121,16 +158,36 @@ local function layOutZone(zoneId: number)
 	end
 	local random = newRandom(7919 * zoneId + 104729)
 	local nextKind = newBag(mix.weights, random)
+	-- The zone's big kinds, which lead every row of its colossal stretches.
+	local bigWeights = {}
+	local hasBig = false
+	for name, weight in mix.weights do
+		if Config.Kinds[name].hx >= Config.BIG_HX then
+			bigWeights[name] = weight
+			hasBig = true
+		end
+	end
+	local nextBig = if hasBig then newBag(bigWeights, random) else nil
 	local zoneStart = Runway.zoneStartZ(zoneId)
 	local z = zoneStart + Config.FIRST_ROW
 	local width = Runway.zoneWidth(zoneId)
 	-- Wider zones get more obstacles to a row, so they are no emptier than the first.
 	local crowd = width / Runway.START_WIDTH
+	-- A zone kept small: nothing wider than its share of the runway, and a wide way past in every row.
+	local small = mix.small == true
+	local zoneScale = mix.scale or 1
+	local widest = if small then width * Config.SMALL_MAX_SHARE / 2 else math.huge
+	local minGap = if small then math.max(Config.MIN_GAP, width * Config.SMALL_MIN_OPEN) else Config.MIN_GAP
 
 	while z <= zoneStart + Runway.zoneLength(zoneId) - Config.LAST_ROW do
+		-- A colossal row stands further from the rows either side, and reaches further along the runway.
+		local colossalRow = nextBig ~= nil and isColossal(zoneId, z)
+		if colossalRow then
+			z += Config.COLOSSAL_ROOM
+		end
 		-- The open runway all along the row, between the walls where they bend in (a bare egg's width of nothing,
 		-- so the faces of the walls themselves).
-		local reach = Config.ROW_JITTER + 12
+		local reach = Config.ROW_JITTER + (if colossalRow then Config.COLOSSAL_ROOM + 12 else 12)
 		local low, high = Runway.lateralRangeOver(-1, z - reach, z + reach)
 		-- One to three obstacles across the first zone's width, usually two; more where the runway is wider.
 		local roll = random()
@@ -138,10 +195,18 @@ local function layOutZone(zoneId: number)
 
 		local placed: { { lo: number, hi: number } } = {}
 		local row: Row = { zMin = math.huge, zMax = -math.huge, obstacles = {} }
-		for _ = 1, count do
-			local kindName = nextKind()
+		for index = 1, count do
+			local kindName = if colossalRow and index == 1 and nextBig then nextBig() else nextKind()
 			local kind = Config.Kinds[kindName]
-			local grow = 1 + (kind.grow - 1) * random()
+			local grow = math.min(Config.sizeScale(kind, random(), small) * zoneScale, widest / kind.hx)
+			if colossalRow and kind.hx >= Config.BIG_HX then
+				-- Colossal: bigger than any of its kind elsewhere, but never taking more than its share of the
+				-- runway's width.
+				grow = (kind.grow + Config.GROW_BONUS)
+					* (Config.COLOSSAL_MIN + (Config.COLOSSAL_MAX - Config.COLOSSAL_MIN) * random())
+					* zoneScale
+				grow = math.min(grow, (high - low) * Config.COLOSSAL_SHARE / 2 / kind.hx)
+			end
 			local hx, hz = kind.hx * grow, kind.hz * grow
 			-- Try a few spots; give up on this obstacle if none leaves the row passable.
 			for _ = 1, 12 do
@@ -159,13 +224,14 @@ local function layOutZone(zoneId: number)
 					continue
 				end
 				table.insert(placed, span)
-				if widestGap(placed, low, high) < Config.MIN_GAP then
+				if widestGap(placed, low, high) < minGap then
 					table.remove(placed)
 					continue
 				end
 				local obstacleZ = z + (random() * 2 - 1) * Config.ROW_JITTER
 				local obstacle: Obstacle = {
 					id = #byId + 1,
+					original = #byId + 1,
 					kind = kindName,
 					zone = zoneId,
 					tier = kind.tier,
@@ -189,7 +255,9 @@ local function layOutZone(zoneId: number)
 		if #row.obstacles > 0 then
 			table.insert(rows, row)
 		end
-		z += Config.ROW_GAP_MIN + (Config.ROW_GAP_MAX - Config.ROW_GAP_MIN) * random()
+		z += Config.ROW_GAP_MIN + (Config.ROW_GAP_MAX - Config.ROW_GAP_MIN) * random() + (if colossalRow
+			then Config.COLOSSAL_ROOM
+			else 0)
 	end
 end
 
@@ -211,6 +279,7 @@ do
 		for _, row in finalRows do
 			local newRow: Row = { zMin = row.zMin + shift, zMax = row.zMax + shift, obstacles = {} }
 			for _, original in row.obstacles do
+				-- (Its `original` stays the one it copies.)
 				local obstacle = table.clone(original)
 				obstacle.id = #byId + 1
 				obstacle.z += shift
@@ -233,6 +302,21 @@ end
 
 function Obstacles.get(id: number): Obstacle?
 	return byId[id]
+end
+
+-- Every obstacle that is `original` or one of its copies, by the original's id.
+local families: { [number]: { Obstacle } } = {}
+for _, obstacle in byId do
+	local family = families[obstacle.original]
+	if family == nil then
+		family = {}
+		families[obstacle.original] = family
+	end
+	table.insert(family, obstacle)
+end
+
+function Obstacles.family(original: number): { Obstacle }
+	return families[original] or {}
 end
 
 -- The rows that reach into the stretch of runway from zLow to zHigh, in order.
@@ -295,6 +379,88 @@ function Obstacles.activeAround(obstacle: Obstacle, now: number, slack: number):
 end
 
 ----------------------------------------------------------------------------------------------------------------
+-- Knocks
+
+-- When each knocked obstacle was hit (server time), by its original's id. The server's list is the one that counts;
+-- every device keeps a copy of it.
+export type Knocked = { [number]: number }
+
+-- How a knocked obstacle looks, from the time since it was hit:
+--     Shaking   for Config.KNOCK_SHAKE seconds
+--     Sinking   then into the ground as it fades away, over Config.KNOCK_SINK
+--     Gone      until it starts to come back
+--     Rising    back out of the ground over the last Config.KNOCK_RISE seconds before Config.KNOCK_RETURN
+-- and how far through that it is (0 to 1). nil: it is back (or was never hit).
+export type KnockPhase = "Shaking" | "Sinking" | "Gone" | "Rising"
+
+function Obstacles.knockLook(knockedAt: number?, now: number): (KnockPhase?, number)
+	if knockedAt == nil then
+		return nil, 0
+	end
+	local t = math.max(0, now - knockedAt)
+	local shake, sink = Config.KNOCK_SHAKE, Config.KNOCK_SINK
+	local back, rise = Config.KNOCK_RETURN, Config.KNOCK_RISE
+	if t < shake then
+		return "Shaking", t / shake
+	elseif t < shake + sink then
+		return "Sinking", (t - shake) / sink
+	elseif t < back - rise then
+		return "Gone", (t - shake - sink) / math.max(1e-6, back - rise - shake - sink)
+	elseif t < back then
+		return "Rising", (t - (back - rise)) / rise
+	end
+	return nil, 0
+end
+
+-- Whether an obstacle is knocked out of the way at `now`: hit, and not back yet.
+function Obstacles.isKnocked(obstacle: Obstacle, knocked: Knocked?, now: number): boolean
+	local at = knocked and knocked[obstacle.original]
+	return at ~= nil and now >= at and now < at + Config.KNOCK_RETURN
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- Pets
+
+-- How far a pet reaches across the runway (world x) and along it (world z) from its middle, for hits: a body
+-- `sizeX` wide and `sizeZ` long (the size of its root part), facing (`lookX`, `lookZ`) across the ground. Turned
+-- sideways, its length reaches across the runway.
+function Obstacles.petReach(sizeX: number, sizeZ: number, lookX: number, lookZ: number): (number, number)
+	local halfWidth = math.max(Config.PET_BODY_MIN, sizeX / 2 * Config.PET_BODY_SHARE)
+	local halfLength = math.max(Config.PET_BODY_MIN, sizeZ / 2 * Config.PET_BODY_SHARE)
+	local length = math.sqrt(lookX * lookX + lookZ * lookZ)
+	if length < 1e-6 then
+		return halfWidth, halfLength
+	end
+	local alongX, alongZ = math.abs(lookX / length), math.abs(lookZ / length)
+	return alongX * halfLength + alongZ * halfWidth, alongZ * halfLength + alongX * halfWidth
+end
+
+-- How big a pet is, for trampling: the cube root of its box (the size of its root part: width x height x length), in
+-- studs, the way Config/Weights sizes pets.
+function Obstacles.petBulk(sizeX: number, sizeY: number, sizeZ: number): number
+	return (math.max(0, sizeX) * math.max(0, sizeY) * math.max(0, sizeZ)) ^ (1 / 3)
+end
+
+-- How big an obstacle is, for trampling: its bulk as built (Config.BULK), in studs.
+function Obstacles.bulk(obstacle: Obstacle): number
+	local kind = Config.Kinds[obstacle.kind]
+	local measured = Config.BULK[obstacle.kind]
+	if kind == nil or measured == nil then
+		return math.huge
+	end
+	return measured.bulk * (obstacle.hx / kind.hx) ^ measured.growth
+end
+
+-- Whether a pet `petBulk` studs big tramples this obstacle (decided 27 Nov 2026): it is around the pet's size or
+-- smaller (up to Config.PET_TRAMPLE_MARGIN times its bulk), and not one no pet can trample (the giant trees).
+function Obstacles.petTramples(obstacle: Obstacle, petBulk: number?): boolean
+	if petBulk == nil or petBulk ~= petBulk or Config.NEVER_TRAMPLED[obstacle.kind] then
+		return false
+	end
+	return Obstacles.bulk(obstacle) <= petBulk * Config.PET_TRAMPLE_MARGIN
+end
+
+----------------------------------------------------------------------------------------------------------------
 -- Paths for eggs without a rider
 
 -- The nearest spot to `x` where an egg of this half-length can pass a row without touching any of it.
@@ -347,10 +513,21 @@ function Obstacles.clearLane(row: Row, x: number, halfLength: number, beside: { 
 end
 
 -- The way an egg without a rider rolls from `fromZ` to `toZ`, starting at `lane`: whenever a row of obstacles is
--- in its way, it slides over to the nearest gap in good time and carries on along its new lane.
-function Obstacles.planPath(lane: number, fromZ: number, toZ: number, halfLength: number, radius: number): Path
+-- in its way, it slides over to the nearest gap in good time and carries on along its new lane. An egg heavy enough to
+-- trample obstacles (`tramples`, Shared/Weight) rolls straight on through them instead.
+function Obstacles.planPath(
+	lane: number,
+	fromZ: number,
+	toZ: number,
+	halfLength: number,
+	radius: number,
+	tramples: boolean?
+): Path
 	local current = Runway.clampLateral(lane, halfLength, fromZ)
 	local path: Path = { lane = current, fromZ = fromZ, moves = {}, halfLength = halfLength }
+	if tramples then
+		return path
+	end
 	-- No lane change starts before the egg is clear of the last row it passed.
 	local readyFrom = fromZ
 	for _, row in Obstacles.rowsBetween(fromZ - radius, toZ + radius) do
@@ -411,16 +588,18 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Hits
 
--- The obstacle a ridden egg at (x, z) is touching right now, if any. `inset` shrinks the egg's footprint by that
--- many studs on every side: a little, to forgive grazes; more, for the server's own check, which only knows
--- where the egg was a moment ago.
+-- The obstacle a ridden egg at (x, z) is touching right now, if any: `halfLength` is how far it reaches across the
+-- runway, `radius` along it (for a pet, Obstacles.petReach). `inset` shrinks that footprint by that many studs on
+-- every side: a little, to forgive grazes; more, for the server's own check, which only knows where the egg was a
+-- moment ago. Obstacles in `knocked` that are not back yet are out of the way.
 function Obstacles.hitAt(
 	x: number,
 	z: number,
 	halfLength: number,
 	radius: number,
 	now: number,
-	inset: number
+	inset: number,
+	knocked: Knocked?
 ): Obstacle?
 	local reachX = math.max(0.5, halfLength - inset)
 	local reachZ = math.max(0.5, radius - inset)
@@ -430,6 +609,7 @@ function Obstacles.hitAt(
 				math.abs(x - obstacle.x) < obstacle.hx + reachX
 				and math.abs(z - obstacle.z) < obstacle.hz + reachZ
 				and Obstacles.activity(obstacle, now) == "Active"
+				and not Obstacles.isKnocked(obstacle, knocked, now)
 			then
 				return obstacle
 			end

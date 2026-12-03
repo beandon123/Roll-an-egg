@@ -297,6 +297,142 @@ return function(harness)
 			expect.equal(PetWorth.variant("Silver").name, "Normal", "Silver is no longer a mutation")
 		end)
 
+		it("renames an older save's Meerkats to Horned Lizards, and swaps the Sandy and Fennec rarities", function()
+			local data = {
+				Eggs = {
+					{ uid = "e1", zone = 2, rarity = "Common", kind = "Sandy", claimedAt = 0 },
+					{ uid = "e2", zone = 2, rarity = "Uncommon", kind = "Fennec", claimedAt = 0 },
+					{ uid = "e3", zone = 2, rarity = "Uncommon", kind = "Sandstone", claimedAt = 0 },
+				},
+				Hatching = {
+					{ uid = "h1", zone = 2, rarity = "Common", kind = "Sandy", placedAt = 0, bonus = 0 },
+				},
+				Pets = {
+					{
+						uid = "m",
+						kind = "Meerkat",
+						egg = "Sandy",
+						zone = 2,
+						rarity = "Common",
+						variant = "Gold",
+						inPen = true,
+					},
+					{
+						uid = "f",
+						kind = "FennecFox",
+						egg = "Fennec",
+						zone = 2,
+						rarity = "Uncommon",
+						variant = "Normal",
+						inPen = true,
+					},
+				},
+				Discovered = { ["Meerkat/Normal"] = true, ["Meerkat/Gold"] = true, ["FennecFox/Normal"] = true },
+			}
+			for _ = 1, 2 do
+				Hatchery.migrate(data, 3)
+				expect.equal(data.Pets[1].kind, "HornedLizard")
+				expect.equal(data.Pets[1].rarity, "Uncommon")
+				expect.equal(data.Pets[2].kind, "FennecFox")
+				expect.equal(data.Pets[2].rarity, "Common")
+				expect.equal(data.Eggs[1].rarity, "Uncommon", "Sandy egg")
+				expect.equal(data.Eggs[2].rarity, "Common", "Fennec egg")
+				expect.equal(data.Eggs[3].rarity, "Uncommon", "other eggs keep theirs")
+				expect.equal(data.Hatching[1].rarity, "Uncommon", "a Sandy egg hatching")
+				expect.equal(Hatchery.petOf("Sandy"), "HornedLizard")
+				expect.equal(data.Discovered["Meerkat/Normal"], nil)
+				expect.truthy(data.Discovered["HornedLizard/Normal"] and data.Discovered["HornedLizard/Gold"])
+				expect.equal(Hatchery.discoveredCount(data), 3)
+			end
+		end)
+
+		it("swaps a save's deleted eggs and pets for what their zone gives at that rarity now", function()
+			local data = {
+				Eggs = {
+					{ uid = "e1", zone = 4, rarity = "Rare", kind = "Chameleon", claimedAt = 0 },
+					{ uid = "e2", zone = 4, rarity = "Secret", kind = "TitanBeetle", claimedAt = 0 },
+					{ uid = "e3", zone = 4, rarity = "Rare", kind = "Leafcutter", claimedAt = 0 },
+				},
+				Hatching = {
+					{ uid = "h1", zone = 4, rarity = "Mythic", kind = "Morpho", placedAt = 0, bonus = 0 },
+				},
+				Pets = {
+					{
+						uid = "p",
+						kind = "EternalPhoenix",
+						egg = "EternalPhoenix",
+						zone = 6,
+						rarity = "Eternal",
+						variant = "Gold",
+						inPen = true,
+					},
+					{
+						uid = "s",
+						kind = "SilverbackKing",
+						egg = "Silverback",
+						zone = 4,
+						rarity = "Secret",
+						variant = "Normal",
+						inPen = false,
+					},
+				},
+				Discovered = { ["EternalPhoenix/Gold"] = true, ["SilverbackKing/Normal"] = true },
+			}
+			for _ = 1, 2 do
+				Hatchery.migrate(data, 3)
+				expect.equal(data.Eggs[1].kind, "Leafcutter", "a Chameleon egg")
+				expect.equal(data.Eggs[2].kind, "Mantis", "a Titan Beetle egg")
+				expect.equal(data.Eggs[3].kind, "Leafcutter", "other eggs stay")
+				expect.equal(data.Hatching[1].kind, "Anaconda", "a Morpho egg hatching")
+				local phoenix, silverback = data.Pets[1], data.Pets[2]
+				expect.equal(phoenix.kind, "LavaDragon")
+				expect.equal(phoenix.egg, "LavaDragon")
+				expect.equal(phoenix.variant, "Gold", "keeps its mutation")
+				expect.equal(silverback.kind, "MantisEmpress")
+				expect.equal(silverback.rarity, "Secret")
+				expect.equal(data.Discovered["EternalPhoenix/Gold"], nil)
+				expect.truthy(data.Discovered["LavaDragon/Gold"] and data.Discovered["MantisEmpress/Normal"])
+				expect.equal(Hatchery.discoveredCount(data), 2)
+			end
+		end)
+
+		it("swaps a save's unhatched golem, Cinder Boar and Treant eggs for the eggs that took their places", function()
+			local data = {
+				Eggs = {
+					{ uid = "e1", zone = 6, rarity = "Mythic", kind = "LavaGolem", claimedAt = 0 },
+					{ uid = "e2", zone = 6, rarity = "Epic", kind = "CinderBoar", claimedAt = 0 },
+					{ uid = "e3", zone = 6, rarity = "Mythic", kind = "Chimera", claimedAt = 0 },
+				},
+				Hatching = {
+					{ uid = "h1", zone = 4, rarity = "Eternal", kind = "JadeGuardian", placedAt = 0, bonus = 0 },
+					{ uid = "h2", zone = 1, rarity = "Mythic", kind = "Treant", placedAt = 0, bonus = 0 },
+				},
+				Pets = {
+					{
+						uid = "p",
+						kind = "LavaGolem",
+						egg = "LavaGolem",
+						zone = 6,
+						rarity = "Mythic",
+						variant = "Normal",
+						inPen = true,
+					},
+				},
+			}
+			for _ = 1, 2 do
+				Hatchery.migrate(data, 3)
+				expect.equal(data.Eggs[1].kind, "MoltenRhino", "a Lava Golem egg")
+				expect.equal(data.Eggs[1].rarity, "Mythic")
+				expect.equal(data.Eggs[2].kind, "BlazeStallion", "a Cinder Boar egg")
+				expect.equal(data.Eggs[3].kind, "Chimera", "other eggs stay")
+				expect.equal(data.Hatching[1].kind, "EclipseJaguar", "a Jade Guardian egg hatching")
+				expect.equal(data.Hatching[2].kind, "ToadstoolKing", "a Treant egg hatching (27 Nov 2026)")
+				expect.equal(Hatchery.petOf("ToadstoolKing"), "ToadstoolKing")
+				expect.equal(Hatchery.petOf("EclipseJaguar"), "EclipseJaguar")
+				expect.equal(data.Pets[1].kind, "LavaGolem", "a golem already hatched is kept")
+			end
+		end)
+
 		it("moves an older save's eggs and pets from the Ocean on one zone along, past the new Jungle", function()
 			local function save()
 				return {
@@ -397,6 +533,60 @@ return function(harness)
 			Hatchery.place(data, "a", 20, 0, OPEN)
 			expect.equal(#Hatchery.ready(data, OPEN + 5 * 3600), 0)
 			expect.equal(#Hatchery.ready(data, OPEN + 6 * 3600), 1)
+		end)
+
+		it("waits for the player to open a grown egg, and refuses at the pet limit", function()
+			local data = newData()
+			addEgg(data, "a", 1, "Common", "Leafy")
+			Hatchery.place(data, "a", 20, 0, OPEN)
+			local opened, reason = Hatchery.open(data, "a", OPEN + 29, "pet-1", 0.5)
+			expect.falsy(opened)
+			expect.equal(reason, "NotReady")
+			expect.equal(select(2, Hatchery.open(data, "nope", OPEN + 30, "pet-1", 0.5)), "NoEgg")
+
+			-- At the limit the egg waits, ready, until a pet goes.
+			for index = 1, Tuning.MAX_PETS do
+				table.insert(data.Pets, pet("full" .. index, "Common"))
+			end
+			opened, reason = Hatchery.open(data, "a", OPEN + 30, "pet-1", 0.5)
+			expect.falsy(opened)
+			expect.equal(reason, "TooManyPets")
+			expect.equal(#data.Hatching, 1, "still in the pen")
+			table.remove(data.Pets)
+			opened = Hatchery.open(data, "a", OPEN + 3600, "pet-1", 0.5)
+			expect.equal(opened.kind, "Squirrel")
+			expect.equal(#data.Hatching, 0)
+			expect.equal(#data.Pets, Tuning.MAX_PETS)
+		end)
+
+		it("hatches a fused egg's pet with the egg's mutation", function()
+			local data = newData()
+			addEgg(data, "a", 1, "Common", "Leafy")
+			data.Eggs[1].variant = "Molten"
+			local entry = Hatchery.place(data, "a", 20, 0, OPEN)
+			expect.equal(entry.variant, "Molten")
+			expect.equal(Hatchery.open(data, "a", OPEN + 30, "pet-1", 0.5).variant, "Molten")
+		end)
+
+		it("adds up the growth left and finishes it (Skip Growth)", function()
+			local data = newData()
+			data.PenLevel = 2
+			addEgg(data, "a", 1, "Common", "Leafy")
+			addEgg(data, "b", 1, "Epic", "Bear")
+			Hatchery.place(data, "a", 20, 0, OPEN)
+			Hatchery.place(data, "b", 40, 0, OPEN)
+			expect.near(Hatchery.growthLeft(data, OPEN + 10), 20 + 15 * 60 - 10, 1e-6)
+			expect.near(Hatchery.growthLeft(data, OPEN + 10, "b"), 15 * 60 - 10, 1e-6)
+
+			-- Skip on one egg.
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 10, "b"), 1)
+			expect.equal(Hatchery.growthLeft(data, OPEN + 10, "b"), 0)
+			expect.truthy(Hatchery.open(data, "b", OPEN + 10, "pet-b", 0.5), "ready to open")
+			-- Grow All: every growing egg.
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 10), 1)
+			expect.equal(Hatchery.growthLeft(data, OPEN + 10), 0)
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 10), 0, "nothing left to finish")
+			expect.truthy(Hatchery.open(data, "a", OPEN + 10, "pet-a", 0.5))
 		end)
 
 		it("banks each closure's boost on every hatching egg", function()

@@ -9,19 +9,30 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 
 - The map: the hub with a painted START ZONE where the runway begins, then a level runway that winds through seven
   zones (Forest, Desert, Snow, Jungle, Ocean, Volcano, Prehistoric) like a canyon, each longer and wider than the one
-  before (800 studs long and 120 wide in the Forest, up to 2,960 by 400 in the Prehistoric zone), each with its own
-  checkered ground, tall stepped cliffs capped with grass hanging over their edges (a boardwalk over a reef in the
-  Ocean), plants and rocks, distant hills, and a gate with the zone's name (see [The runway](#the-runway)). The
-  cliffs down both sides are broken by fairly large gaps that look out over a valley, with a low railing across.
+  before (800 studs long and 140 wide in the Forest, then 2,000 long in the Desert, up to 3,000 by 500 in the
+  Prehistoric zone). Every zone is
+  built in the chunky studded style of the owner's references: studded ground checkered in two colours, blocky
+  cliffs checkered the same way that change shape every few dozen studs, the zone's plants and rocks, distant hills,
+  and a gate with the zone's name. Each has a look of its own: frozen ponds and ice crystals in the Snow, vines
+  strung across the Jungle, the Ocean under the sea behind a wall of water, glowing cracks in the Volcano, giant
+  dinosaurs in the Prehistoric zone (see [Each zone's look](#each-zones-look)). The cliffs down both sides are broken
+  by fairly large gaps that drop away into a deep chasm, with nothing across them: fall in and you die. About a third
+  of them are very wide
+  (180 to 300 studs, the rest 40 to 80), at least one on each side of every zone.
 - The runway never ends. The last zone repeats seamlessly past the end (ground, banks, gate and obstacles), and
   riders are quietly carried back one repeat at a time, so nobody ever reaches an end or sees one.
 - The hub's stations, in the plaza between the plots: the **Trails** stall (nine trails that stream behind you and
-  multiply your Max Stamina), the **Sell** stall (sell eggs you don't want), and the **fuse machine** (its panel
-  explains fusing; fusing itself is not switched on yet). Terraced cliffs of pale stone and grass ring the hub. See
-  [Hub stations](#hub-stations).
+  multiply your Max Stamina), the **Sell** stall (pick pets out of your pen and eggs on cards and sell them together),
+  and the **fuse machine** (three of the same pet in, an egg that hatches a size bigger out). The Sell and Fuse panels
+  copy the owner's references (29 Nov 2026). The hub is a bright field of studded grass checkered in two
+  greens, with sandy pens, ringed by terraced cliffs of pale checkered stone and grass, in the bright, saturated look
+  of the owner's references. See [Hub stations](#hub-stations) and [The hub's look](#the-hubs-look).
 - Three leaderboard boards in a row beside the start zone: **Top Stamina**, **Top Collectors** (different pets
   found, each mutation counting) and **Top Earners** (dollars a second), each ranking every server's best, with your
   own score and place on a strip under it. See [Leaderboards](#leaderboards).
+- The **Index** (the collection book, from the Index tab on the left): every pet, page by zone and one for the Giants
+  Egg, a silhouette until found; each pet found and each page completed pays dollars and Max Stamina to claim. See
+  [The Index](#the-index).
 - Day and night: each runway cycle is one day. It is broad daylight the moment it begins; when the runway closes,
   night falls in a second (moonlit, not dark) and a big white wall rises across the mouth of the runway, showing a
   moon in the clouds and the seconds until day ("7s"). It is solid, so nobody sets off while the runway is closed.
@@ -29,28 +40,45 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
 - At the start of each day every zone rolls a lineup of eggs that appear on the
   ground at the start of their zone and roll down the runway lap after lap; now and then an extra egg drops
   mid-cycle. There is always an egg at the start of every zone to jump on: one leaves it at least every 4 seconds.
-  Rarity sets their size, speed (27 studs a second for a Common egg up to 54 for an Eternal one; walking is 16) and
-  stamina requirement. Rolling eggs kick up a thick cloud of dust.
+  Secret and Eternal eggs have rolls of their own: at sunrise each zone has a 15% chance of a Secret and a 5%
+  chance of an Eternal in its lineup, and every 10 seconds by day a tiny chance of dropping one (see
+  [The runway](#the-runway)).
+  Rarity sets their speed (44 studs a second for a Common egg up to 88 for an Eternal one; walking is 16) and
+  stamina requirement. Every egg also weighs something, from 100 kg to 49,999,999 kg: its weight sets its size
+  (half a player across up to about 7 players tall, rarer eggs a bit bigger on top) and scales its stamina
+  requirement within its zone's range, and
+  the pet that hatches from it keeps it (see [Weights](#weights)). Rolling eggs kick up a thick cloud themed for the
+  zone they roll through, as big as the egg (see [Egg clouds](#egg-clouds)). An egg about to disappear flickers for its last
+  few seconds first: at the end of its lap, and as the runway closes.
 - When a Secret or Eternal egg spawns, every player sees a line of shiny white text along the top of the screen for
-  5 seconds ("Secret egg has spawned in Volcano!"), each new one beneath any still up, and hears a sparkle (a lineup
+  5 seconds ("Secret spawned in Volcano!"), each new one beneath any still up, and hears a sparkle (a lineup
   egg on its first lap of the day only). Other eggs spawn quietly.
-- Zone-themed obstacles on the runway, small and big (giant stumps, rock outcrops, buttes, walls of ice blocks,
-  shipwrecks, obsidian crags). Eggs nobody is riding steer round them; riders have to steer clear themselves, or
-  lose stamina and slow down. No obstacle or wall kills anyone.
+- Zone-themed obstacles on the runway, small and big (giant stumps, rock outcrops, buttes, ice crystals, heaps
+  of purple rocks, sea rocks, shipwrecks and anchors, lava cones, giant rocks). In the first three zones they are kept
+  small enough to dodge, with at least half the runway open past every row; the big and colossal ones start in the
+  Jungle. Eggs nobody is riding steer round them; riders have to steer clear themselves. Running into one, on an
+  egg or on a pet, costs stamina and slows you down for a moment, and the obstacle shakes, sinks into the ground in a
+  puff of dust and is gone for everyone for 30 seconds. Obstacles are solid to nobody, so a pet never climbs onto
+  one or gets thrown into the air. No obstacle or wall kills anyone; falling off the edge at a gap does. Eggs of 5
+  million kg and up **trample** obstacles: they go straight through, knocking them flat, for free. A pet tramples the
+  obstacles around its size or smaller the same way (bigger pets trample more), but never a giant tree.
 - Every zone has 8 eggs, each with its own blocky model built from parts (see below).
-- Blocky pet models for all 56 zone pets, rigged with joints so they can be animated and ridden (see below), every
-  zone's drawn in the showpiece style (sculpted voxels, glowing Neon, auras, with bloom in the lighting).
+- Blocky pet models for all 56 zone pets, rigged with joints so they can be animated and ridden (see below),
+  all drawn in the chunky showpiece style (blocks turned to follow curves, glowing Neon, auras, with bloom in the
+  lighting).
 - Players never walk on the runway. Walking past the start zone, or jumping off an egg, launches a floaty leap with
   3.5 seconds to land on an egg. Touching the runway first, or running out of time, kills you (back to your plot).
-  That goes for pet riders too: a pet never goes on the runway, so riding one past the start zone sends it away and
-  launches the same leap.
-- **Revives**: if you have one when you miss your leap, you are held where you fell and asked "Use a revive and
+  Except on a pet: a pet carries you onto the runway and down it, and jumping off it there launches the same leap.
+- **Revives**: if you have one when you miss your leap (or fall off the edge), you are held where you fell and asked "Use a revive and
   carry on?" for 6 seconds. **REVIVE** puts you back in the air just above the nearest egg, with a fresh leap;
   **No thanks**, or letting the time run out, sends you back to your plot as usual. Revives are bought in the shop
   (and come in its packs) and kept until used (`src/server/Logic/Revives.luau`; the numbers are `REVIVE_*` in
   `Config/Tuning`).
-- On an egg: steer left/right and stay on until the claim meter fills. Steering into the side of the runway (a bank,
-  or the railing across a gap) bounces the egg back off it, which costs some stamina.
+- On an egg: steer left/right and stay on until the claim meter fills. Steering into a bank bounces the egg back off
+  it, which costs some stamina; steering into the edge at a gap sends the egg over it, and you with it.
+- **Falling off the edge** (decided 25 Nov 2026): the gaps in the banks have no railing. Ride your egg over the edge
+  there, run your pet off it, or leap or get thrown off past it, and you fall into the chasm and die ("Fell off the
+  edge!"), unless you use a revive, which puts you back over the runway.
 - Riders run on top of their egg as it rolls, faster on faster eggs. They lean into their steering and stumble when
   the egg bumps into something. As their stamina is about to run out they wobble and windmill their arms. Once the
   egg is theirs they punch the air, and when they are thrown off they tumble away. Players rolling on their training
@@ -62,51 +90,74 @@ The first playable slice: **the runway, riding, hatching and pens**, plus **the 
   unclaimed egg (or dying on it) leaves it rolling for anyone.
 - The 5-minute runway cycle: the runway is open all day (4 minutes 50 seconds), then, after a warning, closes for
   the 10-second night, which clears every egg without a rider.
-- Claimed eggs go into your Roblox inventory (the hotbar at the bottom of the screen, one tool per kind of egg, such
-  as "Acorn Egg x3") and the **Eggs** tab on the right. Hold one and click (or tap) a spot in your pen to put it
-  down: it hatches there on a timer, faster while the runway is closed, sometimes as a Gold, Diamond or Rainbow
-  mutation.
-- The **Pets** tab shows the eggs hatching and every pet you have. Put pets in your pen or take them out, or
-  **Equip best**. Pets in the pen roam it and earn dollars every second. Sell pets for dollars.
-- The green button at the front of your pen buys a bigger pen: room for more eggs at once and more pets.
-- Ride any of your pets round the hub: it carries you faster than walking, but costs stamina while you ride, and
-  bucks you off when your stamina runs out.
+- Claimed eggs go into your Roblox inventory, and only there (the hotbar at the bottom of the screen, one tool per
+  kind of egg, such as "Acorn Egg x3"). Hold one and click (or tap) a spot in your pen to put it down: it grows
+  there on a timer, faster while the runway is closed, then waits, ready, until you open it (the **Open** prompt at
+  the egg, or the **Eggs** tab on the right, which lists the eggs in your pen) and it hatches, sometimes as a Gold,
+  Diamond or Rainbow mutation. **Grow All** and **Skip** finish growing eggs for Robux.
+- The **Pets** tab lists every pet you have, each with a 3D picture, its tags (rarity, mutation, size) and what it
+  earns. **Equip** / **Unequip** puts pets in your pen or takes them out, or **Equip Best**. Pets in the pen roam it
+  and earn dollars every second. Tap a pet to ride it; sell pets at the Sell stall.
+- The green button at the front of your pen buys a bigger pen: room for more eggs at once and more pets. Every
+  level is a new kind of pen, each grander than the last, from a plain wooden Starter Pen to a Golden Palace (see
+  [A bigger pen](#a-bigger-pen)).
+- Ride any of your pets round the hub and down the runway: it carries you faster than the eggs of its rarity roll
+  (much faster for Mythic, Secret and Eternal pets), but costs stamina while you ride, more for rarer and heavier
+  pets, and bucks you off when your stamina runs out.
 - Each player gets one of 8 plots when they join, with their name over the gate, and respawns there. Everything is
   saved (ProfileStore); older saves are brought up to date as they load (eggs and pets saved before the Jungle
-  went in as zone 4 move one zone along). See [Eggs, pens and pets](#eggs-pens-and-pets).
+  went in as zone 4 move one zone along, and deleted eggs and pets become what their zone gives at that rarity
+  now). See [Eggs, pens and pets](#eggs-pens-and-pets).
 - A **training stick** in front of every pen: a roller over a trough of water. Step up and roll on it (birling) for
   as long as you like: every quarter of a second adds Max Stamina for good, with a "+1" floating over your head, and
   "2x" bubbles pop up to tap for a burst of double stamina. Eight tiers, from a twig to a rainbow crystal, bought with
   dollars or Robux. See [The training stick](#the-training-stick).
-- The HUD: Shop and Settings tabs on the left edge, eggs, Max Stamina and dollars (with what your pen earns a
+- The HUD: Shop, Index and Settings tabs on the left edge, eggs, Max Stamina and dollars (with what your pen earns a
   second) at the bottom left as big numbers on dark bands (the green "+" buttons open the shop at that section), the
-  Eggs (an egg), Pets (a paw) and Ride tabs on the right edge, the day and night clock at the bottom right (a moon and
+  Eggs, Pets and Ride tabs on the right edge (the left tabs are wide bars, lime, sky blue and purple, outlined in
+  near-black with a lattice of fine light diamonds across them, each with its picture and its name in big white
+  letters; the right tabs are square tan wooden tiles with dark braces crossing them like a crate and a picture in
+  the middle, only the Ride tile also naming itself; the pictures, a shopping bag, an open book, a gear, an egg in a
+  nest, a coral paw print and a saddle, sway gently; `Ui/IconButton`, pictures drawn from frames in
+  `Ui/HudIcons`), the day and night clock at the bottom right (a moon and
   "in 3m 20s" until night by day, a sun and the time until sunrise by night), a timer while a server luck boost runs,
   the stamina and claim meters (bottom centre), a "Land on an egg!" countdown while leaping, and the shiny white
   lines along the top when Secret and rarer eggs spawn. There is no runway timer or zone name across the top: a
   short message says when the runway is about to close, and when it closes.
+- The Shop, Index, Settings and station panels open in the middle over a dimmed backdrop. One closes on its close
+  button, on its own tab, or on a click outside it; a click anywhere on the panel itself never closes it (the
+  backdrop, `Hud.luau`, lets through clicks that land on an open panel).
 - Every panel and button shares one glossy look (`src/client/Ui/Theme.luau` and `Widgets.luau`): a thick white rim,
   a white-to-lavender title band, a deep indigo body, cards in dark gradients with bright edges, chunky white
   lettering outlined in navy, section headings with a thin line, and a purple main button on a darker lip.
-- **Shop** ("Coop Shop"): two **packs** at the top (see [Packs](#packs)), the next tier of the training stick and
+- **Shop** ("Coop Shop"): two **packs** at the top (see [Packs](#packs)), the limited-time **Giants Egg** (golems
+  only, 1, 3, 10 or 50 at a time, each golem's chance on its card; see [The Giants Egg](#the-giants-egg)), the next tier of the training stick and
   the next pen level, each for Robux or dollars (the same upgrades as the stick's sign and the pen's green button),
   x2 / x4 server luck for 15 minutes (rarer eggs for everyone), Max Stamina packs, Double Your Stamina (each purchase
-  doubles Max Stamina, from x2 up to x1024), revives (+1, +5, +15), dollar packs, and the x2 Dollars pass (every pet
+  doubles Max Stamina, from x2 up to x1024; 3, 9 and 27 Robux for the first three, then 54, 99, 139, 199, 279, 329
+  and 499 for the last),
+  revives (+1, +5, +15), dollar packs, and the x2 Dollars pass (every pet
   in your pen earns double). Robux purchases are granted exactly once, and only reported to Roblox once saved.
-- **Settings**: Music / Effects / Nature volume, show others' pets / your pets, reduce camera shake, vibration.
+- **Settings**: Music / Effects / Nature volume, show others' pets / your pets, reduce camera shake, vibration, and
+  **Performance Mode** (on at first on phones and tablets, off on computers; see [Performance](#performance)).
   Saved to the player's account.
-- The Egg Avalanche server event: twice the eggs in every zone for one runway cycle, once an hour.
-- **Offline earnings**: coming back after at least a minute away, a **Welcome Back!** popup shows what your pets
-  earned while you were gone (only your first hour away counts), with a treasure chest heaped with cash and the
-  amount in big gold letters. **Claim!** takes it; **Claim x3** (29 Robux) takes three times as much; the red close
-  button takes it too. Anything not claimed is paid when you leave, so it is never lost. The rules are in
+- The game is kept light enough for phones: each device draws only the eggs inside the fog, zones unload behind you,
+  only big parts cast shadows, and the sun moves in small steps (see [Performance](#performance)).
+- **Server events** (see [Server events](#server-events)): the **Titan Egg** and **Magma Rain** take turns every 30
+  minutes, with a countdown on screen, a warning a minute before and a big splash as each begins. A giant Titan egg
+  lands in a random zone and tramples whoever is in its way; Magma Rain darkens the sky and drops meteors that knock
+  riders off and can turn eggs into magma eggs (they hatch Molten).
+- **Offline earnings**: every time you log in, a **Welcome Back!** popup shows what your pets earned while you were
+  gone (only your first hour away counts; a new player or an empty pen sees nothing), with a treasure chest heaped
+  with cash and the amount in big gold letters. **Claim!** takes it; **Claim x3** (49 Robux) takes three times as
+  much; the red close button takes it at x1. Anything not claimed is paid when you leave, so it is never lost. The rules are in
   `src/server/Logic/Offline.luau`, the popup in `src/client/Ui/WelcomeBack.luau`.
 - An admin panel for testing (see below), and a Model Showroom far from the hub where every pet and egg stands on
   display.
 
 The eggs, pets, runway, plots, hub stations and the cliffs round the hub have their real look; the UI uses emoji
-for most icons (the Eggs and Pets tabs have pictures drawn from frames). Not built yet: duels, other upgrades,
-teleport pads, the Titan Egg event, the tutorial, and all sound apart from the Secret egg alert. The pet and comfort
+for most icons (the Eggs, Growing and Pets tabs have pictures drawn from frames). Not built yet: duels, other upgrades,
+teleport pads, the tutorial, and all sound apart from the Secret egg alert. The pet and comfort
 settings are saved for the systems that will read them.
 
 ## Try it in Roblox Studio
@@ -138,8 +189,10 @@ The code lives in this repository; a place file is a snapshot of it. Two ways to
   scripts it manages (`ReplicatedStorage.Shared` and `.Packages`, `ServerScriptService.Server` and
   `.ServerPackages`, `StarterPlayer.StarterPlayerScripts.Client`); parts and models you added yourself are left
   alone. Publish from Studio as usual when you are happy with it. Shortcut: double-click `Start Rojo.bat` in this
-  folder to start `rojo serve`, and keep its window open while you work. Turning on **Sync Reminder** in the Rojo
-  plugin's settings makes Studio offer to connect whenever you open a place you have synced before.
+  folder to start `rojo serve`, and keep its window open while you work. Rojo 7.7.1 sometimes crashes ("NotFound" in
+  `change_processor.rs`, a Rojo bug); the window then starts it again by itself, and you press **Connect** again.
+  Turning on **Sync Reminder** in the Rojo plugin's settings makes Studio offer to connect whenever you open a place
+  you have synced before.
 
 Saving works in Studio only if the place is published and *Game Settings > Security > Enable Studio Access to API
 Services* is on. Otherwise the game still runs and simply does not save.
@@ -151,9 +204,10 @@ Services* is on. Otherwise the game still runs and simply does not save.
 | Land on an egg | Steer onto it while leaping | Thumbstick | Left stick |
 | Steer | A / D | Thumbstick | Left stick |
 | Leap off an egg | Jump | Jump button | A |
-| Put an egg down | Pick it in the hotbar (1-9), or **Hold** on its card in the Eggs tab, then click a spot in your pen | Tap it in the hotbar, then tap a spot in your pen | Pick it, aim at the spot, R2 |
+| Put an egg down | Pick it in the hotbar (1-9), or **Put one down** in the Eggs tab, then click a spot in your pen | Tap it in the hotbar, then tap a spot in your pen | Pick it, aim at the spot, R2 |
 | Eggs and pets | Click the **Eggs** / **Pets** tabs on the right | Tap them | Select them |
-| Ride / get off your pet | **Ride** on its card, then the **RIDE** / **GET OFF** button | Tap them | Select them |
+| Ride your pet | **Ride** on its card, then the **RIDE** button | Tap them | Select them |
+| Get off your pet | Jump | Jump button | A |
 | Buy a bigger pen | Walk up to the green button by your gate, hold E | Hold its prompt | Hold X |
 | Roll on your training stick | Walk up to it, E | Tap its prompt | X |
 | Tap a "2x" bubble | Click it | Tap it | Select it |
@@ -165,7 +219,8 @@ Services* is on. Otherwise the game still runs and simply does not save.
 Every price and amount is in `src/shared/Config/Shop.luau`. Each Robux item needs its ID from the Creator
 Dashboard (*Monetization > Developer Products* or *Passes*), pasted into its `productId` / `gamePassId`. There is
 one developer product per pen level, one per training stick tier, and one per stamina doubling (x1 to x2, x2 to x4
-...), because a product's price is fixed. Each pack (`Shop.Packs`) and each revive bundle is a developer product too,
+...), because a product's price is fixed. The doublings cost 3, 9, 27, 54, 99, 139, 199, 279, 329 and 499 Robux
+(`Shop.DOUBLING_ROBUX`): set each product's price on the dashboard to match. Each pack (`Shop.Packs`) and each revive bundle is a developer product too,
 and so is **Claim x3** on the Welcome Back popup (`Shop.OfflineTriple`), which the shop itself never lists.
 
 While an ID is `0`, the item cannot be bought in a live game ("This isn't for sale yet"). In Studio, buying it grants
@@ -180,14 +235,14 @@ is listed in `src/server/Config/Admins.luau`. The server checks every command, s
 
 | Tab | What it does |
 | --- | --- |
-| Eggs | Pick a zone, then **Drop** any of its eggs on the runway or **Give** it to your inventory. Eggs drop in front of you (on the runway) or at the start of their zone. Drop a random egg, every egg of the zone, or clear the runway. |
-| Pets | Pick a zone and a mutation (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal), then **Spawn** any of the zone's pets next to you or **Give** it to your inventory, in that mutation. Stand all of the zone's pets in front of you (in that mutation too), or remove the ones you spawned. |
-| Me | **Fly** (move to fly where the camera looks; Space or E to rise, Q or Ctrl to sink) at 40 to 320 studs a second. Walk speed. Stamina: Max x5, 10M, refill, and reset (back to 100 plus what you bought in the shop and trained). Dollars: add $1K, $1M or $1B, or reset to 0, and **Welcome back** (the offline earnings popup, as if you had been away an hour; nothing is saved in Studio, so a play test never shows it otherwise). Training stick: a tier down or up, the last tier, or clear the Max Stamina trained on it. What is in your inventory, clearing it, and **Hatch eggs now** (finishes every egg hatching in your pen). |
-| Events | Start or stop an **Egg Avalanche**. Close the runway now (night falls and the wall rises), or open it now (skipping the rest of a closure). |
+| Eggs | Pick a zone and a **Weight** (Random, or 100 kg up to 99M kg, or any weight on the slider under them), then **Drop** any of its eggs on the runway or **Give** it to your inventory, at that weight. Eggs drop in front of you (on the runway) or at the start of their zone. Drop a random egg, every egg of the zone, or clear the runway. |
+| Pets | Pick a zone, a mutation (Normal, Gold, Diamond, Rainbow, or the packs' Molten) and a **Weight**, then **Spawn** any of the zone's pets next to you or **Give** it to your inventory, in that mutation and at that weight. Stand all of the zone's pets in front of you (the same), or remove the ones you spawned. |
+| Me | **Fly** (move to fly where the camera looks; Space or E to rise, Q or Ctrl to sink) at 40 to 320 studs a second. Walk speed. Stamina: Max x5, 10M, refill, and reset (back to 100 plus what you bought in the shop and trained). Dollars: add $1K, $1M or $1B, or reset to 0, and **Welcome back** (the offline earnings popup, as if you had been away an hour; nothing is saved in Studio, so a play test never shows it otherwise). Training stick: a tier down or up, the last tier, or clear the Max Stamina trained on it. What is in your inventory, clearing it, and **Hatch eggs now** (finishes growing every egg in your pen and opens them all). |
+| Events | **Start a Titan Egg** (in a random zone; press again for another, several at once) or **Start Magma Rain** now (both can run together), or stop either. Close the runway now (night falls and the wall rises), or open it now (skipping the rest of a closure). |
 | Teleport | The hub, the **Model Showroom**, the end of the last zone, the start of any zone, or any other player. |
 
 Eggs and pets given to you are saved like any others: eggs go into your inventory, ready to place in your pen, and
-pets go straight into your pen if there is room. The Titan Egg event is not built yet, so the panel cannot start one.
+pets go straight into your pen if there is room.
 
 ### Model Showroom
 
@@ -210,50 +265,257 @@ require(game.ServerScriptService.Server.Services.ShowroomService).MoveImportedMo
 
 Every egg you claim on the runway goes into your Roblox inventory: the hotbar at the bottom of the screen has a tool
 for each kind of egg you hold, named with how many you have ("Acorn Egg x3"); holding one puts the egg in your hand.
-The **Eggs** tab on the right of the screen lists them too, each with its rarity and how long it takes to hatch, and a
-3D preview of the one you pick (its **Hold** button puts that egg in your hand). `EggToolService` keeps the tools
-in step with your saved eggs (they come back when you respawn); `EggToolController` puts them down.
+That is the only place eggs not yet put down are listed (decided 29 Nov 2026): the **Eggs** tab on the right shows
+the eggs in your pen (the Growing Eggs panel, below), and its "Put one down" button takes an egg from the inventory
+into your hand. `EggToolService` keeps the tools in step with your saved eggs (they come back when you respawn);
+`EggToolController` puts them down.
 
 **Your pen.** Your plot is one of 8 fenced pens at the hub, four across the back facing the runway and two down
 each side of the plaza, with your name over the gate (`src/shared/Plots.luau` lays them out; `src/server/Services/PlotService.luau` hands them out and builds
-them). It is open grass: hold an egg and click (or tap) anywhere in it, and the egg goes down right there (or as near
+them). It is an open, sandy yard: hold an egg and click (or tap) anywhere in it, and the egg goes down right there (or as near
 as it can without crowding another one), on a little straw bed with a countdown above it. While you hold an egg, a
-see-through egg on a ring shows where it would go: green in your pen, red anywhere else. A new pen hatches 2 eggs at
+see-through egg on a ring shows where it would go: green in your pen, red anywhere else. A new pen grows 2 eggs at
 once and holds 10 pets.
 
-**Hatching.** Hatch times go by rarity, from 30 seconds for a Common egg to 6 hours for an Eternal one
+**Hatching.** Grow times go by rarity, from 30 seconds for a Common egg to 6 hours for an Eternal one
 (`src/shared/Config/Rarities.luau`). They are worked out from timestamps (`src/shared/HatchMath.luau`), so eggs keep
-hatching while you are offline. While the runway is closed every egg in the server hatches 30 times as fast, and that
-extra time is kept when the next cycle starts. When an egg hatches it bursts open. Its pet is Normal, or with luck a
+growing while you are offline. While the runway is closed every egg in the server grows 30 times as fast, and that
+extra time is kept when the next cycle starts. A grown egg does not hatch by itself (decided: hatching is manual): it
+waits in the pen, its board saying "Ready to open!", until you open it, with the **Open** prompt at the egg (only you
+see it, on your own eggs) or the **Open** button in the **Eggs** tab (`Hatchery.open`, the `OpenEgg` remote). At
+100 pets (`Tuning.MAX_PETS`, pen and inventory together) a ready egg can't be opened ("You have too many pets"): it
+waits until you sell one. When an egg is opened it bursts open. Its pet is Normal, or with luck a
 mutation: **Gold** (8%, shiny gold), **Diamond** (4%, bright icy-blue glass) or **Rainbow** (1%, every
 colour from a teal tail through blue, purple and red to a green head). Each sparkles, is worth 1.5, 3 or 10 times as
 much, and is a little faster to ride (`src/shared/PetVariants.luau` draws them; the odds are in
 `Config/Economy`). Silver was removed: any Silver pets already saved turn Gold.
-Two more mutations never hatch and only come with the shop's packs: **Molten** (black obsidian whose pale markings
-glow like lava, shedding embers) and **Crystal** (see-through cyan glass, sparkling), each worth 10 times as much
-and the fastest to ride.
+One more mutation never hatches and only comes with the shop's packs: **Molten**, worth 10 times as much and the
+fastest to ride. It follows the owner's reference pictures of another game's molten pets: the same pet with its hide
+turned jet black, its darker markings and bands glowing hot red, its other details (horns, claws, frills, spikes,
+trim, pale patches) glowing orange to gold, and whatever already glowed burning brightest, gold-yellow, with embers
+rising off it and its aura turned to fire. Telling hide from markings takes the whole pet, so `PetVariants.plan`
+sorts the pet's colours first: the most used ones (three quarters of it) and close shades of them are its hide and
+turn black, except broad bands darker than the hide, which glow red; of the rest, darker shades of the hide glow red
+and everything else glows orange to gold. A Molten pet gives off no light of its own (a light inside it turned the
+black brown); its halo is its glowing parts blooming. **Crystal** (see-through cyan glass, sparkling), the Super
+Pack's old mutation, is shelved: nothing gives it any more, the admin panel leaves it out, and a pet that has it is
+still drawn that way.
 
-**Pets and dollars.** The **Pets** tab lists the eggs hatching and every pet you have, each with what it earns. Pets
-in your pen wander round it and earn dollars every second, more for rarer pets, pets from deeper zones (10 times the
-zone before) and mutations. **Put in pen** / **In pen** chooses which pets are in it; **Equip best** fills it with
-the ones that earn the most. **Sell** (tap twice) pays 150 seconds of the pet's earnings. Dollars show at the top
-left, with what your pen earns a second.
+**The Eggs tab** (`src/client/Ui/GrowingPanel.luau`; one tab for eggs since 29 Nov 2026, the Growing Eggs panel),
+drawn after the owner's reference, with its colours and
+button shapes measured off it: a tan title bar with "Growing Eggs" and a yellow-to-orange **Grow All** button (just
+the words, as on the reference; Roblox's purchase box shows the price), over a blue-grey studded body with a row per
+egg in your pen. The panel, its title bar and every row have a black edge with a thin blue-grey line inside it. Each
+row has a 3D picture of the egg on a burst of light rays fanning out across the left of the row, then either a
+square-edged bar filling bright green as it grows, with the time left on it, and a **Skip** button with its own
+price, or, once it is ready, a lime **Open** button. Ready eggs come first, then the ones closest to ready; a last
+row shows the room left for more eggs, with a **Put one down** button that takes an egg from your Roblox inventory
+into your hand (or, with none, says to claim eggs on the runway). The tab's badge counts the eggs ready to open.
 
-**A bigger pen.** The green button at the front of your pen, beside the gate, buys the next size up (the price is
-over it): the fence moves out 10 studs, and the pen hatches one more egg at once and holds one more pet, up to 10 eggs
-and 18 pets at level 9. The numbers are in `src/shared/Config/Economy.luau`.
+**Skip Growth.** Grow All finishes every growing egg and Skip finishes one, so they are ready to open. The price
+follows the time left at normal speed (Grow All adds up every growing egg's): Robux = 29 x (hours left)^0.764,
+rounded to the nearest price step, every 10 Robux up to 299 and every 50 up to 999 (`Shop.skipGrowthPrice`; 9 for 15
+minutes, 29 for an hour, 349 for a day). Each step is a developer product of its own (`Shop.SkipGrowthSteps`, all
+`productId = 0` until the owner creates them); in Studio they are free test purchases. The server works the price out
+again, remembers which egg was asked for (`ShopService`), and finishes it when the purchase arrives (or every growing
+egg, if that one is no longer growing).
 
-**Riding pets.** **Ride** on a pet's card brings it out under you; then the **RIDE** / **GET OFF** button below the
-tabs gets you on and off it. A pet carries you faster than walking (33 studs a second for a Common pet, up to 66
-for an Eternal one, plus a little for mutations) round the hub. Riding costs 5 stamina a second (20 seconds at the
-starting 100): when your stamina runs out, the pet bucks you off, and you have to rest until you have at least 10
-again before it will carry you. Your stamina comes back as usual once you are off. Pets never go on the runway:
-ride one past the start zone and it goes away and you leap like anyone else; getting on an egg sends it away too.
-Either way it stays away until you ride it again (`src/server/Services/MountService.luau`, the stamina rules in
+**Pets and dollars.** The **Pets** tab (`src/client/Ui/PetsPanel.luau`), drawn after the owner's reference, with its
+colours and button shapes measured off it: a purple-grey studded panel, "5/18 Active" (pets in your pen, out of how
+many it holds) and "3 stored" (the rest) at the top, and near-black rows almost edge to edge, the pets in your pen
+first and the best earners first. Each row has a 3D picture of the pet facing you (turned a little to the left), its
+name, small tags for its rarity, its mutation and its size (none for a Normal size), what it earns a second in big
+green figures, a rose-red **Unequip** button (take it out of the pen) or a green **Equip** one, and under the row a
+line: a thin strip in the mutation's colours over a thicker one in the rarity's (a rainbow for Eternal). A green
+**Equip Best** button hangs from the panel's bottom edge and fills the pen with the ones that earn the most. Nothing
+else, exactly like the reference (decided 29 Nov 2026): tap a row to ride that pet (the pet you ride has a white
+outline); pets are sold at the Sell stall. Rows are kept while their pet is owned (`Ui/KeyedList`), and the 3D
+pictures are built the first time the tab opens, each framed to fill its box (`PetsPanel.fitCamera`). Both tabs'
+buttons are the reference's (`PetsPanel.button`, `PetsPanel.STYLES`): a black edge (dark green for Open), a thin line
+inside it, a face fading from top to bottom with a faint grid of little squares, a band along the foot, and white
+lettering outlined in black over a soft dark halo. Pets in your pen wander round it and earn dollars every second, more
+for rarer pets, pets from deeper zones (10 times the zone before) and mutations. Selling pays 150 seconds of the pet's
+earnings. Dollars show at the top left, with what your pen earns a second.
+
+**A bigger pen.** The green button at the front of your pen, beside the gate, buys the next size up (the price and
+the name of the next pen are over it): the fence moves out 10 studs, and the pen hatches one more egg at once and
+holds one more pet, up to 10 eggs and 18 pets at level 9. The numbers are in `src/shared/Config/Economy.luau`.
+
+Every level is its own kind of pen, each grander and more detailed than the last (names in
+`src/shared/Config/PenLooks.luau`, built from parts by `src/server/Map/PenModels.luau`; the gate posts and the name
+board are restyled to match):
+
+| Level | Pen | What it looks like |
+| --- | --- | --- |
+| 1 | Starter Pen | a sandy yard with a plain wooden fence, like the owner's reference |
+| 2 | Farm Pen | a ranch fence of boards on capped posts, hay bales in the back corners, water troughs, cart wheels |
+| 3 | Picket Pen | a white picket fence round a border of grass with flowers |
+| 4 | Garden Pen | the picket fence inside a hedge, lamp posts, flower boxes, a stepping-stone path from the gate |
+| 5 | Stone Paddock | a low wall of mossy stones, pillars with lanterns, a wooden rail, a cobbled edge, potted bushes |
+| 6 | Castle Yard | battlements, red banners, torches, a tower with a blue roof and a flag at every corner |
+| 7 | Royal Garden | a marble balustrade, gold-capped pillars with red banners, golden urns, a red carpet, a gold-framed board |
+| 8 | Crystal Sanctuary | lavender marble walls grown over with glassy crystals, glowing clusters, sparkling corner crystals |
+| 9 | Golden Palace | golden railings, gem-topped pillars, palace towers, a crowned golden arch over the gate, a rainbow trim |
+
+Everything a pen adds stands on or just outside the fence line, or lies flat on the floor, so it never blocks the
+gate or the ground where eggs go, and never reaches into the next plot (`tests/specs/pens.spec.luau` checks every
+level, as well as a part budget of 900 a pen). The grass behind a pen, where it will grow, is checkered like the
+hub's.
+
+**Riding pets.** **Ride** on a pet's card brings it out under you; then the **RIDE** button below the tabs gets you
+on it. Jumping gets you off it (decided 23 Nov 2026: there is no Get Off button; while you ride, the RIDE button says
+**JUMP TO GET OFF**). Jump off at the hub and the pet walks back to your pen, out of the plaza and in through the gate
+(24 studs a second, `PET_HOME_SPEED`), and fades away there.
+
+A ridden pet wears a **saddle** (decided 27 Nov 2026, `PetRig.addSaddle`): a blanket in the colour of its rarity,
+trimmed in gold, over its back, and a dark leather seat with a high back and a horn topped with a gold knob, sized for
+the rider whatever the pet's size. You sit in it, and you **move with the pet**: each pet's seat is on one of its limbs
+(its `seatLimb`: the Body for most, the Kraken's mantle, or as a design says), the saddle is welded to that limb, and
+every frame `PetAnimationController` moves and turns your body just as that limb moves, through the joint that holds
+your body to your root part (so you bob, rock and rear with its back, and never sink into a big pet that rises under
+you). While you move, the pet **runs flat out** (decided 27 Nov 2026: `PetAnimations.runFor`): four-legged pets
+gallop, lizards scuttle, hoppers bound, bipeds and golems sprint leaning forward, swimmers swim hard, the Kraken hauls
+itself along at full stretch, serpents swim fast, and winged pets and dragons fly low with you on their back. A pet
+you leave on the runway runs on the same way. Some pets have a run of their own (decided 28 Nov 2026, after the owner
+looked through every pet's run on the `tools/pet-moves` page; a design's `run`): the Brachiosaurus, Woolly Mammoth and
+Molten Rhino stomp along in a hurry (HeavyRun: short, quick, heavy steps, feet lifted high, the body heaving onto
+each one), the Blaze Stallion and Obsidian Goat truly gallop (GallopRun: hind feet, then front feet, then a gathered
+leap, rocking nose up and down, the neck pumping), and the Lunar Dragon flies (FlyRun: a wave rippling up and down its
+body from neck to tail as it climbs, dives, swerves and banks). The Leviathan swims harder: its coils sweep from side
+to side, more towards the tail, and roll up and down a quarter beat behind, its fins rowing.
+
+A pet carries you 20% faster than an egg of its rarity rolled before the eggs were made 25% faster (24 Nov 2026: that
+speed-up was for eggs only), the rarest pets faster again (Mythic pets 50%, Secret 75% and Eternal 100%), but always
+at least 10% faster than eggs of its rarity roll now, so every pet outruns them; and each zone's pets 10% faster than
+the zone before's of the same rarity. A Forest pet runs 48 studs a second for a Common, 76 for a Legendary, 108 for a
+Mythic, 137 for a Secret and 168 for an Eternal, plus a little for mutations; a Desert pet 10% faster, and so on, up
+to 298 for a Prehistoric Eternal (walking is 16). The numbers are `PET_EGG_BASE_SPEED`, `PET_SPEED_OVER_EGG`,
+`PET_SPEED_BOOST`, `PET_MIN_OVER_EGG` and `PET_ZONE_SPEEDUP` in `src/shared/Config/Economy.luau`
+(`PetWorth.mountSpeed`).
+
+Riding costs stamina every second, more for rarer and heavier pets (`PetWorth.rideDrain`, numbers `PET_RIDE_*` in
+`Tuning.luau`): 5 a second for a Common of a typical weight (50,000 kg), times 1, 1.5, 2, 3, 4, 6, 8 or 10 from Common
+to Eternal, times x0.5 at 100 kg up to x5 at 99 million kg for its weight (see [Weights](#weights)): a typical Common
+costs 5 a second (20 seconds at the starting 100 stamina), a typical Eternal 50. The pet's card shows its cost.
+When your stamina runs out, the pet bucks you off, and you have to rest until you have at least 2 seconds' riding
+again before it will carry you. Your stamina comes back as usual once you are off.
+
+**Pets on the runway.** A pet carries you past the start zone and down the runway, its feet on the ground: no leap,
+and touching the runway is fine. Press jump there to leap off it for an egg, carried on at the pet's speed (the red
+circle and magnet help you land as usual, but only once you are off: they leave a pet rider alone, even one carried
+into the air off the top of an obstacle, who would otherwise be held hovering over the egg, pet and all, too high to
+get on it); the pet lets go of you at once and keeps running on down the runway for 2
+seconds, following its bends, then slows to a stop as it fades away over 1.5 seconds (`Shared/LeftPet`, the times
+`PET_LEFT_RUN` and `PET_LEFT_FADE` in `Tuning.luau`; one left on the runway any other way does the same, and one left
+at the hub any way walks home to your pen). If it bucks you off there, you leap for an egg the same way, though with
+no stamina left an egg will not carry you far. A pet only comes out off the
+runway, so it cannot catch you after a missed leap (revives are for that), and getting on an egg sends it away. Either
+way it stays away until you ride it again at the hub. At the end of the endless last zone a pet rider is carried back
+one loop like everyone else (`src/server/Services/MountService.luau`, `src/client/Controllers/MountController.luau`
+runs and fades left pets, `src/client/Controllers/RideController.luau`; the stamina rules in
 `src/server/Logic/RunwaySim.luau`).
+
+**Pets running into obstacles** (decided 26 Nov 2026: obstacles "temporarily should slow anyone and take a hit to the
+players stamina that run into them ... regardless whether on an egg or riding a pet"). A pet that runs into an
+obstacle slows to 40% of its speed for the obstacle's slow time (0.6 s for a Bump, 1.2 s for a Crash, 2 s for lava, mud
+or tar) and costs its rider stamina: the tier's share of 12 seconds of riding that pet (`Tuning.PET_HIT_BASIS`,
+proposed), so a Bump costs 1.2 seconds of riding (6 stamina on a Common pet), a Crash 2.4 (12) and a Slow 1.44 (7.2).
+If that takes the last of it, the pet bucks you off. The obstacle shakes and sinks away, as it does for an egg (see
+Obstacles). The pet hits with its body: 60% of its size each way from its middle, at least 1.5 studs
+(`Config/Obstacles` `PET_BODY_*`), turned the way it faces, so a long pet running sideways reaches further across.
+Your own device spots the hit at once, reports it, slows the pet and shows what it cost; the server checks the report
+against where it sees your pet, catches hits on its own when the pet is well inside one, and takes the stamina
+(`RunwaySim.reportPetHit` and `checkPet`, run by `RunwayService`; `RideController` on the device).
 
 The rules are in `src/server/Logic/Hatchery.luau` and `src/shared/PetWorth.luau`, run by
 `src/server/Services/InventoryService.luau`.
+
+## Weights
+
+Every egg and pet weighs something (decided 26 Nov 2026), from **100 kg** to **99 million kg**. The numbers are in
+`src/shared/Config/Weights.luau` (proposed, to tune in play tests) and worked out by `src/shared/Weight.luau`.
+
+**How eggs are weighed.** Every egg is rolled a weight as it drops on the runway (`RunwayService` gives `RunwaySim` a
+weigher); a lineup egg keeps its weight lap after lap. Runway eggs weigh 100 kg to 49,999,999 kg, most of them 10,000
+kg to 1 million kg, and very light and very heavy ones are rare. Each weight has a size name:
+
+| Size | Weight | Runway egg | What it means |
+| --- | --- | --- | --- |
+| Tiny | 100 to 999 kg | 3% | Half a player across; needs half the stamina; its pet earns half |
+| Small | 1,000 to 9,999 kg | 17% | |
+| Normal | 10,000 to 99,999 kg | 45% | 50,000 kg is typical: an egg needs what it always did, its pet earns what it always did |
+| Big | 100,000 to 999,999 kg | 28% | |
+| Huge | 1M to 4.99M kg | 5.5% | 1M kg: 11 studs across, x1.4 stamina, its pet earns x2 |
+| Giant | 5M to 19.9M kg | 1.2% | An egg this heavy **tramples** obstacles; 5M kg: 17 studs across |
+| Colossal | 20M to 49.9M kg | 0.3% | 50M kg: 34 studs across (about 7 players), x2.2 stamina, its pet earns x6 |
+| Titanic | 50M to 99M kg | Titan Egg event only | A Titan egg, drawn twice as big: 99M kg (the heaviest, decided) 96 studs across, its pet earns x10 |
+
+Within each size, any weight is as likely as any other along the scale of powers of ten. Titanic weights come only
+from the Titan Egg event (`Weight.rollTitanic`, the heaviest the rarest; see [Server events](#server-events)).
+
+**What a weight does.** Everything is a slide on the scale, changing smoothly between the weights in the config:
+- **The egg's size**: its radius goes from 1.3 studs at 100 kg (half a player across) through 3.5 for a typical egg
+  to 17 at 50 million kg and 24 at 99 million (`EGG_RADIUS`), for a Common egg. Rarer eggs are a bit bigger on top
+  (decided 27 Nov 2026; `size` in `Config/Rarities`, proposed): x1.05 Uncommon, x1.1 Rare, x1.15 Epic, x1.2
+  Legendary, x1.25 Mythic, x1.3 Secret and x1.4 Eternal, so the weight still matters most (a 10M kg Common is far
+  bigger than a 100 kg Eternal). A player leaping at a big egg can get on it from low on its side.
+- **The egg's stamina requirement**: its rarity's requirement in its zone (`Config/Zones`) times x0.5 at 100 kg up to
+  x2.2 at 50 million kg (`EGG_STAMINA`), but never less than the zone's easiest egg needs, nor more than the next
+  zone's easiest egg (in the Prehistoric zone, 1.5 times its hardest). So a giant Forest Mythic never needs more than
+  a Desert Common (500). Riding it drains faster to match, and it sells for half its requirement, as before
+  (`EggSpec.requirement`, `EggSpec.sellValue`).
+- **Trampling**: an egg of 5 million kg or more (`TRAMPLE_KG`) rolls straight on instead of swerving round
+  obstacles, and knocks flat every one it rolls into, ridden or not (the server checks riderless ones,
+  `RunwaySim._trampleObstacles`). Its rider is never slowed and loses no stamina ("Trampled a boulder!"). Its weight
+  shows in orange on its label. Pets trample by size instead (below).
+- **Pets trample obstacles their size or smaller** (decided 27 Nov 2026: "pets can trample any obstacle that is around
+  their size or smaller, any obstacles bigger, would have the normal effect ... the giant trees in prehistoric, would
+  not have any pets large enough to trample them"). Size is bulk: the cube root of width x length x height, in studs,
+  the same measure the weights size pets by. A pet tramples an obstacle up to 1.2 times its own bulk
+  (`PET_TRAMPLE_MARGIN`, "around their size", proposed): knocked flat as usual, but the pet is not slowed and its
+  rider loses no stamina ("Trampled a bush!"). Bigger obstacles slow it and cost stamina as usual. Giant trees are
+  never trampled (`NEVER_TRAMPLED`), however big the pet: since the biggest pets were made 50% larger (28 Nov 2026),
+  the heaviest Lava Dragons, Leviathans and a few others are drawn bulkier than the smallest giant trees (up to 94,
+  against 65), so it is the rule that stops them. Each obstacle kind's bulk was measured from its model at many sizes
+  (`Config/Obstacles` `BULK`, each within 15%; measure again if a model changes much); a pet's is its root part's
+  (`Obstacles.petBulk`, `Obstacles.petTramples`). What a pet of average build tramples, by weight (shares of each zone's
+  obstacles, Forest to Prehistoric, measured 27 Nov 2026):
+
+  | Weight | Pet bulk (all pets) | Forest | Desert | Snow | Jungle | Ocean | Volcano | Prehistoric |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 100 kg | 3-7 studs | 38% | 54% | 0% | 10% | 0% | 10% | 3% |
+  | 10,000 kg | 5.5-12 | 57% | 70% | 20% | 40% | 23% | 53% | 40% |
+  | 50,000 kg (typical) | 6.5-15 | 57% | 84% | 47% | 52% | 37% | 64% | 53% |
+  | 1 million kg | 10-23 | 67% | 87% | 78% | 67% | 72% | 80% | 73% |
+  | 20 million kg | 20-44 | 100% | 100% | 100% | 93% | 95% | 95% | 82% |
+  | 99 million kg | 48-107 | 100% | 100% | 100% | 100% | 100% | 100% | 91% |
+
+  A typical Fox (about 3 by 7 by 16 studs) tramples bushes, stumps, toadstools, logs and the smallest boulders, but
+  not a bigger boulder, an oak, a giant stump or a rock outcrop.
+- **The pet keeps its egg's weight** (`Hatchery.place` and `hatch`). It is drawn at that weight's size
+  (`PetRig.build(kind, variant, kg)`): a pet of average build (as big as a Reindeer) is drawn about 4 studs bulky at
+  100 kg, 14.5 at 50,000 kg, 26 at 1 million, 58 at 50 million and 66 at 99 million kg (`PET_BULK`): one even curve,
+  a pet growing about 58% each time its weight is multiplied by ten (decided 28 Nov 2026: the sizes between were "too
+  small", so they were scaled up to lead smoothly to the top). Every pet keeps a little of its own build
+  (`PET_OWN_BUILD`), so dragons stay bigger than bunnies of the same weight. A Lunar Dragon is about a player tall
+  (5 studs, 14 long) at 100 kg, 48 studs long at 50,000 kg, 87 at 1 million, 189 at 50 million and 217 at 99 million
+  kg, half as long again as a fully upgraded pen (140 by 84; the owner wanted the biggest pets at least 50% larger
+  than the first build's 144). A typical Bunny is 15 studs tall. A pet too big to walk about its pen stands in the
+  middle of it.
+- **The pet's income**: x0.5 at 100 kg, x1 at 50,000 kg, x2 at 1 million, x6 at 50 million and x10 at 99 million
+  (`PET_INCOME`).
+- **The pet's riding cost**: x0.5 at 100 kg up to x5 at 99 million (`PET_RIDE_COST`), on top of its rarity's.
+
+**Where you see it.** Each egg on the runway shows its weight between its rarity and its stamina requirement; the
+Eggs and Pets tabs, the hatching countdowns in your pen and the "hatched!" message show it too. Eggs hatching in your pen are drawn bigger or smaller with their weight, but never too big for
+their straw bed. The **Sell** stall sells the lightest egg of a kind first, and holding an egg puts down your heaviest
+of that kind first. Pack pets weigh 1 million kg (`PACK_KG`).
+
+**Older saves.** Eggs and pets saved before weights are each given one when the save loads, rolled like a runway
+egg's from their id, so it is the same every time (`Hatchery.migrate`, `Weight.fromSeed`).
+
+**Testing it.** The admin panel's Eggs and Pets tabs have a **Weight** picker (Random, 100 kg, 10K, 1M, 10M, 50M
+and 99M kg): eggs dropped and given, and pets given and spawned, get that weight.
 
 ## The training stick
 
@@ -341,24 +603,75 @@ steps with the golden "?" egg floating inside, gears, four lamp pillars and thre
   | 8 | Galaxy | Mythic | $100M | x18 | deep space, full of stars |
   | 9 | Rainbow | Eternal | $750M | x25 | a wide rainbow with a white halo, rainbow stars and a light |
 
-  Two more come only in the shop's packs, as each pack's "aura": the **Molten Trail** (Epic Pack: glowing lava
-  cooling to black obsidian, shedding embers, Max Stamina x5) and the **Crystal Trail** (Super Pack: white, cyan,
-  blue and pink glass, sparkling, x8). They cannot be bought for dollars.
+  Two more come in the shop's packs, as each pack's "aura", and are sold at the stall too (no trail is pack-only),
+  priced by their boost: the **Molten Trail** (Epic Pack; Mythic, $125K: glowing lava cooling to black obsidian,
+  shedding embers, Max Stamina x5) and the **Crystal Trail** (Super Pack; Secret, $1M: white, cyan, blue and pink
+  glass, sparkling, x8). The stall lists all eleven cheapest first.
 
-  The stall's panel shows a card for each in a row that scrolls sideways, like the owner's reference: a bright card
-  in the colour of the trail's rarity (grey for Common, green for Uncommon, blue for Rare and so on; a soft rainbow
-  for Eternal) with a faint pattern of blocks, its name and rarity, a big 3D picture of a blocky runner in the
-  trail's colours with the trail sweeping out behind it (its halo and particles too), its boost ("x1.5 Stamina"), and
-  a big button (its price, Equip, or Equipped; for a pack's trail not owned yet, **In Packs**, which opens the shop at
-  its packs). The list is in `src/shared/Config/Trails.luau`; `StationService` draws them on characters.
-- **Sell**: sell 1 or all of a kind of egg from your inventory, for half its stamina requirement in dollars (a
-  Forest Common egg sells for $25). Eggs already hatching in your pen are not for sale; pets sell from the Pets tab.
-- **Fuse machine**: three of the same pet go in, and an egg of that pet comes out, usually hatching a size bigger.
-  The rules are written and tested (`src/server/Logic/Fuse.luau`, sizes in `src/shared/Config/PetTraits.luau`), but
-  pets do not have sizes yet, so for now the machine's panel only explains how it will work.
+  The stall's panel shows a card for each in a row that scrolls sideways, in the style of the owner's "Auras"
+  reference (`src/client/Ui/TrailCards.luau`): a flat, bright card in the trail's own colour (green Leaf, yellow
+  Sunbeam, sand Sandstorm, aqua Bubble ... a slowly turning rainbow for Rainbow) with a grid of little raised squares
+  and a dark outline; the name in white; "Lvl N" (its place in the row) and its rarity, the rarity word in the
+  rarity's colour (letter by letter in rainbow colours for Eternal); a cream picture box with a dark edge, holding a
+  3D runner all in the card's colour (gold on the Rainbow card) with its trail curling out beside it in the trail's
+  real colours (a bold glowing ribbon, with its halo and particles) and a few twinkling sparkles. The runner is drawn
+  like the reference's figures: saturated, every block outlined in dark lines, lit hard (bright tops and chest, deep
+  coloured shadows), in a dynamic running pose, wrapped in a flame aura of its own colour (a band hugging its
+  outline and tongues of flame licking up all round it, each outlined in a deep shade) that, with the runner, fills
+  most of the box. Then the boost ("x4 Stamina") on a strip in a dark shade of the card's colour; and a chunky button with light stripes across its right end: the price (green once affordable, grey until
+  then), Equip (green) or Equipped (gold). The trail you wear has a gold outline. The sparkles and the rainbow move
+  with `UiState.stationClock`, which `StationController` moves only while the panel is open. Unlike the other
+  panels, the Trails panel itself copies the reference too: a pale lavender title bar outlined in navy, a little
+  wider than the body and sitting over its top edge, with "TRAILS" in big white block letters (GothamBlack), a
+  lightning bolt and a square red "X" in a lavender frame; a dark slate body covered in little raised squares,
+  outlined in near-black; a lavender scroll bar; and no line of small print. The cards use the same block letters
+  for the level line, stamina strip and button (the name in GothamBold), and the reference's bold rarity colours
+  (magenta Epic, orange-gold Legendary, red Mythic ...). The list is in `src/shared/Config/Trails.luau`; `StationService` draws them on characters.
+- **Sell** ("Sell Pets", built 29 Nov 2026 after the owner's "Sell Dinos" reference): a lime green title bar with a
+  paw; pets and eggs on tabs of their own, **Pets (n)** and **Eggs (n)** over the cards (2 Dec 2026; the title says
+  "Sell Pets" or "Sell Eggs", and changing tab drops the picks); on the left "Sort By:" **Value** or **Rarity** (the one in use green, with a blue arrow), **Select All** with a
+  round tick box, and a note that pets in your pen (and the pet you ride) cannot be sold; on the right a grid of dark
+  cards, three to a row, one for each pet out of your pen and each egg you carry: its name in its mutation's colour,
+  its rarity, mutation and size in small coloured capitals, its 3D picture, what it earns a second in big green
+  figures ("EGG" for an egg), and its price on a dark bar with a bundle of cash. Tap cards to pick them (green outline
+  and tick); the bottom bar shows the **Total Value** and **Sell (n)** sells them all at once (remote `SellItems`,
+  `Stalls.sellItems`). A pet sells for 150 seconds of what it earns; an egg for half its stamina requirement (a
+  typical Forest Common egg $25; heavier eggs sell for more). Eggs already in the pen are not for sale. This is the
+  only place pets are sold (the Pets tab has no Sell button, decided 29 Nov 2026).
+- **Fuse machine** (built 29 Nov 2026 after the owner's "Fuse Machine" reference): a magenta title bar; "Bring 3
+  same Pets to Fuse" over "Fusing gives an egg that hatches a size bigger!"; three dark slots, each "Empty" with a
+  green "+" and the size of the pet put in at its foot; dark pipes from the slots to a box with a big "?" (the odds of
+  each size and mutation once three are in); and a green button counting "3 Pets Left", then "Fuse!". The "+" opens
+  a picker of the pets that can go in: out of the pen, not ridden, and the same kind as any already in (golems cannot:
+  they have no egg to come back as). Tapping a full slot takes its pet out. A card beside the machine shows three
+  small pets making about one big one, until "OK!". Fusing takes the three pets and puts an egg of their kind in your
+  inventory, hatching in the rolled mutation and size (the rules in `src/server/Logic/Fuse.luau`: each pet put in has
+  a 1 in 3 chance to pass on its mutation and to set the size, which then grows a step, surely up to Big). The egg
+  weighs what the pet that set its size did; when the size grows, a weight within the new size (proposed). Remote
+  `FusePets`.
 
-The rules are in `src/server/Logic/Stalls.luau` (and `Logic/Stats.luau` for Max Stamina), run by
-`src/server/Services/StationService.luau`; the panels are `src/client/Ui/StationPanels.luau`.
+The rules are in `src/server/Logic/Stalls.luau`, `Logic/Fuse.luau` (and `Logic/Stats.luau` for Max Stamina), run by
+`src/server/Services/StationService.luau`; the panels are `src/client/Ui/StationPanels.luau`, the Sell and Fuse ones
+in the frame of `src/client/Ui/StudPanel.luau` (coloured title bar, studded dark body, square red "X"), with their
+cards' 3D pictures from `src/client/Ui/PetPictures.luau` (each built only once its card is on screen, a couple a
+frame) and their labels from `src/client/Ui/CardBits.luau`.
+
+## The hub's look
+
+The hub follows the owner's reference screenshots from other games (the idea, in the game's own style):
+
+- **Ground**: Roblox's classic studded plastic in a bright green, checkered in 8-stud squares of two greens lined up
+  with the world grid, so the plaza and every plot's grass meet without a seam (`Build.checker` in
+  `src/server/Map/Build.luau`, laid by `MapService` for the plaza and `PenModels` behind each pen). The brick path up
+  the middle of the plaza is gone. Pens have sandy, studded floors.
+- **Cliffs**: pale stone, the blocks checkered in two greys, under thick, bright studded grass
+  (`src/server/Map/Cliffs.luau`).
+- **Light**: bright and saturated. `MapService` lets the sky's light fill the shade (`EnvironmentDiffuseScale` 0.6)
+  and adds a colour grade (`Lighting.ColorGrade`: a little more saturation and contrast), and keeps the hub's fog
+  far enough out that the hub stays crisp (it closes in out on the runway; see [The runway](#the-runway)). The colours and amounts are at the top of `MapService` and `Cliffs`.
+
+The runway's zones have the same studded, checkered look, each in its own colours (see
+[Each zone's look](#each-zones-look)).
 
 ## Leaderboards
 
@@ -393,21 +706,246 @@ can buy each pack once (the card then says OWNED).
 | | Epic Pack ("MOST POPULAR") | Super Pack ("BEST VALUE") |
 | --- | --- | --- |
 | Price | 149 Robux | 299 Robux |
-| Pet | Molten Sabertooth Cat, $6.5K a second | Crystal Mantis Empress, $160K a second |
+| Pet | Molten Sabertooth Cat, $6.5K a second | Molten Mantis Empress, $160K a second |
 | Dollars | +$250K | +$1M |
 | Max Stamina | x8, for good | x16, for good |
-| Trail (the pack's "aura") | Molten Trail (x5) | Crystal Trail (x8) |
+| Trail (the pack's "aura"; also sold at the stall) | Molten Trail (x5) | Crystal Trail (x8) |
 | Revives | +2 | +3 |
 | Server luck | | x2 for 15 minutes |
-| "Worth" (crossed out) | 514 Robux (-71%) | 1,496 Robux (-80%) |
+| "Worth" (crossed out) | 326 Robux (-54%) | 1,245 Robux (-76%) |
 
 Each card shows the pack's pet turning over a burst of rays, a tile for each thing in it, what those things would
 cost bought on their own in this shop (dollars at the best dollar pack's rate, the stamina doublings, revives one at
-a time, the luck boost; the pet and the trail come on top), and the price. The pet is a pet from the runway in a
-mutation only packs give (see [Eggs, pens and pets](#eggs-pens-and-pets)); it goes into the pen if there is room. The
+a time, the luck boost; the pet and the trail come on top), and the price. The pet is a pet from the runway in
+Molten, the mutation only packs give (see [Eggs, pens and pets](#eggs-pens-and-pets)); it goes into the pen if there
+is room. The
 Max Stamina boosts of the two packs do not add up: the biggest counts. It multiplies Max Stamina on top of everything
 else, training stick reps included. The packs are in `Config/Shop` (`Shop.Packs`), what buying one does in
 `src/server/Logic/Packs.luau`, run by `ShopService`.
+
+## The Giants Egg
+
+The Robux egg, holding only golems, sold for a limited time at the top of the shop's **Featured** section (built 29
+Nov 2026 after the owner's reference, redesigned the same day: "make the Golem egg and its shop UI 100x better").
+It was the Golem Egg until the owner renamed it the Giants Egg (1 Dec 2026). Every name players see comes from
+`GolemEgg.NAME` in `Config/GolemEgg.luau`; the code still calls it GolemEgg (its config, design, remotes, Index page
+id and saved data), so nothing saved or bought changes. Its developer products' names on the Roblox website are set
+there, by hand.
+
+**The card** (`src/client/Ui/GolemEggCard.luau`) is a little night scene: a sky from deep indigo to a warm glow, a moon
+with its halo, twinkling stars, blocky mountains and ruined pillars on the skyline, rune stones floating in the air.
+On the left the egg turns slowly and floats over a stone pedestal with glowing runes, in front of turning golden rays;
+tap a golem's tile and the pedestal shows that golem with its name, rarity and chance instead (tap the pedestal to
+bring the egg back). On the right "GIANTS EGG" in gold with a band of light sweeping across it, a red "★ LIMITED TIME!
+★" ribbon with folded ends, "Ancient golems awaken! Hatch the DIVINE Fortress Golem, 1%", and three facts (6 golems,
+opens at once, 4 mutations); a throbbing "NEW!" sticker; the time left on a pill ("⏰ Ends in 19d 23h", red in the
+last day). Below, on a dark stone strip, a tile for each golem in its rarity's colour with its name and chance; the
+Divine Fortress Golem's tile is biggest, its golem turning, shown Molten, in a frame of shimmering gold, white and
+rose under "★ DIVINE ★", with sparkles round it. Then four buttons, each with a gift button beside it:
+
+| Eggs | Robux | |
+| --- | --- | --- |
+| 50 | 3,150 | struck through from 4,950, "SAVE 36%" |
+| 10 | 720 | |
+| 3 | 225 | |
+| 1 | 90 | |
+
+| Golem | Rarity | Chance |
+| --- | --- | --- |
+| Coral Golem | Mythic | 45% |
+| Treant | Mythic | 27% |
+| Mossy Ruins Golem | Secret | 14% |
+| Lava Golem | Secret | 8% |
+| Clockwork Golem | Eternal | 5% |
+| Fortress Golem | **Divine** | 1% |
+
+**Divine** (decided 29 Nov 2026: "rarest golem should be 1%, make a new divine tier for it") is the game's ninth and
+rarest rarity, above Eternal: pale radiant gold, drawn shimmering gold, white and rose on the Giants Egg's card and
+show. A Divine pet earns 40 a second in the Forest's scale (Eternal 25), runs 2.25 times as fast as its egg speed
+(Eternal 2), costs 13 times the base to ride (Eternal 10), and glows brightest. No runway egg is Divine yet: the rare
+egg numbers for one wait in `Config/Tuning` (`RARE_EGGS.Divine`). Adding it changed no egg's roll speed (they are
+measured up to Eternal, `Rarities.RUNWAY_TOP_ORDER`).
+
+Each golem can also come out in a mutation: Molten 1%, Rainbow 1%, Diamond 4%, Gold 8% (Molten otherwise only comes
+in the packs). Bought eggs open at once, without going through the pen: the golems join your pets (into the pen while
+it has room) and count in the Index and the Top Collectors board. **The show**: the screen darkens, the Giants Egg
+shakes harder and harder in a burst of golden light ("Opening 10 Giants Eggs..."), there is a white flash, and the best
+golem stands turning in the light with its name and rarity ("YOU HATCHED · Clockwork Golem · ETERNAL!", Divine in
+shimmering gold), the rest in a row under it, the same ones counted together ("x3"), and "AWESOME!" to close it.
+Golems earn, sell and ride like the deepest zone's pets of their rarity. An Eternal, Divine or Molten golem is
+announced to the whole server. A purchase is refused before Roblox's prompt if you have no room for that many pets
+under the 100-pet limit, if Roblox's rules forbid paid random items where you live (`PolicyService`), or once the egg
+has left the shop (`GolemEgg.ENDS_AT`, proposed: 20 Dec 2026); a purchase already paid for is always given. The gift
+buttons only say "Gifting is coming soon!" for now. Its four products have `productId = 0` until they are made on the
+Creator Dashboard (Studio grants them free).
+
+**The egg** (`Designs.GolemEgg`, redrawn 29 Nov 2026): a relic of old temple stone, built of staggered carved blocks
+in three weathered tones with dark mortar between them; a band of amber runes round its middle; a crack of molten
+gold down its right side; a golem's face (a heavy jutting brow, deep-set eyes of glowing crystal, a carved mouth);
+mossy boulder shoulders with glowing runes; a cap of moss with hanging vines and little flowers; a crown of glowing
+crystal shards; rubble round its foot. It is drawn at Divine, and being only ever drawn one at a time (never on the
+runway) it may use up to 320 blocks (282).
+
+The numbers are in `src/shared/Config/GolemEgg.luau`, opening in `src/server/Logic/GolemEggs.luau`, run by
+`ShopService` (remote `GolemEggsOpened`); the card and the show in `src/client/Ui/GolemEggCard.luau`, which
+`ShopPanel` and `ShopController` (its clock, moving only while the shop or show is open) use. The turning pictures are
+`PetPictures.view` with `Spin` and `Bob`.
+
+## The Index
+
+The collection book (built 29 Nov 2026 after the owner's "Dino Index" reference), opened from the blue **Index** tab
+on the left, which shows a red count of the rewards waiting. A sky blue title bar with "Pet Index", **CLAIM ALL** and
+the square red "X". On the left, a page for each zone (and one for the Giants Egg), one under another, laid out like
+the owner's references of 30 Nov 2026: a tall card with the zone's name over a painted picture looking down a path
+into the zone (see below), darkening towards its foot, where a dark green box says what completing the page pays
+("COMPLETE:", then "$2.82K +138" and a **CLAIM!** button, **FIND ALL** until every pet is found, **CLAIMED!** after);
+beside it its pets' square cards, four to a row, each in its rarity's colour criss-crossed with thin dark lines, with
+the pet's name over its 3D picture (a dark silhouette and "???" until found, a red "!" in the bottom corner while its
+reward waits); and under them a green bar of how many of the page's pets are found ("5/8") with a bundle of cash at
+its end. On the right, the picked pet: its picture, name,
+rarity, what a typical one earns a second, **MUTATIONS 1/4** (Normal, Gold, Diamond and Rainbow; Molten too for
+golems), and its **Rewards** (dollars and Max Stamina) with **CLAIM!**, **CLAIMED!** or **NOT FOUND**. At the bottom
+a book and a blue bar: "Unlocked: 5/62".
+
+A pet counts as found once you have had it in any mutation (kept when it is sold). Its reward (proposed): 100 seconds
+of what a typical Normal one earns, and a tenth of its egg's stamina requirement added to Max Stamina for good (a
+Squirrel $100 and +5). A page pays as much again as all its pets together. Each can be claimed once.
+
+**Zone saddles** (2 Dec 2026): completing a zone's page also gives that zone's saddle (`src/shared/Config/Saddles.luau`,
+named on its zone card just over the COMPLETE box, and in the claim message). Each is drawn in its zone's colours in
+cloth, with a glowing gem of its own on the horn and on each side (the Volcano's trim glows too), in place of the
+plain saddle in the pet's rarity colour (`PetRig.addSaddle`, given the saddle by `MountService`), and each has its
+zone's own design and shape (`src/shared/SaddleDesigns.luau`, decided 2 Dec 2026, then made cooler and more
+distinct the same day): leafy branches growing up behind like antlers, red toadstools and an acorn for the Forest;
+golden wings spread round a glowing sun, tasselled drapes and a gold pyramid for the Desert; a back of clear ice, a
+crown of glowing ice shards, fur and icicles for the Snow; a great fan of bright feathers, tiger stripes, palm fronds
+and a tiki mask for the Jungle; a scallop shell back, a wave curling away behind it, starfish and a clam holding a
+glowing pearl for the Ocean; an obsidian throne with great ram's horns glowing at their tips, lava cracks and drips
+and a magma orb in claws for the Volcano; stegosaurus plates glowing amber, tail spikes, ribs, teeth and a
+triceratops skull for the Prehistoric. The Snow, Ocean and Volcano replace the leather back with their own
+(`ownBack`). A small picture of it (`PetRig.buildSaddle`, drawn by
+`Ui/PetPictures` with `Saddle = true`) sits beside its zone card's button. Each has a rarity,
+rising zone by zone (Forest Common, Desert Uncommon, Snow Rare, Jungle Epic, Ocean Legendary, Volcano Mythic,
+Prehistoric Secret), which sets how much it multiplies Max Stamina (`Saddles.BOOST`: +5% Common up to +40% Secret,
+proposed; `Logic/Stats`). You pick the one you ride with: once a zone page is claimed its button says **EQUIP!**, or
+**EQUIPPED!** for the one on (tap it again to take it off), and the saddle's name, rarity and boost are written over
+the box. Only the one picked counts, and it goes on your pet the next time you call it. A newly won saddle goes on
+by itself if it beats the one on. Owned saddles are saved in `Saddles`, the one picked in `SaddleEquipped` (remote
+`EquipSaddle`, `IndexService`; rules in `Logic/Index`). The pages and
+sums are in `src/shared/Collection.luau` (numbers in `Config/Index.luau`), claiming in `src/server/Logic/Index.luau`,
+run by `IndexService` (remotes `GetIndex`, `ClaimIndex`; claimed rewards saved in `IndexClaimed`); the panel is
+`src/client/Ui/IndexPanel.luau`, kept up to date by `IndexController`.
+
+The zone pictures were made two ways, painted and 3D, and the owner compared them side by side and kept the paintings
+(1 Dec 2026). The 3D views are shelved: `PICTURES = "Views"` in `Config/Index.luau` brings them back for everybody.
+
+**Painted pictures** (what the cards show): one image a page, painted in 2D like the references' art. Each is a view
+down a winding path to the zone's landmark, laid out in perspective and fading into the sky's colour with distance,
+then painted over in thousands of brush strokes, with glows and sparks on top (the sun, lava, crystals, embers, snow,
+bubbles). The Forest, Desert and Volcano run between terraced cliffs to the same landmarks as the 3D views below. Five
+were repainted at the owner's request (1 Dec 2026), each a scene of its own:
+- **Snow**: an evening on a frozen lake that mirrors pink peaks, the northern lights and a cluster of ice spires;
+  icicles hang from the cliffs, and a cabin on the shore has a warm window and smoke from its chimney.
+- **Jungle**: a muddy trail through rainforest, between giant buttressed trunks wound with vines, lianas, banana
+  plants, monstera and red heliconia, with a macaw, a toucan and blue butterflies, to a temple at the foot of a
+  waterfall in the mist.
+- **Ocean**: a sandy trail between sunken columns and coral to a shipwreck with a torn sail, a whale gliding
+  overhead, jellyfish, a turtle and a school of fish, and a treasure chest and an anchor by the trail.
+- **Prehistoric**: a swamp at sunset under a smoking volcano, long-necked dinosaurs wading in it, flying reptiles
+  crossing the sun, tree ferns, giant trees and a giant's bones by the trail.
+- **Giants Egg**: a stone giant as big as the mountains, sitting among the clouds with its knees up, cradling a
+  glowing egg, a crystal heart in its chest; a second giant strides far off, a giant's sword and shield lie by the
+  trail, and a tiny traveller in a red cape rolls an egg towards it.
+
+The paintings they replaced are kept in `tools/out/index-paintings-old/` (not in git). `lune run tools/index-paintings`
+serves a page at http://localhost:8768 that paints them, shows each as its card will, and saves them into
+`paintings/`. They are uploaded to Roblox as images and listed by image id in `Config/Index.luau` (`PAINTINGS`); a
+card shows its painting as an `ImageLabel` cropped to the card. To change one, edit its scene in
+`tools/index-paintings.html`, save it, upload the PNG again (Studio's image upload fetches it from
+http://localhost:8768/paintings/) and put the new id in.
+
+**3D views** (shelved 1 Dec 2026; recomposed 30 Nov 2026 after the owner's references, views looking down a path
+into each zone) are built with the map's own pieces (`src/server/Map/IndexScenes.luau`): standing on a winding path
+and looking down it, the zone's checkered ground, its trees, plants and rocks beside the path (the same kinds its
+banks have), cliffs or reef rising both sides, and far off a landmark under its sky: rolling hills and a blue mountain (Forest),
+flat-topped mesas under a blazing sun (Desert), snow-capped peaks beyond snowy pines (Snow), a temple ruin under
+shafts of light with vines hanging (Jungle), a rock arch with light streaming down through the water, fish and bubbles
+(Ocean), a smoking volcano over a river of lava between cliffs pouring with lava (Volcano), and a canyon of towering
+cliffs, monkey puzzles and a dinosaur skull with pale mesas and a volcano beyond (Prehistoric). Everything fades into
+the sky's colour with distance, like the haze in a painting. The Giants Egg's page is a golem sanctum: a flagstone path
+between glowing rune pillars up to a rune dais where a golem's heart hangs (a great glowing crystal circled by carved
+stones) under a gold and rose halo, with rock islands floating in a starry twilight sky (the Fortress Golem stood
+there at first; the owner had it taken out, 30 Nov 2026). Only while `PICTURES` is `"Views"`, the server builds them
+once at start into `ReplicatedStorage.IndexScenes` (about 3,300 parts in all, 250 to 650 a scene, none of them in the
+world), each with its sky, light and shot in attributes (`Eye`, `Target`, `FieldOfView`);
+`src/client/Ui/ZonePictures.luau` copies each into its card once it scrolls into sight (two a check), the shot filling
+the card above its "COMPLETE:" box and the camera taking in more below, behind the box; a card scrolled out of the
+list stops being drawn. A page with no painting would show its 3D view.
+
+## Server events
+
+The **Titan Egg** and **Magma Rain** take turns, one every 30 minutes (decided 1 Dec 2026): the Titan Egg on the hour
+(cycle 0 of every 12, `Shared/CycleClock`), Magma Rain on the half hour (cycle 6). Each lasts its one runway cycle, from
+sunrise until the runway closes (5 minutes). The numbers are in `src/shared/Config/Events.luau`; the rules in
+`src/server/Logic/RunwaySim.luau` (tested in `tests/specs/events.spec.luau`); `EventService` runs the schedule and
+tells everyone.
+
+**On screen** (`Controllers/EventController`, `Ui/EventBanner`):
+- Bottom right, just above the day and night clock, a timer always counts down to the next event ("MAGMA RAIN in
+  12:34"); while one is on it shows its name in its colour and the time it has left ("TITAN EGG  Snow  3:12 left").
+- A minute before one begins, a line in the shiny announcements at the top ("A TITAN EGG lands in 60s!").
+- As it begins, a big splash across the upper middle of the screen: **TITAN EGG!** (which egg, how heavy, which zone)
+  or **MAGMA RAIN!**; **TITAN EGG WON!** when someone claims the Titan egg; a line when one ends.
+
+**The Titan Egg.** One Titan egg lands at the start of a zone picked at random (each zone as likely), dropping out of
+the sky with a thud of dust and a ring across the ground, and rolls down its zone lap after lap until someone claims
+it (that ends the event) or the runway closes. If it cracks or goes over the edge it lands again 5 seconds later.
+- Any egg of **50 million kg or more** is a Titan egg (`Weights.TITANIC_KG`); the event's weighs 50M to 99M kg, the
+  heaviest the rarest. It is drawn **twice as big** as a runway egg of its weight (68 to 96 studs across before its
+  rarity), never wider than 70% of its zone, labelled **TITAN**, and readable from far off.
+- It is one of its zone's eggs: the zone's usual rarity odds with every rarity above the commonest 1.5x as likely, and
+  its Secret and Eternal eggs each half as likely as the rarity before them (`EggSpec.titanOdds`), so rarer is always
+  less likely.
+- It needs **more stamina than any other egg of its zone**: 1.2x what the hardest egg the zone drops can need for its
+  commonest, lightest Titan, up to 1.6x for its rarest, heaviest (`EggSpec.titanRequirement`); it takes twice its
+  rarity's claim time and rolls 15% faster than its rarity.
+- It **tramples** whoever is in its way: an egg it catches up with (ahead of its middle, touching it, and slower than
+  it) is flattened, cracking like an egg whose rider ran out of stamina, and its rider is knocked off ("Trampled by
+  the Titan Egg!"); so is anything under it as it lands. Anyone on a pet it touches is knocked off their pet. An egg
+  overtaking it from behind passes through. It tramples obstacles too.
+- Getting on is as easy as any other egg: the red circle picks it, and the jump magnet takes hold from any height
+  beside it (it stands far taller than a leap reaches) and pulls you up its side onto its top (`JumpAim` `tall`); the
+  server allows getting on from low down its side (`RunwayService`). One rider at a time, like any egg (decided; others will be able to duel for it once
+  egg duels exist).
+- Claimed, it goes into the inventory like any egg, and its pet hatches Titanic. Claiming it ends the event: no other
+  Titan lands that cycle.
+
+**Magma Rain.** A volcanic atmosphere everywhere, the hub too, blended in over 3 seconds (`DayNightController`'s
+`MAGMA`): it stays day, the light dims a little and warms, a smoky red-brown haze hangs in the distance, with a touch of
+ember-red tint, and ash and embers drift down round the camera (`MagmaRainController`). (Roblox's sky only changes
+colour with the time of day, which turns to night at dusk, an Atmosphere, which this place does not draw, or pictures
+of a sky, so the sky stays blue.)
+- Small meteors fall on the runway **where players can see them**: each is aimed near a player picked at random, so
+  one falls near each player about every 2 seconds, 30 to 320 studs in front of them (from the start of the runway for
+  someone at the hub): a quarter at the egg or pet they ride, nearly half at an egg nobody is riding there, the rest
+  anywhere there (`RunwaySim.setWatchers`, fed by `RunwayService`). Each shows a **marker** where it will land 2.6
+  seconds before (a dark red disc with a glowing rim, filling with glow and lighting the ground as the moment comes),
+  so a rider who sees it can steer away. The meteor, 6 studs across, streaks in from high in the sky for its last 2.2
+  seconds trailing fire, and lands with a flash, a ring of fire, embers and a scorch mark; the camera shakes nearby.
+- Where it lands (9 studs' reach), anyone riding an egg or a pet is **knocked off** into a tumbling leap (they can
+  still land on another egg); their egg rolls on.
+- An egg **nobody is riding** that it hits has a 30% chance of turning into a **magma egg**: drawn jet black with its
+  pattern glowing red to gold and glowing cracks up its sides, a fiery light and embers (`EggModels.get(kind,
+  "Molten")`), labelled "Magma". A lineup egg stays magma lap after lap. Claimed, it is a magma egg in the inventory
+  and in the pen, and its pet hatches **Molten**. It needs no more stamina and sells for no more than the same egg
+  without it (decided).
+
+From the admin panel **both events can be on at once, and several Titan eggs**: each Start a Titan Egg lands one more
+(`ServerEvent` is then "Titan,MagmaRain", read with `CycleClock.eventsOn`; `TitanZones` lists their zones). The
+Titan Egg event is over once every Titan egg on is claimed, or the runway closes.
+
+The **Egg Avalanche** (twice the eggs in every zone for a cycle) was taken out of the game when Magma Rain took its
+slot (decided 1 Dec 2026).
 
 ## The runway
 
@@ -416,23 +954,39 @@ The runway is level, and gets longer and wider the further it goes, the banks st
 
 | Zone | Length | Width | Eggs in its lineup |
 | --- | --- | --- | --- |
-| Forest | 800 | 120 | 11 |
-| Desert | 1,160 | 140 | 15 |
-| Snow | 1,520 | 160 | 20 |
-| Jungle | 1,880 | 200 | 25 |
-| Ocean | 2,240 | 260 | 30 |
-| Volcano | 2,600 | 320 | 35 |
-| Prehistoric | 2,960 | 400 | 39 |
+| Forest | 800 | 140 | 13 |
+| Desert | 2,000 | 180 | 32 |
+| Snow | 2,200 | 200 | 35 |
+| Jungle | 2,400 | 260 | 38 |
+| Ocean | 2,600 | 320 | 42 |
+| Volcano | 2,800 | 400 | 45 |
+| Prehistoric | 3,000 | 500 | 48 |
 
-The first three zones are each 20 studs wider than the one before; from the Jungle (zone 4) on, each is a quarter
-wider than the one before, to the nearest whole 20-stud ground tile, up to zone 7 (zones added after that would stay
-as wide as it). The last zone's endless repeats keep its width. Wider zones get more obstacles to a row, and longer
+The widths are the owner's (`Runway.ZONE_WIDTHS`, 23 Nov 2026: "wider everywhere", so the Ocean, the fifth zone, is
+about as wide as the snow in their reference), each a whole number of the 20-stud ground tiles. So are the lengths,
+also the owner's (`Runway.ZONE_LENGTHS`, 25 Nov 2026: a short Forest of 800, then 2,000 for the Desert and 200 more for
+each zone after; the Prehistoric zone's 3,000, the length of one lap before it repeats, carries the pattern on, decided 26 Nov). They were 1,200, 1,740, 2,280, 1,880,
+2,240, 2,600 and 2,960. The first zone's
+width is also the mouth of the runway at the hub. The last zone's endless repeats keep its width. Wider zones get more obstacles to a row, and longer
 ones more rows, so none is emptier than the first.
 
-A bright, milky fog hangs over everything, like the owner's reference: close by is crisp, and from 80 studs away
-everything fades into pale white-blue, half gone by about 490 studs and lost in it by 900 (Lighting's own fog, set in
-studs by `MapService`; there is no `Atmosphere`, which would hide it). It turns a soft blue at night
-(`DayNightController`).
+A bright, milky fog hangs over the runway ahead. At the hub it is light, so the hub and its cliffs stay crisp and
+clear: from 260 studs away things fade into pale white-blue, lost in it by 1,500. Out on the runway it closes in, so
+what lies ahead fades into a haze: from 120 studs, lost in it by 650, well before the 1,024 studs a device loads, so
+the far runway fades away rather than stopping short (decided 26 Nov 2026: the owner found the fog "has either been
+reduced or isnt active anymore"; the light fog hardly showed on the winding runway; distances proposed). Each device
+changes from one to the other over the first 160 studs past the start, by where its camera is
+(`ZoneMoods.baseFog`). It is Lighting's own fog, set in studs (by `MapService` on the server, by `DayNightController`
+on each device); there is no `Atmosphere`, which would hide it, and Roblox's fog never covers the sky. It turns a soft
+blue at night (`DayNightController`). Three zones
+have a light of their own, worked out on each device from where its camera is (`Shared/ZoneMoods`): under the
+Ocean's water the fog closes in, bright sea blue (from 30 studs, lost in it by 650), and everything is tinted blue,
+changing within a few studs as you pass through a wall of water; through the Snow the light is turned down a little
+and cooled, so all that white is not blinding; and through the Volcano a dark, smoky haze hangs in the air, the light turned down a little (it was a pale
+peach haze, too bright, until 24 Nov 2026). The Snow's fog is as close as the rest of the runway's (from 120 studs,
+lost by 650) and the Volcano's haze closer still (90 and 560). The
+Snow's and the Volcano's come in over the first 160 studs of the zone and go again before its end. See [The hub's look](#the-hubs-look) for the
+rest of the lighting.
 
 **It winds** like a canyon: its centre line swings out to one side and back, or across from one side to the other
 (`Runway.BENDS`), up to about 70 studs, once for every 650 studs or so of each zone, and is back in the middle,
@@ -443,31 +997,57 @@ is, it repeats past the end of the runway (the map builds a copy of it, obstacle
 reaching the end of the loop is carried back one repeat to a spot that looks exactly the same. Each device draws the
 eggs there at their copy nearest the player, so nothing seems to move.
 
-**Banks and gaps.** Tall stepped cliffs run down both sides, three steps of stone capped with grass (or sand, snow or
-rock) hanging over their edges: the wall beside the runway stands 46 to 54 studs high, the step behind it 28 to 36
-studs higher and the back step 38 to 50 higher again (the Ocean has a 7-stud boardwalk railing instead). The runway
-widens zone by zone, from 120 studs in the Forest to 400 in the Prehistoric zone, the banks stepping out at each gate.
-The banks are broken by gaps of 40 to 80 studs at irregular spacing (none by a zone's gate). Each gap looks out over
-a valley, with a low wooden railing across it and an invisible wall above. Nothing at the edge kills: a rider who
-steers their egg into a bank or a railing bounces back off it, losing 10% of the egg's stamina requirement and slowing
-for a moment. Players never walk on the runway:
+**Banks and gaps.** Blocky cliffs run down both sides, four or five layers of studded blocks checkered in the
+zone's two colours and capped with its grass (or sand, snow or rock) hanging over their edges, the face beside the
+runway built of big blocks about 18 studs tall. They come in sections of 48 to 112 studs, each with a shape of its own
+(decided 23 Nov 2026: "varying walls"; more layers and heights, 24 Nov): nearly half are terraces of tall steps,
+some are one great cliff with lower steps behind it, the rest a lower wall in front of a towering cliff; in a third of
+them one layer further back leaps up higher still; and block by block each layer stands now and then a step higher
+or lower than its neighbours. They tower over the runway (decided 24 Nov 2026, when the walls of the day before were
+"lowered far too much", and taller again later that day): the wall beside it stands 34 to 86 studs high in the
+Forest, and each zone's walls are taller than the last's, as it is wider (up to about 140 beside the runway and well
+over 200 at the back in the Prehistoric zone, `wallScale` in `Scenery`'s palettes; the Ocean's stay under its water,
+at 160). Near a gate no step tops 110 studs, so the gate's sign (120 studs up) passes
+over. An invisible wall runs the whole way along both edges, well above where a leap can carry anyone.
+The runway widens zone by zone, from 140 studs in the Forest to 500 in the Prehistoric zone, the banks stepping out at
+each gate.
+The banks are broken by gaps of 40 to 80 studs at irregular spacing (none by a zone's gate), and about a third of them
+are very wide, 180 to 300 studs (decided 25 Nov 2026: "at least 3-4x larger"; `WIDE_GAP_*` in `Shared/Runway`), with
+one of the first two on each side of every zone always wide. A rider who steers their egg into a bank bounces back
+off it, losing 10% of the egg's stamina requirement and slowing for a moment.
+
+**Falling off.** The gaps are open (decided 25 Nov 2026: "remove the fence on the sides of all zones, player should be
+able to fall off and die, riding their pets, an egg, or just jumping off"): no railing, no invisible wall, and the
+ground stops at the edge. Beyond it a sheer cliff drops into a chasm whose floor is 84 to 116 studs down, far below
+where the server catches anyone (`FALL_KILL_DEPTH`, 45), closed off by rock under the banks at each end. An egg pressed
+against the edge there goes over it (`Runway.overGap`; `Logic/RunwaySim` ends the ride, "FellOff", and the egg falls
+for everyone, "Fell", coming back later like a cracked egg), and its rider is thrown out over the drop. Anyone who
+drops `FALL_OFF_DROP` (24) studs below the runway beside it, however they got there (leaping, on their pet, thrown off
+or off their egg), has fallen off: their own device (`RideController`) shows "Fell off the edge!" and treats it like a
+missed leap, so a revive puts them back over the runway (above the nearest egg, or straight above the runway beside
+where they went over) and otherwise they go back to the hub. A pet they were riding goes on without them, and a pet
+can never be called out past the start of the runway. The banks keep their invisible wall, so no leap lands on
+them. Players never walk on the runway:
 walking past the start zone, or jumping off an egg, starts a floaty leap with 3.5 seconds to land on an egg, and
 touching the runway first sends them back to the hub.
 
 **Landing.** While a player is in the air, a red circle around an egg shows which one they are heading for: the egg
 nearest where their jump will come down, allowing for the egg drifting sideways round the bends
 (`src/shared/JumpAim.luau`). Once they are close to it, they are drawn onto it like a magnet, so a landing never has
-to be pixel-perfect; the circle tightens when it has hold of them.
+to be pixel-perfect; the circle tightens when it has hold of them. Neither happens to a player on their pet: they
+jump off it first.
 
 **Eggs.** Each runway cycle (5 minutes) is one day and one night (`src/shared/CycleClock.luau`): it is broad
 daylight as a cycle begins, and the sun crosses from morning (9 o'clock) to afternoon (4 o'clock) over the 4 minutes
 50 seconds the runway is open (long enough for an egg to roll right through the longest zone twice). As the runway
 closes, night falls in one second to a moonlit midnight (lighter than a real night: brighter ambient light and a
-little extra exposure), and the night wall springs up out of the ground just past the start zone
-(`HubLayout.NIGHT_WALL`: 136 studs wide, its ends tucked into the banks, 44 high), with a moon in the clouds and a
+little extra exposure; the moon is up at once and the light dims over the second, and by day the sun moves in small
+steps every 2 seconds, see [Performance](#performance)), and the night wall springs up out of the ground just past the start zone
+(`HubLayout.NIGHT_WALL`: 156 studs wide, its ends tucked into the banks, 114 high, so it fills the entrance up to just
+under the Forest's gate sign, which hangs in front of it), with a moon in the clouds and a
 countdown on both faces. Each device raises its own wall and works out the sky from the shared clock
 (`DayNightController`), so nothing is sent. Ten seconds later the next cycle begins: the wall is gone and it is day
-at once, with no dawn. At the start of each day every zone rolls a lineup of eggs with its usual odds: one egg for every 75 studs the zone is long
+at once, with no dawn. At the start of each day every zone rolls a lineup of eggs with its usual odds: one egg for every 62.5 studs the zone is long
 (the table above), so the long zones are as full of eggs as the short ones. They appear on the ground at the start of
 the zone a few seconds apart (5 seconds, or less in the longest zones, so that the whole lineup is out within one
 lap), roll to a quarter of the way into the next zone (the last zone's into its first copy), fade out, and appear at
@@ -475,28 +1055,108 @@ the start again, lap after lap, until the runway closes. So that there is always
 every zone, whenever none has left it for 4 seconds the zone's lineup egg due next leaves at once. A lineup egg that
 is claimed comes back on its next lap; one that cracks (only when its rider runs out of stamina) comes back 5
 seconds later.
-About every 30 seconds a zone also drops an extra, mid-cycle egg that rolls once; Secret and Eternal eggs are 10
-times rarer mid-cycle than at sunrise. A ridden egg rolls on past its fade line until its rider leaves it. The
-numbers are in `src/shared/Config/Tuning.luau`; the rules are in `src/server/Logic/RunwaySim.luau`.
+About every 25 seconds a zone also drops an extra, mid-cycle egg that rolls once. (Both were made 20% more plentiful
+on 22 Nov 2026: one egg for every 75 studs, and a drop every 30 seconds, before.) The lineup and the mid-cycle drops
+only ever roll ordinary rarities, Common to Mythic. A ridden egg rolls on past its fade line until its rider leaves
+it. The numbers are in `src/shared/Config/Tuning.luau`; the rules are in `src/server/Logic/RunwaySim.luau`.
 
-**Obstacles.** Each zone has its own obstacles in rows across the runway, laid out from a fixed seed so every
-server and player gets the same runway (`src/shared/Obstacles.luau`; kinds, sizes and mixes in
-`src/shared/Config/Obstacles.luau`). Every row leaves a gap wide enough for the biggest egg. No obstacle kills
-anyone. What happens to the rider of an egg that hits one (the egg is always knocked aside, clear of the row):
+**Secret and rarer eggs.** Secret and Eternal eggs (and Divine ones, once a zone has one) never come from the ordinary
+odds. They have two rolls of
+their own, in every zone that has an egg of that rarity (Secrets: Snow, Jungle, Ocean, Volcano, Prehistoric;
+Eternals: Jungle, Volcano, Prehistoric):
 
-| Zone | Bump (10% of the egg's stamina) | Crash (20%, and the egg slows for 1.2 s) | Slow (12%, and the egg slows for 2 s) |
+- **At sunrise**, each zone has a set chance of one in its lineup: 15% for a Secret, 5% for an Eternal, 1.5% for a
+  Divine. One that comes up takes the place of an ordinary lineup egg and laps all day. Each rarity is rolled on its
+  own, so one morning can bring both.
+- **By day**, every 10 seconds while the runway is open (27 rolls a day, stopping when the closing warning starts),
+  every such zone has a tiny chance of dropping one at its start, which rolls once. There is no limit, so two zones
+  can drop one on the same roll. The chance is worked out from how often one should drop somewhere on the runway at
+  normal luck: a Secret every 2.5 cycles, an Eternal every 10, a Divine every 37.5. That is shared out between the
+  zones that have one: about 1 in 340 a roll for each Secret zone, 1 in 810 for each Eternal zone.
+
+Every one of them gets the on-screen alert ("Secret spawned in Snow!") and sparkle. **Server luck** (x2 or x4)
+multiplies both chances in full for Secrets and Eternals; for Divines it counts for half its extra, so x2 luck
+counts as x1.5 and x4 as x2.5. (These daytime targets come on top of the sunrise chances.) On average, on the whole
+runway:
+
+| | Normal luck | x2 luck | x4 luck |
+|---|---|---|---|
+| Secret | 1.15 a cycle (one every ~4 min) | 2.3 a cycle | 4.6 a cycle |
+| Eternal | 0.25 a cycle (one every ~20 min) | 0.5 a cycle | 1 a cycle |
+| Divine (if one zone has it) | 0.04 a cycle (one every ~2 hours) | 0.06 a cycle (~80 min) | 0.1 a cycle (~48 min) |
+
+A test (`tests/specs/shared.spec.luau`, "EggSpec rare eggs") makes sure that even the strongest luck the game sells
+keeps each rare rarity rarer than the one before it at normal luck. The numbers are `RARE_EGGS` and
+`RARE_ROLL_INTERVAL` in `src/shared/Config/Tuning.luau`; the chances are worked out in `src/shared/EggSpec.luau`.
+
+**Flickering before an egg goes.** A riderless egg flickers for its last 2.5 seconds before it reaches its fade line,
+and every riderless egg does the same for the last 2.5 seconds before the runway closes, so players can see it is
+about to vanish: it blinks out and back 3 times a second at first, faster and faster up to 9. Getting on it stops
+the flicker. Each device works out when from the shared clock (where the egg is, and `Shared/CycleClock`), so
+nothing is sent; only eggs within 500 studs of the camera flicker (further off they just fade). The rule is
+`EggMotion.flickerOut`, the numbers `EGG_FLICKER_*` in `Tuning.luau`, the drawing in `EggController`.
+
+**Obstacles.** Each zone has its own obstacles in rows across the runway, a row every 66 to 92 studs, laid out from a
+fixed seed so every server and player gets the same runway (`src/shared/Obstacles.luau`; kinds, sizes and mixes in
+`src/shared/Config/Obstacles.luau`). Each one is its own size (decided 24 Nov 2026: "vary in size more, be
+potentially larger, slightly less dense"): from 0.8 times its kind's size up to about twice it (`sizeScale`), most of
+them near the small end and a few huge, the big ones taller too. And each zone from the Jungle on has two colossal
+stretches of 260 studs (24 Nov 2026: "make some of the large obstacles be even larger in some areas"), where every row
+leads with one of its big obstacles (a heap of purple rocks, great sea rock, shipwreck, lava cone or giant rock) at 1.3
+to 1.9 times the biggest any of them gets elsewhere, never taking more than 60% of the runway's width, with extra room
+before and after it to swerve. Every row leaves a gap wide enough for the biggest egg.
+
+The first three zones (Forest, Desert, Snow) are kept `small` (decided 25 Nov 2026: obstacles there "take up nearly
+the whole lane, players still need to be able to evade them"): no colossal stretches, each obstacle only 0.8 to about
+1.3 times its kind's size, none wider than a fifth of the runway (`SMALL_MAX_SHARE`), and every row leaves at least
+half the runway open in one gap (`SMALL_MIN_OPEN`). On average a row there blocks about a sixth of the runway, at most
+under a third. A zone's `scale` makes all its obstacles bigger: the Snow's and the Volcano's are 1.25 times the size
+(decided 25 Nov 2026: "slightly bigger"), the Snow's still within the limits above. No obstacle kills anyone. What
+happens to the rider of an egg that hits one (the egg rolls on through it where its rider steered it, slowed to 40% of
+its speed; a pet rider pays as in "Pets running into obstacles" under [Eggs, pens and pets](#eggs-pens-and-pets)):
+
+| Zone | Bump (10% of the egg's stamina, slowed 0.6 s) | Crash (20%, slowed 1.2 s) | Slow (12%, slowed 2 s) |
 | --- | --- | --- | --- |
 | Forest | fallen logs, stumps, bushes, toadstools | boulders, trees, giant stumps, rock outcrops | |
 | Desert | cacti, tumbleweeds, skulls | sandstone rocks, buttes, sand geysers* | |
-| Snow | snowdrifts, snowmen | pines, ice boulders, walls of ice blocks | |
-| Jungle | giant leaves | bamboo thickets, jungle trees, temple ruins, giant flytraps* | mud pits |
-| Ocean | coral, barrels | sea rocks, shipwrecks, giant clams* | |
-| Volcano | obsidian spikes | basalt columns, smoking rocks, obsidian crags | lava pools, lava vents* |
-| Prehistoric | giant ferns, dinosaur skulls | giant ribcages, mossy boulders, giant stumps, rock outcrops | tar pits |
+| Snow | snowdrifts | frosted pines, ice crystals, walls of ice blocks | |
+| Jungle | giant leaves | jungle trees, heaps of purple rocks, giant flytraps* | mud pits |
+| Ocean | | stepped sea rock pillars, piles of sea stones, great sea rocks, shipwrecks, sunken ships' bows, old anchors | |
+| Volcano | | basalt columns, smoking rocks, lava cones | lava pools, lava vents* |
+| Prehistoric | giant ferns, dinosaur skulls | giant ribcages, mossy boulders, giant rocks, giant trees | tar pits |
 
-\* These go off now and then: a few seconds of warning (puffing smoke or sand, or a trembling shell or jaw), then a
+The Snow, Jungle, Ocean, Volcano and Prehistoric obstacles follow the owner's newer reference screenshots (23 Nov
+2026). The kinds they replaced are shelved, not deleted (their models are still in `ObstacleModels`, and each comes
+back by adding it to its zone's mix in `Config/Obstacles.luau`): snowmen and ice boulders, bamboo thickets and
+temple ruins, barrels, obsidian spikes and obsidian crags, and the Forest's giant stumps and rock outcrops in the
+Prehistoric zone. The Ocean's are stones, shipwrecks and an anchor (decided 25 Nov 2026: "i dont like the clams, it
+should really just be varying stones and maybe a couple different looking shipwrecks, maybe an anchor"): each rock in
+one of four stone colours (blue-grey, slate, sandstone, weedy teal), the shipwreck on its side and a sunken ship's bow
+nosed up out of the sand with portholes and a bowsprit, and an iron anchor with rust and its chain trailing off, all
+with barnacles and weed. Its coral, kelp and giant clams are shelved (coral and kelp still grow on its banks). The
+Prehistoric zone has giant trees (decided 25 Nov 2026: "wide and tall"): a massive studded trunk on buttress roots
+filling its footprint, and far above the riders a crown of branches, leaf clumps and layered leaf slabs with vines
+hanging down; about 16 to 42 studs across and 70 to 160 tall, the bigger the taller, and up to about 80 across and
+over 250 tall in the zone's colossal stretches.
+
+\* These go off now and then: a few seconds of warning (puffing smoke or sand, or a trembling jaw), then a
 burst or a snap. They are harmless in between. A slowed egg rolls at 40% of its speed (`Shared/EggMotion` works it
 out from the clock, so every device draws it in the same place). The numbers are `Tuning.HIT_EFFECTS`.
+
+**A knocked obstacle shakes, then goes** (decided 26 Nov 2026: "they should also shake and then disappear after being
+hit, regardless whether on an egg or riding a pet"; mud, lava and tar pools too, decided 26 Nov 2026). Whoever runs into
+it, it rocks about its foot for 0.45 s, then sinks into the ground in a puff of dust as it fades away over 0.35 s, and is
+gone for everyone. 30 seconds after the hit it rises back out of the ground over 0.8 s (`KNOCK_SHAKE`, `KNOCK_SINK`,
+`KNOCK_RETURN`, `KNOCK_RISE` in `Config/Obstacles`; the times are proposed). From the moment it is hit until it is back
+it is in nobody's way, so riders right behind pass through where it was. In the endless last zone an obstacle and its
+copies one loop on go together. The server keeps when each was hit and tells every device (`ObstacleKnocked`, and the
+snapshot for a player who joins); each device draws it from that time (`Obstacles.knockLook`, drawn by
+`ObstacleController`). Eggs nobody is riding still swerve round where a knocked obstacle stood, so every device works
+their paths out the same way.
+
+Obstacles are solid to nobody (decided 26 Nov 2026; `MapService` turns off every obstacle part's collisions). Solid, a
+pet stepped up onto most of them, its rider sitting high, and was sometimes thrown into the air off them. The rules spot
+every hit instead, for eggs and pets alike, and a leap can no longer land on top of an obstacle.
 
 An egg nobody is riding steers round every obstacle on its own, along a path worked out the same way on the server
 and on every device. A ridden egg goes where its rider steers. The rider's device spots a hit at once and reports
@@ -545,14 +1205,75 @@ Then open `tools/out/rider-preview.html` in a browser. It shows a rider in every
 training stick, on an R15 or R6 character, from behind (as in the game), the side or the front, in slow motion if you
 like.
 
-**The look** (`src/server/Map/`): `Scenery` builds each zone's checkered ground (blending into the next zone's
-colours, each row of tiles centred on the runway where it is), tall stepped cliffs that players cannot climb, built
-in short segments that follow the bends, with valleys beyond the gaps (in the Ocean, a railed boardwalk over a reef
-with islets and a lighthouse), the zone's plants and rocks on the banks, distant hills, mesas, mountains or
-volcanoes, and the gate.
+**The look** (`src/server/Map/`): `Scenery` builds each zone's studded, checkered ground (blending into the next
+zone's colours, each row centred on the runway where it is), the blocky cliffs in sections of their own shapes, built
+in short segments that follow the bends (`Along`), with deep chasms beyond the gaps, the zone's plants and rocks on the
+banks (`Props`), distant hills, mesas, mountains or volcanoes, and the gate. `ZoneDressing` adds what makes each zone
+its own (below). The Ocean's old boardwalk over a reef is shelved in `Scenery` (`sea` on a palette brings it back).
+
+### Each zone's look
+
+Every zone follows the owner's references (decided 23 Nov 2026), in its own colours. Everything on the ground here is
+decoration only: nothing slows or slides an egg (decided the same day).
+
+| Zone | Ground | Cliffs | What else |
+| --- | --- | --- | --- |
+| Forest | bright green, like the hub | pale stone under grass, like the hub's cliffs | clover patches; oaks, pines, flowers |
+| Desert | sand, with paler drifts | sandstone under sand | cacti, palms, mesas in the distance |
+| Snow | soft white and pale blue, frozen ponds, the light turned down a little | icy blue under deep snow, dirt showing through | frosted pines, great ice crystals |
+| Jungle | sand, patched with grass | brown earth under thick grass | blocky trees, thick leafy vines strung high across the runway from bank to bank (46 studs or more above it), purple rocks |
+| Ocean | pale sea blue, light rippling over it | blue rock | under the sea: a wall of water across each end (riders pass straight through) with light rippling over it, the water's surface overhead rippling the same way, water down both sides, bubbles, kelp, coral and sea stones, a string of flags at the way in |
+| Volcano | dark grey, split by glowing cracks | dark rock, lava pouring down, lava rivers on the ledges | trees of glowing orange leaves, dead trees, smoke vents, smoking volcanoes |
+| Prehistoric | olive green with dirt patches and giant footprints | the tallest cliffs of all, warm stone with fossils in it | giant trees and ferns, great bones (the giant dinosaurs that stood behind the cliffs were removed, 24 Nov 2026) |
+
+The Ocean's water itself (its walls, surface and sides) is always loaded on every device, so from inside it there is
+water in every direction for the fog to turn blue. Its texture is drawn on it (a SurfaceGui on each wall and piece of
+the surface: a net of thin pale lines in cells, like light rippling through water, over broad faint bands of light,
+all kept within the face), and each device keeps it moving (`WaterController`): the nets drift and the bands sway,
+all from the clock. Like the owner's reference (24 Nov 2026), the walls of water and the surface are clear enough to
+see the sea floor, rocks and kelp through them from outside.
+
+Nothing in the water lies over itself (decided 25 Nov 2026: there were "strange triangle shapes on its roof" and it
+was "clipping over itself"). The surface is flat tiles about 280 studs long, square to the world and meeting edge to
+edge, each reaching across the water wherever the runway bends under it (tiles turned to follow the bends had
+overlapped in triangles); the water down the sides is straight pieces meeting end to end; and the wave crests along
+the tops of the walls are gone. Each face's light is marked as seen from inside the water or from outside it, and
+`WaterController` shows it only to a camera on that side (`ZoneMoods.inWater`) and in front of the face: from outside
+you see the wall's net and not the surface's through it; from inside, the surface's underside and the inside of the
+walls.
+
+The props on the ledges are 1.6 times the size their palettes give, and more again in the zones with taller walls, so
+they suit the towering cliffs.
 `ObstacleModels` builds each obstacle, in the same blocky style as the eggs and pets, sized to the footprint the
-rules use. The client adds the dust behind rolling eggs (`EggController`), animates the obstacles that go off
-(`ObstacleController`), and runs the day and night (`DayNightController`).
+rules use. The client adds the cloud behind rolling eggs (`EggController`, see [Egg clouds](#egg-clouds)), animates
+the obstacles that go off and the ones someone knocked down (`ObstacleController`), and runs the day and night
+(`DayNightController`).
+
+### Egg clouds
+
+A rolling egg kicks up a cloud from a strip across its width on the ground just behind it (decided 27 Nov 2026: the
+owner asked for it to follow each zone's theme, be "a bit more visible" and scale with the egg). `Shared/EggDust`
+holds the looks and the scaling, and `EggController` gives each egg two ParticleEmitters, **Dust** (the cloud) and
+**Bits** (what is flung out of it), switching them to the next zone's look as the egg rolls into it:
+
+| Zone | Cloud | Bits |
+| --- | --- | --- |
+| Forest | light brown earth | green leaves and grass |
+| Desert | pale sand | sand grains |
+| Snow | white powder, glowing a touch | clumps of snow |
+| Jungle | sand | leaves fluttering down |
+| Ocean | silt that hangs in the water | bubbles rising (a round ring texture) |
+| Volcano | grey ash rising on the heat | glowing embers floating up |
+| Prehistoric | dirt | pebbles |
+
+The bits are little blocks (Roblox's built-in square particle), in the game's blocky style, except the bubbles. The
+cloud is more solid than the old dust (5% see-through at first, was 20%), grows to 2.7 egg radii (was 2.3) and lasts
+up to 2.4 s (was 2), and is shaded less by the light, so it shows in the Snow's and Volcano's dimmed light and at
+night. Everything is written for a typical egg (radius 3.5) and scales with the egg's radius: sizes, speeds and
+pushes grow as it does, the number of particles only with the square root (they are bigger), up to 110 a second
+for the cloud and 60 for the bits. Eggs smaller than radius 2 get the cloud of a radius-2 egg so it still shows.
+A cloud shows to cameras within 260 studs plus 14 for each stud of the egg's radius (309 for a typical egg, up to
+640). A new egg appears with a puff of both. All of these numbers are proposed.
 
 To look at the map without opening Studio:
 
@@ -570,10 +1291,12 @@ lune run tools/ui-preview trails
 ```
 
 Then open `tools/out/ui-preview.html`. The scenes are `hud`, `trails`, `trails-end` (the panel scrolled to the last
-trails), `sell`, `shop` (opening on the packs), `eggs` (the Eggs panel), `secret` (the shiny lines along the top
+trails), `sell`, `shop` (opening on the packs), `secret` (the shiny lines along the top
 when Secret and Eternal eggs spawn), `revive` (the revive offer after a missed leap), `stick` (the training stick's
-upgrade panel), `training` (rolling on the stick, with a 2x boost and a bubble) and `welcome` (the Welcome Back
-popup with offline earnings). It runs the game's own client scripts and draws their GUI objects in HTML, and the models in 3D previews as
+upgrade panel), `training` (rolling on the stick, with a 2x boost and a bubble), `welcome` (the Welcome Back
+popup with offline earnings), `pets` (the Pets tab with pets of every mutation and size, one ridden) and
+`growing` (the Eggs tab's Growing Eggs panel, some eggs ready, some growing, one more to put down). A second argument names the page to write
+(`lune run tools/ui-preview pets tools/out/ui-pets.html`). It runs the game's own client scripts and draws their GUI objects in HTML, and the models in 3D previews as
 flat-shaded drawings: a close sketch, not Roblox's renderer (fonts and emoji are the browser's).
 
 ## Egg models
@@ -591,8 +1314,7 @@ picks a rarity with the zone's odds, then one of the zone's eggs of that rarity.
 
 Designs are drawn standing up on a voxel grid (layers 1-16 from the round bottom to the point; x and z from -6 to 5).
 On the runway the egg lies on its side and rolls. A design marked `shelved` is out of the game for now (the Frost
-Dragon and Magma Dragon eggs, and the Jungle candidates that were not picked, among others); put it back in a zone's
-list to bring it back.
+Dragon and Magma Dragon eggs among them); put it back in a zone's list to bring it back.
 
 In the game, the admin panel's Eggs tab drops any egg, or all 8 of a zone's eggs one after another, and the Model
 Showroom stands every egg on end. To see every egg in 3D without opening Studio:
@@ -608,56 +1330,218 @@ Then open `tools/out/egg-gallery.html` in a browser.
 Pets are built the same blocky way, one design per pet. Each egg in `Config/Zones.luau` names the pet that hatches
 from it. Every pet has its model:
 
-- Forest: Squirrel, Bunny, Hedgehog, Fox, Owl, Bear, Moss Stag, Treant
-- Desert: Meerkat, Armadillo, Fennec Fox, Camel, Giant Scorpion, Pharaoh Jackal, Sphinx, Golden Scarab
+- Forest: Squirrel, Bunny, Hedgehog, Fox, Owl, Bear, Moss Stag, Toadstool King (the Toadstool King took the
+  Treant's place, 27 Nov 2026)
+- Desert: Fennec Fox, Armadillo, Horned Lizard, Camel, Giant Scorpion, Pharaoh Jackal, Golden Scarab, Sphinx (the
+  Horned Lizard took the Meerkat's place and swapped rarities with the Fennec Fox: the Fennec egg is the Desert's
+  Common egg, its ears painted on as Commons are plain, and the Sandy egg an Uncommon one that hatches the Horned
+  Lizard. The Meerkat's model went with the old looks. Saves from before are brought up to date when they load
+  (`Hatchery.migrate`): Meerkats become Horned Lizards, in the collection too, and saved Sandy and Fennec eggs and the
+  pets from them take their new rarities)
 - Snow: Snow Hare, Arctic Fox, Reindeer, Frost Wolf, Sabertooth Cat, Aurora Owl, Woolly Mammoth, Yeti
 - Jungle: Poison Dart Frog, Giant Leafcutter Ant, Giant Centipede, Hercules Beetle, Titan Anaconda, Mantis Empress,
-  Vine Hydra, Jade Temple Guardian (two Eternals)
+  Vine Hydra, Eclipse Jaguar (two Eternals; the Jaguar took the Jade Temple Guardian's place, 26 Nov 2026)
 - Ocean: Sea Turtle, Dolphin, Manta Ray, Great Shark, Narwhal, Hippocampus, Kraken, Leviathan
-- Volcano: Obsidian Goat, Cinder Boar, Volcano Tortoise, Fire Salamander, Chimera, Lava Golem, Cerberus, Lava Dragon
+- Volcano: Obsidian Goat, Blaze Stallion, Volcano Tortoise, Fire Salamander, Chimera, Molten Rhino, Cerberus, Lava
+  Dragon (the Stallion took the Cinder Boar's place and the Rhino the Lava Golem's, 26 Nov 2026)
 - Prehistoric: Velociraptor, Pteranodon, Triceratops, Stegosaurus, Brachiosaurus, T-Rex, Mosasaurus, Lunar Dragon
+- The Giants Egg (`Config/GolemEgg.luau`), the Robux egg, which holds only golems. Its six (decided 27 Nov 2026): the
+  Coral Golem and Treant (Mythic), the Mossy Ruins and Lava Golems (Secret), the Clockwork Golem (Eternal) and the
+  Fortress Golem (Divine, the rarity made for it). Golems from the egg count as the deepest zone's
+  pets of their rarity (zone 7, proposed). The Treant was the Forest's Mythic too until the Toadstool King took its
+  place. The egg is sold in the shop for a limited time (see [The Giants Egg](#the-giants-egg)); the admin panel's Pets
+  tab also has a Giants Egg button to spawn them or stand them all in rows.
+- Shelved (`shelved` on the design: no egg hatches it, players keep theirs): the Cinder Boar. Its egg and the Lava
+  Golem's, Jade Guardian's and Treant's eggs are shelved too; a save's unhatched egg of one of them becomes the egg
+  that took its place when it loads (`Hatchery.migrate`), so no golem hatches from the runway.
 
-**The showpiece style.** Pets are drawn to look like the big showpiece pets of Roblox simulator games: part-built
-voxel models with real proportions, light baked into their colours (lighter tops, darker undersides), crisp angled
-claws, fangs, horns, quills and tufts of fur, and, the rarer they are, more that glows. Each zone has its own file
-beside `Designs.luau`: `PetModels/Forest.luau`, `PetModels/Desert.luau`, `PetModels/Snow.luau`,
-`PetModels/Jungle.luau`, `PetModels/Ocean.luau`, `PetModels/Volcano.luau` and `PetModels/Prehistoric.luau`:
+**The chunky style.** Every pet is drawn in the style of the big glowing showpieces of other Roblox games: chunky
+blocks turned to follow curves rather than voxels, necks, bodies and tails in segments with lighter caps and pale belly
+plates, glowing bands, fins, cracks and trims, and, the rarer the pet, more detail and more that glows. The commonest
+stay light (a player may own many); the Secret and Eternal pets and the Treant are the grandest. This replaced the
+pets' first models, sculpted from voxels, which were compared with it side by side in Studio and then removed (decided
+23 Nov 2026). Each zone has its own file beside `Designs.luau`: `PetModels/Forest.luau`, `PetModels/Desert.luau`,
+`PetModels/Snow.luau`, `PetModels/Jungle.luau`, `PetModels/Ocean.luau`, `PetModels/Volcano.luau` and
+`PetModels/Prehistoric.luau`, and the Giants Egg's own golems in `PetModels/Golems.luau`. A few are drawn bigger than others of their rarity on purpose: the Fire Salamander
+(twice the scale), the Leafcutter Ant and the Brachiosaurus.
 
 | Rarity | Size (a player is 5 studs) | What glows |
 | --- | --- | --- |
-| Common, Uncommon | About a player's height | Nothing: natural animals with glossy eyes |
-| Rare | Taller than a player (the Owl, 9 studs; the Camel, 10) | A first touch: the Owl's eyes, the Camel's harness jewels |
-| Epic | Twice a player's height, long (the Bear, 14 studs long; the Giant Scorpion, 16; the Pteranodon's wings, 27 across) | Eyes and markings: the Bear's claw-mark runes and mushrooms, the Scorpion's eyes and venom, the Velociraptor's crest and sickle claws |
-| Legendary | Three times (the Moss Stag, 17 studs to its antler tips; the Pharaoh Jackal, 13; the Stegosaurus, 19 to the tips of its plates) | Eyes, markings and tips, a light, fireflies or sparkles, and an aura swirling at its feet: the Triceratops's eye-spotted frill, the Stegosaurus's plates rimmed in light |
-| Mythic | Three to five times (the Treant, 26 studs; the Sphinx, 18; the Woolly Mammoth, 17; the Brachiosaurus, 30) | All of that, more of it: the Treant's cracks and heart, the Sphinx's cracks, inscription and ankh, the Scarab's blazing sun disc, the Aurora Owl's aurora feathers, the Brachiosaurus's rows of lights and the glowing mushrooms in the moss on its back |
-| Secret | Five to eight times, colossal (the Yeti, 24 studs; the Kraken, 33 tall and 39 across; the Leviathan, 41 tall and 87 long; Cerberus, 32 tall; the T-Rex, 33 tall and 64 long; the Mantis Empress, 32 tall) | The most of all: the Yeti's crystal clusters; the Kraken's glowing veins, suckers and eyes under a gold crown with glowing gems, its writhing tentacles; the Leviathan's huge fanged maw, glowing portholes, glass fins and lure; Cerberus's three fire-maned heads; the T-Rex's glowing amber stripes and amber crystals, its jaws open on a glowing throat |
-| Eternal | Colossal (the Lava Dragon, 34 tall with wings spanning 65; the Lunar Dragon, 37 tall with wings spanning 67; the Mosasaurus, 83 long; the Vine Hydra, 36 tall; the Jade Temple Guardian, 45 to the tips of its plumes) | The Lava Dragon's lava glowing between obsidian scales, burning wings with glowing veins, fire in its jaws; the Lunar Dragon's starry scales and wings, glowing mane, crescent moon round its head and blue moonfire; the Mosasaurus's violet lights of the deep |
+| Common, Uncommon | About a player's height (the Bunny, 6 studs; the Hedgehog, 11 long; the Horned Lizard, 14 long and 9 wide) | A touch at most: the Squirrel's leaf-tipped tail, the Snow Hare's frosty ear tips, the Armadillo's gem, the Poison Dart Frog's spots |
+| Rare | Taller than a player (the Owl, 9 studs; the Camel, 11; the Reindeer, 17 to its antler tips) | A first touch: the Owl's huge eyes, the Reindeer's frost-tipped antlers, the Dolphin's stripe |
+| Epic | Twice a player's height, long (the Bear, 12 tall and 19 long; the Giant Centipede, 29 long; the Pteranodon's wings, 28 across) | Eyes and markings: the Bear's claw-mark runes and mushrooms, the Scorpion's turquoise sting, the Velociraptor's amber stripes and sickle claws. The Frost Wolf alone also has a light, drifting snow and an icy aura, a look the owner approved |
+| Legendary | Three times (the Moss Stag, 21 studs to its antler tips; the Pharaoh Jackal, 15; the Stegosaurus, 19 to the tips of its plates; the Fire Salamander, 47 long) | Eyes, markings and tips, a light, fireflies or sparkles, and an aura swirling at its feet: the Triceratops's eye-spotted frill, the Stegosaurus's plates glowing at their edges |
+| Mythic | Three to nine times (the Treant, 35 studs; the Sphinx, 22; the Woolly Mammoth, 20; the Brachiosaurus, 47 tall) | All of that, more of it: the Treant's cracks and heart, the Sphinx's cracks, inscriptions and ankh, the Scarab's blazing sun disc, the Aurora Owl's aurora feathers, the Lava Golem's lava through every crack |
+| Secret | Colossal (the Yeti, 27 studs; the Kraken, 31 tall and 39 across; the Leviathan, 41 tall and 93 long; Cerberus, 35 tall; the T-Rex, 32 tall and 72 long; the Mantis Empress, 30 tall) | The most of all: the Kraken's one great eye; the Leviathan's ribbon fins and glowing lure; Cerberus's three fire-wreathed heads; the T-Rex's orange tiger stripes and amber crystals |
+| Eternal | Colossal (the Lava Dragon, 42 tall with wings spanning 70; the Lunar Dragon, 94 long; the Mosasaurus, 102 long; the Vine Hydra, 35 tall; the Jade Temple Guardian, 49 tall) | The Lava Dragon's lava cracks, fire mane and white-hot fangs; the Lunar Dragon's starry scales, silver mane, moon pearls and crescent moon; the Mosasaurus's violet lights of the deep |
 
 The game's Lighting has a `BloomEffect` (named `Bloom`, set up by `MapService`), so Neon throws a soft halo the way
 it does round the showpiece pets of other games. Only light brighter than sunlit ground blooms. To try the game
 without it, delete `Lighting.Bloom` in Studio, or remove it from `MapService`.
 
 Every pet is rideable: a design sets where the rider sits (`pet:seat`), and the mount lifts the rider to it at any
-size. Pets bigger than about 10 studs are built from coarser cells (a design's `U`), so they keep their detail with
-fewer, larger blocks and build quickly: no Forest pet takes more than a second to build or has more than about 1,000
-blocks, and none in the game more than about 1,400. The size a pet hatches at (Tiny to Titanic) is not decided yet;
-the models are built to be scaled.
+size. Most pets have 50 to 300 parts; the grandest more (the Treant about 960, the Vine Hydra about 1,080, the most of
+any). The size a pet hatches at (Tiny to Titanic) is not decided yet; the models are built to be scaled.
 
-The drawing tools are in `src/shared/PetModels/Kit.luau`, shared by every design. `newSculpt` models each limb cell
-by cell out of rounded shapes (`ellipsoid`, and `rod` for tapering tubes such as necks, tails and tentacles, with
-`curl` for a spiral at the end), colours it by rules (`coat` for patterns like stripes, belly plates and lava seams,
-told which way the clay faces at each cell, so a pale belly ends cleanly, `patches` for soft patches of moss or
-grizzled fur, `cracks` for the seams between plates (lava glowing between plates of rock), `nearPath` for the pale
-fringe of a tail, `trace` for lines, and `bake` for the light from above), and packs it into as few blocks as it can.
-`surface` lists the cells on its outside with the way each faces, for setting quills, tufts of fur and moss over it.
-`crystal` and `crystalCluster` grow faceted shards of ice (or any gem), glowing at their points if a design asks.
-Thin details leave the grid altogether and are built from parts at any angle (`blade`, `taper` for points, `egg` for
-balls and eyes, `triangle` for a flat sheet such as a wing membrane or leaf, and `feather` for a banded feather),
-placed in the design's own units with `inUnits`, so horns, claws, fangs, wings, fins and eyes stay crisp however big
-a pet is shown. Some carry Roblox `Fire` too: the Lava Dragon's flames, the Lunar Dragon's blue moonfire, the
-Chimera's breath, the Volcano Tortoise's crater and the Fire Salamander's tail. (The Eternal Phoenix, built wholly
-from angled parts, is shelved for now, its design kept.) `PetRig` builds the angled parts as turned parts,
-`WedgePart`s, parts with a sphere `SpecialMesh`, and small welded parts holding each `Fire`.
+The drawing toolkit is `PetModels/Segmented.luau`: `chain` runs a neck, body or tail as a chain of blocks through a list
+of points, each block with a lighter cap on top, a pale belly plate underneath, glowing bands leaning forward like ribs,
+a glowing fin and side spikes; `seg`, `block`, `wedge`, `spike`, `plate`, `ball` and `horn` draw in a `frame` that can
+be moved, turned and grown, so a head is modelled straight, then tilted and sized into place; `plated` builds a limb of
+hewn rock over a glowing core that shows through the cracks; and `boulder` and `pillar` tile an egg shape or a tapering
+rod with slabs of rock round a glowing core, each slab tipped, sized and nudged a little so the glowing gaps between
+them wander like a web of cracks, some slabs cracked across, and a `pick` function colouring each slab (or leaving it
+out, for a hollow). `PetModels/Common.luau` adds what the creatures share: fur as tapering strands (`tuft`, and along a
+chain `mane` and hanging `fringe`), `leaf`, `flower` and masses of `foliage`, layered `flame`s, eyes (`eye`, big with a
+glint, and `glare`, narrow and glowing, for anything menacing), an `ankh`, `branch`es, horns and tusks wound round a
+`spiral`, dangling vines (`tendril`), pairs of legs (`legPair`, with or without a shin limb) and jointed insect legs
+(`insectLeg`), and patterns laid along a chain's blocks (`stripes` like a tiger's, `cracks` of light, `crystals`,
+`spines` and `scutes`). Both build on the parts in `PetModels/Kit.luau` (`taper`, `blade`, `egg`, colours). Some pets
+carry Roblox `Fire` too: the Lava Dragon (ten flames), Cerberus, the Lava Golem, the Chimera, the Fire Salamander, the
+Volcano Tortoise and the Cinder Boar. `PetRig` builds the angled parts as turned parts, `WedgePart`s, parts with a
+sphere `SpecialMesh`, and small welded parts holding each `Fire`, every one, wedges included, placed exactly as drawn.
+
+Only the pets the eggs hatch have models. The pets that were shelved in the first, sculpted style (the Jungle's four
+candidates the owner did not pick, the Chameleon, Morpho Queen, Silverback King and Titan Beetle, and the Eternal
+Phoenix) were deleted at the owner's request (23 Nov 2026), with the voxel blocks, paint and sculpting tools only they
+used, and their eggs went too. Each was in a zone once, so saves holding one are brought up to date when they load
+(`Hatchery.migrate`): each of those eggs and pets becomes what its zone gives at that rarity now (an Eternal Phoenix
+becomes a Lava Dragon, keeping its mutation), and they leave the collection.
+
+What each pet looks like:
+
+- **Forest**: a Squirrel with an acorn and a huge curling tail tipped with a glowing leaf; a Bunny with a crown of
+  little flowers; a plump Hedgehog under rows of banded, cream-tipped quills laid like shingles, with a pointed cream
+  face, an acorn and an oak leaf; a Fox with black socks, a white-tipped brush and a glowing leaf on its brow; a plump
+  barred Owl with huge glowing eyes; a Bear with a grizzled hump and mane, its head held low and snarling, small amber
+  eyes under a scowling brow, moss and glowing mushrooms on its back, glowing claw-mark runes on its shoulders and long
+  pale claws; a Moss Stag in warm brown segments, a moss mane and beard, a glowing vine with leaves down each flank, and
+  great antlers hung with moss and tipped with glowing leaves; and the Toadstool King, a huge, round toad (low-slung,
+  hopping; redrawn 28 Nov 2026 in the chunky block style of the other pets), olive-brown with a darker brown back
+  domed over its shoulders, a few dark blotches and a row of knobs down each side of its spine, cream belly plates
+  and throat, a wide mouth turned up at the corners, fierce glowing golden eyes under heavy brows and softly glowing
+  glands behind them; it wears a crown of golden toadstools set with glowing jewels round a glowing toadstool, a gold
+  collar with a glowing jewel on its chest and gold cuffs on its wrists, and a small red toadstool grows on each
+  haunch. Its rider sits in the saddle on its back.
+- **Desert**: the Horned Lizard, wide and low enough to ride, with a crown of horns, spiny brows and a fringe of spikes
+  down its flanks; an Armadillo banded in dark rings with a glowing gem on its brow; a big-eared Fennec Fox in a gold
+  collar; a Camel with a lapis saddle blanket, tassels and a gold bridle; a menacing Giant Scorpion in amber and bronze
+  with a sting glowing turquoise; a Pharaoh Jackal, sleek black with a blue sheen, a stepped collar of gold, lapis and
+  turquoise, tall ears cuffed in gold, a golden cobra at its brow, gold-lined glowing eyes, and glowing ankhs on its
+  flanks; a Sphinx of dark weathered sandstone with turquoise light through the cracks, the striped headdress and beard
+  of a pharaoh, a cobra with its hood flared and eyes alight, a calm, stern face (level eyes, a straight brow, a closed
+  mouth), great wings of gold, lapis and turquoise raised up and back, a glowing ankh and inscriptions; and a grand
+  Golden Scarab inlaid with lapis, wings of gold, lapis and turquoise feathers spread wide, holding up a blazing sun
+  disc.
+- **Snow**: a Snow Hare with frost glowing at its ear tips and whiskers; an Arctic Fox with a gem of ice on its brow; a
+  Reindeer with frost-tipped antlers and a red-and-gold harness of bells; a Frost Wolf, a pale coat under a slate
+  saddle, a thick mane, a dark mask round glowing eyes with frost markings, a snarl, ice crystals and ice claws, and a
+  great bushy tail; a front-heavy Sabertooth Cat, navy-striped silver-blue, long flat sabres frosted at the tips, a rune
+  on its brow, ice-crystal armour, and claws of ice; an Aurora Owl whose feathers fade into the glowing colours of the
+  aurora, a crest of stars on its brow; a Woolly Mammoth, long hanging wool capped with snow, a domed head, a curling
+  trunk, huge tusks banded with glowing frost runes, and ice crystals on its back; and a grand, menacing Yeti, hunched,
+  its head thrust low and forward, a rounded barrel of a body under a shaggy coat of white fur hanging in rows, icicles
+  at its hem, a navy chest following its curve, a scarred navy face like a great ape's (a heavy brow under a fringe of
+  fur, narrow icy eyes, high cheekbones, a broad flat nose, a snarling muzzle with two fangs above and two below and ice
+  glowing in its throat, short tusks and a white beard), ram's horns tipped with ice, ice cuffs on its forearms, and
+  great hands hanging near the ground the way real ones hang, palms turned in towards its legs, knuckles along the
+  outside, a thumb in front and four thick fingers curling in under them, each claw of ice hooking down.
+- **Jungle**: a glossy blue Poison Dart Frog spotted in black (some spots glowing), with bulging eyes, a wide mouth
+  and round toe pads; a Leafcutter Ant with jagged mandibles and no leaf; a Giant Centipede whose every plate is clearly
+  its own (red in two tones, a dark band and joint behind each, a gold stripe, turquoise spots, yellow and orange legs);
+  a Hercules Beetle with its great horns and a spotted olive-gold shell; a coiled Titan Anaconda ringed in black with
+  glowing gold spots, moss and ferns, its thick neck tapering evenly through its coils to its tail; a grand orchid
+  Mantis Empress in pink and white trimmed in gold, a gown of great petals, raptorial arms spiked in gold; a grand Vine
+  Hydra, a bulb of bark wrapped in spiralling vines with leaves, seed pods and orchids, vines trailing from it, giant
+  leaves round its foot, a crown of huge red petals that a rider sits in, three flytrap heads glowing red inside on long
+  necks that wind like vines, leaves and dangling tendrils on them, each head tilted its own way, root legs, and a tail
+  ending in a bud; and a grand Eclipse Jaguar, a towering black jaguar with a blue sheen spotted with rosettes glowing
+  gold round jade hearts, a gold collar hung with jade gems, layered gold shoulder plates, gold cuffs, a gold diadem
+  with a jade gem, fangs tipped with jade, jade claws, a long tail ringed with jade light ending in a gold tip, and
+  behind its head the eclipse: a black sun in a blazing ring of gold with rays bursting from it.
+- **Ocean**: a Sea Turtle with a closed shell carrying coral, a starfish and a pearl; a Dolphin with a glowing stripe; a
+  Manta Ray patterned in glowing chevrons; a scarred Great Shark with a long tapering snout and a gaping mouth of teeth
+  under it; a Narwhal with a tusk wound in light; a Hippocampus with a mane of glowing fins and a curling fish's tail; a
+  grand Kraken with one great glowing eye, a towering banded mantle and eight tentacles (one hung with an anchor); and a
+  grand Leviathan rearing its dragon's head high, ribbon fins all along its back, and (to set it apart from the
+  Lunar Dragon as a monster of the deep, 27-28 Nov 2026) a glowing lure dangling over its snout on a long stalk like an
+  anglerfish's, glowing gill slits down its neck, cyan and sea-green lights down its sides (violet before, like the
+  Lunar Dragon's), a row of glowing dots along its belly, and barnacles, coral and strands of kelp grown over its
+  coils.
+- **Volcano**: an Obsidian Goat split by lava, with a coat and mane of obsidian shards, a crystal crest, a lava blaze
+  and lava-ringed horns; a Blaze Stallion, a coal-black horse with a mane and tail of streaming fire, a white-hot
+  blaze down its face, glowing eyes and nostrils, cracks of lava, and hooves burning at the fetlock (an Epic: no light
+  or sparkles); a shelved Cinder Boar with a crest of fire and lava-tipped tusks; a Volcano Tortoise whose shell is a
+  volcano, lava running down from its burning crater; a Fire Salamander, twice as big, spotted in glowing orange down its
+  back and flanks, with flames down its back and glowing glands behind its eyes; a Chimera, a tawny lion with a mane of
+  living fire and jaws open on flames, a black goat's head with spiral horns and violet eyes rising from its haunches,
+  and a rearing serpent for a tail; a Molten Rhino, a great armoured rhino with a plate of obsidian on each flank,
+  lava glowing in the seams sunk between them and zigzagging down each, a magma belly, a towering curved horn ringed
+  with lava and white-hot at its tip with a second behind it, lava dripping from its mouth, obsidian crystals on its
+  hump and a little volcano smoking on its rump; a grand Cerberus, three hounds' heads each wreathed in fire, glaring and fanged,
+  with spiked iron collars trailing broken chain, on a charcoal body split by lava, with obsidian spines, molten claws
+  and a tail of fire; and a menacing Lava Dragon, dark crimson split by lava, a fire mane, volcanoes on its hips, a long
+  cruel head with narrow glaring eyes under spiked brows, a nose horn, a curling horn crown, jaws gaping on white-hot
+  fangs, spikes down its jaw, and deeply scalloped wings.
+- **Prehistoric**: a feathered Velociraptor striped in glowing amber with glowing sickle claws; a Pteranodon with
+  amber-veined wings and a crest edged in light; a Triceratops with a spiked frill bearing glowing eye-spots; a
+  Stegosaurus with plates all along its back and tail, glowing at their edges; a Brachiosaurus half as big again, with
+  amber crystals up its neck, the whole neck swaying with its head; a menacing T-Rex, near-black with glowing orange
+  tiger stripes, fiery amber crystals, a skull carried low and crested with dark horns, narrow red eyes under horned
+  brows, three claw scars, jaws gaping on great teeth, and a stiff tail ending in a crystal; a grand Mosasaurus, a deep
+  sea-blue sea monster swimming through the air, violet chevrons and lines of light down it with glowing spots, a ridge
+  of spines glowing at their points, a long crocodile skull agape on rows of teeth, great paddles edged in light, and a
+  tail bending down into a tall glowing fin; and a grand Lunar Dragon, a different kind of dragon: no wings and no hind
+  legs, a serpent of the night sky (the `Serpent` skeleton, swimming through the air) coiling in waves, starry midnight
+  scales, a silver mane all along it, violet ribbon fins, moonstone crystals, crescent-moon horns, long glowing
+  whiskers, a crescent moon rising behind its head, two clawed arms each holding a glowing moon pearl, and a crescent
+  blade of moonlight on its tail.
+- **The Giants Egg's golems** (`PetModels/Golems.luau`, the Treant too), each with a shape of its own after the
+  owner's reference pictures of golems (26 Nov 2026). Its six (decided 27 Nov 2026):
+  - Mythic: a Coral Golem of sea-green stone (`stone` in `Golems.luau`: big flat-faced stones, a lighter facet on top,
+    a darker one under) that walks on its knuckles, a skull-like mask of bleached coral for a face, a whole reef on its
+    back where its rider sits (corals, sea fans, glowing anemones, kelp, a crab, a clam with a pearl), great scallop
+    shells on its shoulders, seaweed hanging from it, sea urchins and barnacles on its arms, a starfish on its chest, a
+    ring of water round it with little tropical fish swimming in it, glowing rings on its fists and water dripping
+    from them; and a grand Treant, a walking oak of bark plates split by green light, a glowing heart in its chest, a
+    scowling face, a crown of leaves in blossom on branches with glowing sap knots, mossy shoulders trailing vines and
+    flowers, twig fingers, and legs flaring into roots over the ground (the Forest's Mythic until the Toadstool King
+    took its place).
+  - Secret: a Mossy Ruins Golem in the shape the Lava Golem had before, the game's first golem a quarter bigger
+    (`slabGolem` in `Golems.luau`: hewn slabs over a glowing core, a hollow in the chest, a small head under a heavy
+    brow, boulder shoulders, great fists, short thick legs), of weathered temple stone with moss on every face turned
+    up and a soft green glow in its few cracks, two little carved columns wound with ivy in its chest before a glowing
+    heart, a carved frieze round its hips, vines hanging over its chest and off its shoulders, a carved face with eyes
+    of green light, moss and a flower on its head, mossy stone horns, moss mounds with ferns, flowers and mushrooms on
+    its shoulders and back, vines round its forearms, and grass and a mushroom at its feet; and a Lava Golem of rough
+    black obsidian, lava glowing in every gap and running in cracks, carrying an erupting volcano on its back,
+    obsidian shards bursting from it, narrow blazing eyes, a jaw full of lava dripping from its teeth and glowing
+    knuckles (first drawn as a new look to compare, it became the Lava Golem's look on 27 Nov 2026).
+  - Eternal: a Clockwork Golem of brass and copper with a great clock face in its chest under glass, three open gears
+    meshing behind its shoulders (`fineGear`: a toothed rim, spokes, an inner ring and a bolted hub; brass, copper and
+    steel), steam stacks, a domed head with one lens eye, pincer hands and legs of coiled springs.
+  - Divine: a Fortress Golem, a walking castle whose keep is its face (arrow slits blazing for eyes under scowling
+    stone brows, its gate for a mouth with a portcullis for teeth), battlements round its top where its rider sits
+    behind a watch turret, banners and ivy, round towers under red spires for shoulders. Divine is the rarity made for
+    it (29 Nov 2026; see [The Giants Egg](#the-giants-egg)).
+- **Shelved golems** (out of the Giants Egg at the owner's request; drawn still, so players who have one keep it). On
+  26 Nov 2026: the Jade Temple Guardian, a carved jade temple guardian under a two-tiered pagoda roof dragging stone
+  balls on chains (one could be had from the Jungle before the Eclipse Jaguar), and the Celestial Golem, a marble and
+  gold guardian with two great crescent blades of starry night sky rising from its back. On 27 Nov 2026, when the
+  owner picked the six: a Glacier Golem made all of ice, rough blocks of clear blue glacier ice (Glass) with frost on
+  their tops and a cold blue glow between them, a frozen heart in a ring of shards, ridges of crystals down its back,
+  a low head of ice with eyes of cold light and a jaw of icicles, icicles and caps of snow; a Storm Golem that is one
+  great boulder for a body and a head, a wide mouth of lightning teeth, narrow blazing eyes, a crown of thundercloud
+  with bolts bursting from it, huge hands near the ground with rings of lightning on their backs; a Moon Golem of
+  rough moon rocks piled into its shape, craters glowing in them, a great glowing crescent on its head and a ring of
+  light round its chest carrying three little moons; a Sand Golem heaped of soft lumps of sand, rippled like dunes,
+  sand pouring from its fists and mouth into piles on the ground, a sandstorm swirling round its middle, turquoise
+  eyes and a golden scarab in its chest; and a Rune Golem in the Mossy Ruins Golem's shape, of grey-blue stone with
+  blue light in its gaps, runestones carved with glowing runes (the game's own strokes and diamonds) in its chest and
+  standing on its back and shoulders, a ring of light round a rune-stone heart, a belt of light and bands of light
+  round its arms and ankles. (Tried and dropped the same day, not shelved: an Amethyst Golem in that shape.)
+- **New looks to compare** (`alternateOf` on a design: no egg hatches it; it has its pet's rarity and skeleton and
+  stands with the golems in the admin panel's Giants Egg rows): none now. The Lava Golem's became its look and the
+  Treant's was removed at the owner's request; the rule is kept for the next one.
 
 Rare pets give off light and particles (`pet:light`, `pet:particles`: sparkles, embers, bubbles, snow, or fireflies
 that blink as they drift), and the rarest an aura (`pet:aura`): wisps of light winding up from a ring round their
@@ -671,7 +1555,17 @@ lune run tools/pet-preview 1
 ```
 
 Then open `tools/out/pet-preview.html` in a browser (leave out the zone number for every pet). Add
-`--mutation=Rainbow` (or `Gold`, `Diamond`) to see every pet in that mutation's colours.
+`--mutation=Rainbow` (or `Gold`, `Diamond`, `Molten`) to see every pet in that mutation's colours.
+
+To watch every pet's moving animation in a loop, zone by zone (the move it plays ridden, and the one it walks its pen
+with), with pause, slow motion, frame by frame and a list of pets to mark for changes:
+
+```bash
+lune run tools/pet-moves
+```
+
+and open http://localhost:8767/ while it runs (Ctrl+C stops it). The poses are worked out by `Shared/PetAnimations`
+itself, 30 times a second, and written into the page, so the page plays exactly what the game does.
 
 Each pet is made of limbs (Body, Head, legs, wings, tail...) on one of a few shared skeletons: four legs, low and
 four-legged, strider (four legs that bend: each leg's shin hangs from its upper leg at the knee, or behind at the
@@ -689,7 +1583,9 @@ can share their animations. A limb drawn with `limbPair` and a parent on the lef
 leg) hangs its mirror image from the right one.
 
 How pets move is in `src/shared/PetAnimations.luau`: for each skeleton, a few moves (Idle, Walk, Stomp, Hop, Crawl,
-Swim, Slither, and Roar for theropods, tyrants and beasts), each a set of waves that turn or shift its limbs. Winged
+Swim, Slither, Run, and Roar for theropods, tyrants and beasts; Run is what a pet plays out of its pen, ridden or
+running on down the runway, and hoppers have a HopRun and the centipede a CrawlRun; a design can pick a run of its
+own with `run`: HeavyRun, GallopRun or FlyRun), each a set of waves that turn or shift its limbs. Winged
 pets (the owls and the Pteranodon) and dragons (the Lava and Lunar Dragons) also **Fly** (up off the ground, tipped
 forward, wings beating in long strokes, legs tucked back) and **Hover** (flying on the spot, upright, rising with each
 beat). A winged design says how far its wings turn out to be spread (`wingSpread`), so owls that fold their wings at
@@ -713,7 +1609,9 @@ the new one over 0.4 seconds (`PetAnimations.blend`) instead of snapping; a snak
 uncoil as it sets off and coil back up as it stops (`PetAnimations.blendTime`).
 
 In the game, the admin panel's Pets tab stands any pet, or all of a zone's pets, in front of you, and the Model
-Showroom has them all. They move as they would in the game; set a pet's `Move` attribute in the Properties window
+Showroom has them all. Its **Give all this zone's pets** button (2 Dec 2026, command `GiveZonePets`) puts one of
+every pet in the zone picked (or the Giants Egg's golems) into your inventory, in the mutation and at the weight
+picked, so you can complete and claim that zone's Index page (and win its saddle) for testing. They move as they would in the game; set a pet's `Move` attribute in the Properties window
 (for example to `Fly`) to see its other moves.
 
 To work on the models by hand in Studio, export them as model files:
@@ -729,6 +1627,95 @@ Studios call it **Insert from File...**; or drag the file into the viewport). Th
 Keep the folder names (`Roll an Egg Pets`, `Roll an Egg Eggs`): that is how the game finds them to move them into the
 Model Showroom (see above).
 
+## The game's icon and thumbnails
+
+Pictures for the game's page on Roblox, in the bright, outlined look of popular Roblox thumbnails (a blocky player
+front and centre with a big expression, a giant subject, sunburst skies), drawn from the game's own eggs and pets,
+built by the same code the game uses, with no text in them (the owner's choice, 28 Nov 2026: Roblox shows the
+game's name beside them anyway). They are in `thumbnails/`:
+
+- Icons (512 × 512, the square picture in Roblox's game lists): `icon-ride.png`, **the main icon** (running on top
+  of a huge rolling Lunar Dragon Egg, its glowing crescent moon to the front, that fills most of the picture, a
+  giant T-Rex roaring at them from behind, in
+  the Prehistoric zone: its warm-stone cliffs with fossils, monkey-puzzle trees and ferns, and giant footprints),
+  `icon-run.png` (running from a giant
+  T-Rex Egg), `icon-secret.png` (staring up at a glowing Kraken Egg) and `icon-pet.png` (riding a Lava Dragon).
+- Thumbnails (1920 × 1080, shown small on Home page tiles and large at the top of the game's page):
+  `thumb-ride.png`, **the main thumbnail** (the same huge egg in the middle and the T-Rex behind, great bones and
+  more eggs rolling in the open ground on the left), `thumb-pet.png` (riding a Lava Dragon) and `thumb-secret.png`
+  (the Kraken Egg).
+
+They are made to work at every size Roblox shows them, after Roblox's guides: icons 512 × 512 (shrunk to about
+150 × 150 in lists), thumbnails 16:9 at 1920 × 1080 and under 3 MB, with nothing that matters along the bottom edge,
+where Roblox can lay the player count over a Home page tile. The main figures sit in the middle, clear of the
+rounded corners. `tools/out/roblox-sizes-preview.png` (made on 28 Nov 2026) shows the main icon and thumbnail at the
+Home page sizes and on the game page.
+
+The player in every picture is the classic Roblox "bacon" avatar that fronts most Roblox thumbnails, dressed as in
+the owner's references: Roblox's own Pal Hair (its real mesh and texture, in `tools/thumbnail-assets/`, whose README
+says how they were taken from Studio) on the classic head, drawn a size up as thumbnails do, pale skin, a black
+jacket hanging open over a bright blue shirt with a small dark logo, dark green striped trousers and chunky white
+shoes, and a drawn face: a mischievous grin (half-lidded sideways glance, one eyebrow cocked, a lopsided toothy
+grin) unless the scene calls for another (scared running from the T-Rex Egg, amazed at the Secret egg).
+
+To draw them again after a change (to an egg's or pet's look, or to a scene in `tools/thumbnail-scenes.js`):
+
+```bash
+lune run tools/thumbnails
+```
+
+Then open http://localhost:8766/thumbnails.html in a browser. It draws every scene, each with a **Save PNG** button
+that writes it into `thumbnails/`. `?scene=icon-run` shows one scene large, and `&save=1` saves it as soon as it is
+drawn. `?scene=debug-lineup-3` stands a zone's eggs in a row and `?scene=debug-pets` the pets the scenes can use, for
+choosing what to feature (those save into `tools/out`). Stop it with Ctrl+C.
+
+How it draws: three.js renders each scene at one and a half times its size (once for the Neon glow, once for the
+picture), draws a thick dark outline round the main figures from their silhouette, paints the sky behind and speed
+lines and sparkles on top, and scales it down. (A `title` helper for chunky lettering is still in the page, unused.) The rider is drawn for the thumbnails only; in the game each
+player is their own avatar. `?scene=debug-rider` shows the rider close up from four sides.
+
+To use them: publish the game, then in Studio open **Game Settings > Basic Info** and upload the icon under **Game
+Icon** and the thumbnails under **Thumbnails**. Roblox checks each picture before it shows.
+
+## Performance
+
+Built 30 Nov 2026 (owner: "the game lags pretty badly in later zones, as well as whenever the night/day cycle
+change"). Measured before: every device drew all 253 lineup eggs on the runway (about 13,000 parts), the map was
+about 103,000 parts with 92,000 of them casting shadows, a device kept every zone it had passed loaded, and at
+nightfall every egg faded out in the same moment. The numbers are in `src/shared/Config/Performance.luau`.
+
+- **Only the eggs inside the fog are drawn** (`EggController`). An egg has a model on a device only while the camera
+  could see it: once its near end comes within the fog's end plus 40 studs, and it is put away again once it is 120
+  studs past it (never further than 1,100 studs, about what a device loads of the map). Further off an egg is just
+  numbers: where it is still comes from the shared clock, so riding, jumping, riders held on their eggs and the
+  server's rules are unchanged; an egg out of sight is looked at every 8 frames to see whether it has come near.
+  On the runway that is roughly 30 to 40 eggs instead of 253. Egg models are copied from up to 80 kept ready (one
+  per kind and size), letting go of the one used longest ago when another is needed (it used to throw all 120 away
+  and start again, and there are more sizes than that, so eggs were rebuilt from scratch almost every lap).
+- **Nightfall**: only eggs within 500 studs of the camera fade out when they go; the rest are simply gone. The sun
+  moves in steps of 0.05 hours (one every 2 seconds, `CycleClock.sunTime`) instead of every frame, and goes straight
+  to midnight as the runway closes (the light still dims over the second), so each device works out its light and
+  shadows again about once every 2 seconds rather than 60 times a second.
+- **Zones unload behind you**: the Workspace's `StreamOutBehavior` is `Opportunistic` (`default.project.json`), so a
+  device lets go of map parts beyond the streaming radius (1,024 studs) instead of keeping every zone it has passed
+  until it runs out of memory.
+- **Fewer shadows**: `MapService` turns shadows off on map parts thinner than 1 stud or smaller than 64 cubic studs,
+  unless they have a face of 144 square studs or more (roofs, wide slabs): 45,000 shadow casters instead of 92,000
+  in the zones. The plots and leaderboards get the same once every service has started, and so does anything added
+  to the map later (a pen rebuilt for its next level).
+- **The Ocean's water** draws and moves its rippling light only for a camera within 700 studs of it along the runway
+  (`WaterController`).
+- **Performance Mode** (Settings, Graphics). On the player's own device: no shadows and no bloom glow, the fog 20%
+  closer in (so fewer eggs and less of the map), egg clouds at 40% and seen from 60% as far, eggs that go without
+  fading, and the Ocean's light holding still (`PerformanceController`). It is a separate setting on phones and
+  tablets (a touch screen and no keyboard, `Client/Device`), where it starts on, and on computers, where it starts
+  off, so a choice on one does not follow the player to the other. A computer that runs below 30 frames a second for
+  20 seconds (after its first 30) with it off is told once: "Game running slowly? Turn on Performance Mode in
+  Settings".
+
+The tests cannot measure frame rate: play through the later zones and a nightfall in Studio, and on a phone, to feel
+the difference. `tools/out/measure-perf.luau` (not in git) counted the parts above.
+
 ## Project layout
 
 ```
@@ -739,22 +1726,32 @@ src/shared/            ReplicatedStorage.Shared: config and math used by both se
 src/server/            ServerScriptService.Server
   Config/                Server-only settings: who the admins are
   Logic/                 The rules of the game, with no Roblox objects, so they can be tested outside Studio
-  Map/                   Builds the look of the map: zone scenery, obstacle models, the players' plots, the hub's
-                         stations and the cliffs round it
+  Map/                   Builds the look of the map: zone scenery (Scenery, Along, Props, ZoneDressing), obstacle
+                         models, the players' plots and each level's pen (PenModels), the hub's stations and the
+                         cliffs round it
   Services/              Connect the rules to players, saved data, the map, and remotes; events, teleports,
                          the Model Showroom, and the admin panel's commands
 src/client/            StarterPlayerScripts.Client
   Controllers/           Egg drawing, riding and the riders' running animation (eggs and training sticks), HUD
-                         updates, the shop and settings, pet animation, admin flight, the admin panel
-  Ui/                    The Fusion HUD; the Eggs and Pets panels; the Shop, Settings and hub station panels
-                         (Theme and Widgets hold the shared look); and the admin panel
+                         updates, the shop and settings, pet animation, the lighting and the Ocean's moving water,
+                         admin flight, the admin panel
+  Ui/                    The Fusion HUD; the Eggs and Pets panels; the Shop, Settings, Index and hub station
+                         panels (Theme and Widgets hold the shared look; StudPanel, CardBits and PetPictures the
+                         reference-style menus' frame, labels and 3D card pictures; KeyedList keeps list rows by
+                         key, so a row is never rebuilt while its item stays); and the admin panel
 tests/                 Automated tests (see below)
 tools/                 egg-gallery.luau: a web page that shows every egg and pet model in 3D;
                        pet-preview.luau: a web page that stands a zone's pets on a Roblox-like stage;
+                       pet-moves.luau (with pet-moves.html): a page that plays every pet's moving animation;
                        map-preview.luau: a web page that shows the map in 3D;
                        ui-preview.luau: a web page that sketches the HUD and its panels;
                        rider-preview.luau: a web page that shows riders running on a rolling egg or training stick;
-                       export-models.luau: every pet and egg as Studio model files (.rbxm)
+                       export-models.luau: every pet and egg as Studio model files (.rbxm);
+                       thumbnails.luau (with thumbnails.html and thumbnail-scenes.js): draws the game's icon and
+                       thumbnails; thumbnail-assets/: the rider's Pal Hair;
+                       index-paintings.luau (with index-paintings.html): paints the Index's zone pictures
+paintings/             The Index's painted zone pictures, as uploaded to Roblox (see The Index)
+thumbnails/            The game's icon and thumbnail pictures (see above)
 vendor/                Fusion and ProfileStore, copied in unchanged (see vendor/README.md)
 ```
 
@@ -781,15 +1778,22 @@ lune run tests/run shared offline
 
 There are two kinds:
 
-- **Rule tests** check the game's rules and numbers directly (config, egg movement, the runway cycle, riding,
-  stamina, cracking, the banks, the endless last zone, closures, shop prices, settings, luck boosts, the training
+- **Rule tests** check the game's rules and numbers directly (the Giants Egg's prices, chances, mutations and opening,
+  the Index's pages and rewards, Sell (n) and fusing in `golemEgg.spec`; the server events in `events.spec`: the Titan
+  egg's size, stamina and odds, its laps, trampling and claim, meteors, knock-offs and magma eggs; config, egg
+  movement, the runway cycle, riding,
+  stamina, cracking, the banks, the endless last zone, the zones' widths and their light (under the sea, the
+  Volcano's haze), each zone's egg cloud and how it scales with the egg (`eggDust.spec`), closures, shop prices,
+  settings, luck boosts, the training
   stick's reps, bubbles, upgrades and rider's pose, packs, revives, offline earnings, and the leaderboards' rankings
   and where they stand), and that every
   egg and pet model exists, is unique and has nothing floating loose, and that every egg stays within its part
-  budget. Pets have none. They are also checked for the limbs their skeleton needs, and for differently coloured
-  blocks sharing a face (which flicker in Roblox).
+  budget. Pets have none. Every level of pen is built and checked against its part budget, the gate and the egg
+  ground (`pens.spec`). Pets are also checked for the limbs their skeleton needs and their least detail by rarity.
 - **Smoke tests** build the place with Rojo and run the real server and client scripts against a stand-in for
-  Roblox Studio (`tests/studio.luau`). They catch misspelled properties and wiring mistakes. Purchases are tested
+  Roblox Studio (`tests/studio.luau`). They catch misspelled properties and wiring mistakes, and check the map:
+  every zone's studded ground, its walls changing height and walled in the whole way, the Ocean's water (riders pass
+  through it) and each zone's dressing (only for show). Purchases are tested
   by calling the game's own ProcessReceipt with made-up receipts. Each test's worlds are closed when it ends (their
   scripts stop and their maps are destroyed), so the whole run stays within a few gigabytes of memory.
 

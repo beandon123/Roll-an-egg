@@ -9,7 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 
-local Economy = require(Shared.Config.Economy)
+local EggSpec = require(Shared.EggSpec)
 local Trails = require(Shared.Config.Trails)
 
 local Hatchery = require(script.Parent.Hatchery)
@@ -23,7 +23,6 @@ export type TrailResult =
 	| "Owned"
 	| "NotOwned"
 	| "NotEnoughDollars"
-	| "PackOnly"
 
 local Stalls = {}
 
@@ -39,8 +38,8 @@ local function addTrail(data, trail: Trails.TrailInfo): boolean
 	return false
 end
 
--- Buys a trail. A new trail is equipped straight away unless the one already equipped boosts stamina more. The
--- packs' trails are not for sale here.
+-- Buys a trail (any trail, the packs' ones included). A new trail is equipped straight away unless the one already
+-- equipped boosts stamina more.
 function Stalls.buyTrail(data, trailId: string): (boolean, TrailResult)
 	local trail = Trails.ById[trailId]
 	if trail == nil then
@@ -48,9 +47,6 @@ function Stalls.buyTrail(data, trailId: string): (boolean, TrailResult)
 	end
 	if data.Trails.Owned[trailId] then
 		return false, "Owned"
-	end
-	if trail.pack then
-		return false, "PackOnly"
 	end
 	if data.Dollars < trail.price then
 		return false, "NotEnoughDollars"
@@ -86,7 +82,7 @@ function Stalls.equipTrail(data, trailId: string): (boolean, TrailResult)
 	return true, "Equipped"
 end
 
--- The ids of the trails a player owns, in shop order (the stall's, then the packs').
+-- The ids of the trails a player owns, in the stall's order (cheapest first).
 function Stalls.ownedTrails(data): { string }
 	local owned = {}
 	for _, trail in Trails.All do
@@ -97,33 +93,98 @@ function Stalls.ownedTrails(data): { string }
 	return owned
 end
 
--- Dollars one egg of this kind sells for (see Config/Economy), or nil if it is not an egg any zone drops.
-function Stalls.eggValue(item: { zone: number, rarity: string }): number?
-	return Economy.eggSellValue(item.zone, item.rarity)
+-- Dollars one egg sells for (half its stamina requirement, so heavier eggs fetch more: Shared/EggSpec.sellValue), or
+-- nil if it is not an egg any zone drops.
+function Stalls.eggValue(item: { zone: number, rarity: string, kg: number? }): number?
+	return EggSpec.sellValue(item.zone, item.rarity, item.kg)
 end
 
--- Sells up to `count` of the player's eggs of one kind (an egg kind from Config/Zones, such as "Acorn"). Eggs
--- already put down in the pen are not for sale. Returns how many were sold and the dollars they made.
+-- Sells up to `count` of the player's eggs of one kind (an egg kind from Config/Zones, such as "Acorn"): the lightest
+-- (cheapest) first, and the newest first among eggs of the same worth. Eggs already put down in the pen are not for
+-- sale. Returns how many were sold and the dollars they made.
 function Stalls.sellEggs(data, kind: string, count: number): (number, number)
 	if count < 1 then
 		return 0, 0
 	end
+	local candidates = {}
+	for index, egg in data.Eggs do
+		local value = Stalls.eggValue(egg)
+		if value and Hatchery.eggKindOf(egg) == kind then
+			table.insert(candidates, { index = index, value = value })
+		end
+	end
+	table.sort(candidates, function(a, b)
+		if a.value ~= b.value then
+			return a.value < b.value
+		end
+		return a.index > b.index
+	end)
+	local chosen = {}
 	local sold, dollars = 0, 0
-	-- Newest first; eggs of one kind are all alike.
-	for index = #data.Eggs, 1, -1 do
+	for _, candidate in candidates do
 		if sold >= count then
 			break
 		end
-		local egg = data.Eggs[index]
-		local value = Stalls.eggValue(egg)
-		if value and Hatchery.eggKindOf(egg) == kind then
-			table.remove(data.Eggs, index)
-			sold += 1
-			dollars += value
-		end
+		table.insert(chosen, candidate.index)
+		sold += 1
+		dollars += candidate.value
+	end
+	-- Taken out from the back, so the places of the rest do not move.
+	table.sort(chosen, function(a, b)
+		return a > b
+	end)
+	for _, index in chosen do
+		table.remove(data.Eggs, index)
 	end
 	data.Dollars += dollars
 	data.Stats.EggsSold = (data.Stats.EggsSold or 0) + sold
+	return sold, dollars
+end
+
+-- Whether a pet may be sold at the Sell stall: not while it is in the pen (like the owner's reference: "equipped in
+-- your pen cannot be sold"), nor while it is the pet the player rides.
+function Stalls.canSellPet(data, pet: { uid: string, inPen: boolean }): boolean
+	return not pet.inPen and data.Mount ~= pet.uid
+end
+
+-- Sells the pets and eggs picked on the Sell stall's cards, by uid (the stall's "Sell (n)"): pets for their price
+-- (Shared/PetWorth.sellPrice), eggs for half their stamina requirement. Pets that may not be sold (Stalls.canSellPet),
+-- eggs already in the pen, and uids the player does not have are skipped. Returns how many were sold and the dollars
+-- they made.
+function Stalls.sellItems(data, petUids: { string }, eggUids: { string }): (number, number)
+	local sold, dollars = 0, 0
+	for _, uid in petUids do
+		local pet = nil
+		for _, candidate in data.Pets do
+			if candidate.uid == uid then
+				pet = candidate
+				break
+			end
+		end
+		if pet and Stalls.canSellPet(data, pet) then
+			local price = Hatchery.sell(data, uid)
+			if price then
+				sold += 1
+				dollars += price
+				data.Stats.PetsSold = (data.Stats.PetsSold or 0) + 1
+			end
+		end
+	end
+	for _, uid in eggUids do
+		for index, egg in data.Eggs do
+			if egg.uid == uid then
+				local value = Stalls.eggValue(egg)
+				if value then
+					table.remove(data.Eggs, index)
+					sold += 1
+					dollars += value
+					data.Dollars += value
+					data.Stats.EggsSold = (data.Stats.EggsSold or 0) + 1
+				end
+				break
+			end
+		end
+	end
 	return sold, dollars
 end
 

@@ -12,10 +12,12 @@ return function(harness)
 	local Shop = harness.load("src/shared/Config/Shop")
 	local PetWorth = harness.load("src/shared/PetWorth")
 	local Plots = harness.load("src/shared/Plots")
+	local Tuning = harness.load("src/shared/Config/Tuning")
 
 	describe("Rarities", function()
 		it("has info for every rarity, in order", function()
-			expect.equal(#Rarities.Order, 8)
+			expect.equal(#Rarities.Order, 9)
+			expect.equal(Rarities.Order[9], "Divine", "Divine, the rarest (decided 29 Nov 2026)")
 			for index, rarity in Rarities.Order do
 				local info = Rarities.Info[rarity]
 				expect.truthy(info, rarity)
@@ -23,11 +25,13 @@ return function(harness)
 			end
 		end)
 
-		it("gets bigger, slower to claim, and faster as rarity rises", function()
+		it("gets a bit bigger, slower to claim, and faster as rarity rises", function()
+			expect.equal(Rarities.Info.Common.size, 1)
 			for index = 2, #Rarities.Order do
 				local lower = Rarities.Info[Rarities.Order[index - 1]]
 				local higher = Rarities.Info[Rarities.Order[index]]
-				expect.truthy(higher.size > lower.size, "size")
+				-- A bit bigger on top of the size an egg's weight gives it (decided 27 Nov 2026).
+				expect.truthy(higher.size > lower.size and higher.size <= 1.5, "size")
 				expect.truthy(higher.claimTime > lower.claimTime, "claimTime")
 				expect.truthy(higher.rollSpeed > lower.rollSpeed, "rollSpeed")
 				expect.truthy(higher.hatchTime > lower.hatchTime, "hatchTime")
@@ -36,15 +40,17 @@ return function(harness)
 
 		it("rolls eggs by rarity alone, from the Common speed up to twice as fast for the rarest", function()
 			local common = Rarities.Info.Common.rollSpeed
-			expect.equal(common, 27, "half as fast again as the first-pass 18 studs a second")
-			expect.equal(
-				Rarities.Info[Rarities.Order[#Rarities.Order]].rollSpeed,
-				common * 2,
-				"the rarest: twice as fast"
-			)
+			-- 27 studs a second (half as fast again as the first pass), 30% faster, then 25% faster again.
+			expect.equal(common, 44, "27 x 1.3 x 1.25")
+			local expected = { 44, 50, 56, 63, 69, 75, 81, 88, 94 }
+			for index, rarity in Rarities.Order do
+				expect.equal(Rarities.Info[rarity].rollSpeed, expected[index], rarity)
+			end
+			-- The rarest on the runway (Eternal) twice as fast; Divine, which no runway egg has yet, one step more.
+			expect.equal(Rarities.Info.Eternal.rollSpeed, common * 2, "the rarest on the runway: twice as fast")
 			for _, rarity in Rarities.Order do
 				local speed = Rarities.Info[rarity].rollSpeed
-				expect.truthy(speed >= common and speed <= common * 2, rarity)
+				expect.truthy(speed >= common and (speed <= common * 2 or rarity == "Divine"), rarity)
 				-- The same in every zone: all Mythic eggs roll at one speed.
 				for _, zone in Zones.List do
 					local spec = EggSpec.get(zone.id, rarity)
@@ -55,13 +61,86 @@ return function(harness)
 			end
 		end)
 
-		it("rolls every egg faster than walking, and slower than a pet of its own rarity runs", function()
-			local Economy = harness.load("src/shared/Config/Economy")
+		it("rolls every egg faster than walking, and outrun by a pet of its rarity from any zone", function()
 			for _, rarity in Rarities.Order do
 				local speed = Rarities.Info[rarity].rollSpeed
 				expect.truthy(speed > 16, rarity .. " outpaces a player on foot")
-				expect.truthy(speed < Economy.MOUNT_SPEED[rarity], rarity .. " can be caught on a pet of its rarity")
+				for zone = 1, #Zones.List do
+					local pet = PetWorth.mountSpeed({ zone = zone, rarity = rarity })
+					-- At least 10% faster.
+					expect.truthy(pet >= math.round(speed * 1.1), `{rarity}, zone {zone}: pet {pet}, egg {speed}`)
+				end
 			end
+		end)
+
+		it("runs every pet 20% faster than an egg of its rarity rolled before the eggs' last speed-up", function()
+			local Economy = harness.load("src/shared/Config/Economy")
+			expect.equal(Economy.PET_SPEED_OVER_EGG, 1.2)
+			expect.equal(Economy.PET_MIN_OVER_EGG, 1.1)
+			-- The Common egg speed before the eggs were made 25% faster (24 Nov 2026): 35, up to 70 for an Eternal.
+			expect.equal(Rarities.rollSpeedOf(1, Economy.PET_EGG_BASE_SPEED), 35)
+			expect.equal(Rarities.rollSpeedOf(Rarities.RUNWAY_TOP_ORDER, Economy.PET_EGG_BASE_SPEED), 70)
+			-- On top of that: Mythic pets 50% faster, Secret 75%, Eternal 100%; and always at least 10% faster than an
+			-- egg of its rarity rolls now.
+			local boost = { Mythic = 1.5, Secret = 1.75, Eternal = 2, Divine = 2.25 }
+			for index, rarity in Rarities.Order do
+				local egg = Rarities.rollSpeedOf(index, Economy.PET_EGG_BASE_SPEED)
+				local floor = math.round(Rarities.Info[rarity].rollSpeed * 1.1)
+				local expected = math.max(math.round(egg * 1.2 * (boost[rarity] or 1)), floor)
+				expect.equal(Economy.MOUNT_SPEED[rarity], expected, rarity)
+				expect.equal(PetWorth.mountSpeed({ zone = 1, rarity = rarity }), Economy.MOUNT_SPEED[rarity], rarity)
+			end
+			expect.equal(Economy.MOUNT_SPEED.Common, 48, "a Common egg rolls 44, 10% faster")
+			expect.equal(Economy.MOUNT_SPEED.Legendary, 76, "a Legendary egg rolls 69, 10% faster")
+			expect.equal(Economy.MOUNT_SPEED.Mythic, 108, "72 (a Mythic egg rolled 60), 50% faster")
+			expect.equal(Economy.MOUNT_SPEED.Secret, 137, "78, 75% faster")
+			expect.equal(Economy.MOUNT_SPEED.Eternal, 168, "84, twice as fast")
+			expect.equal(
+				PetWorth.mountSpeed({ zone = 1, rarity = "Mythic", variant = "Gold" }),
+				108 + 4,
+				"plus Gold's bonus"
+			)
+		end)
+
+		it("runs each zone's pets 10% faster than the zone before's of the same rarity", function()
+			local Economy = harness.load("src/shared/Config/Economy")
+			expect.equal(Economy.PET_ZONE_SPEEDUP, 1.1)
+			for _, rarity in Rarities.Order do
+				for zone = 1, #Zones.List do
+					for _, variant in { "Normal", "Rainbow" } do
+						local pet = { zone = zone, rarity = rarity, variant = variant }
+						local forest = PetWorth.mountSpeed({ zone = 1, rarity = rarity, variant = variant })
+						expect.equal(PetWorth.mountSpeed(pet), math.round(forest * 1.1 ^ (zone - 1)), `{rarity} {zone}`)
+					end
+				end
+			end
+			expect.equal(PetWorth.mountSpeed({ zone = 2, rarity = "Common" }), 53, "48, 10% faster")
+			expect.equal(PetWorth.mountSpeed({ zone = 6, rarity = "Eternal" }), 271, "a Volcano Eternal")
+			expect.equal(PetWorth.mountSpeed({ zone = 7, rarity = "Eternal" }), 298, "a Prehistoric Eternal")
+		end)
+
+		it("costs more stamina to ride a rarer or heavier pet", function()
+			local Weights = harness.load("src/shared/Config/Weights")
+			local function drain(rarity, kg)
+				return PetWorth.rideDrain({ zone = 1, rarity = rarity, kg = kg })
+			end
+			expect.equal(drain("Common", nil), Tuning.PET_RIDE_DRAIN, "a Common without a weight: the base")
+			expect.equal(drain("Common", Weights.TYPICAL_KG), 5, "a typical weight: the base")
+			expect.equal(drain("Eternal", nil), 50, "x10 for an Eternal")
+			expect.equal(drain("Eternal", Weights.MAX_KG), 250, "and x5 for the heaviest")
+			expect.equal(drain("Common", 100), 2.5, "and half for the lightest")
+			for index = 2, #Rarities.Order do
+				local lower, higher = Rarities.Order[index - 1], Rarities.Order[index]
+				expect.truthy(drain(higher, nil) > drain(lower, nil), higher .. " costs more")
+			end
+			for _, pair in { { 100, 1_000 }, { 10_000, 1_000_000 }, { 1_000_000, 50_000_000 } } do
+				expect.truthy(drain("Rare", pair[2]) > drain("Rare", pair[1]), `{pair[2]} kg costs more`)
+			end
+			-- The mutation changes nothing; the zone neither.
+			expect.equal(PetWorth.rideDrain({ zone = 6, rarity = "Rare", variant = "Rainbow" }), drain("Rare", nil))
+			-- Too tired to get on with less than two seconds' riding left.
+			expect.equal(PetWorth.rideMinStamina({ zone = 1, rarity = "Common" }), 10)
+			expect.equal(PetWorth.rideMinStamina({ zone = 1, rarity = "Eternal" }), 100)
 		end)
 	end)
 
@@ -128,11 +207,16 @@ return function(harness)
 			end
 		end)
 
-		it("gives every droppable rarity a stamina requirement and a drop weight, and nothing else", function()
+		it("gives every droppable rarity a stamina requirement, and every ordinary one a drop weight", function()
 			for _, zone in Zones.List do
 				for rarity in zone.stamina do
 					expect.truthy(Rarities.Info[rarity], rarity)
-					expect.truthy((zone.weights[rarity] or 0) > 0, zone.name .. " weight for " .. rarity)
+					if Tuning.RARE_EGGS[rarity] then
+						-- Secret and rarer eggs come from rolls of their own, never the ordinary odds.
+						expect.falsy(zone.weights[rarity], zone.name .. " has no ordinary weight for " .. rarity)
+					else
+						expect.truthy((zone.weights[rarity] or 0) > 0, zone.name .. " weight for " .. rarity)
+					end
 				end
 				for rarity in zone.weights do
 					expect.truthy(zone.stamina[rarity], zone.name .. " stamina for " .. rarity)
@@ -199,14 +283,16 @@ return function(harness)
 				for step = 0, 999 do
 					local rarity = EggSpec.rollRarity(zone.id, step / 1000)
 					expect.truthy(zone.stamina[rarity], zone.name .. " rolled " .. rarity)
+					expect.falsy(Tuning.RARE_EGGS[rarity], zone.name .. " rolled a rare " .. rarity)
 				end
 				expect.equal(EggSpec.rollRarity(zone.id, 0), zone.eggs[1].rarity, zone.name .. " most common")
 			end
 			expect.equal(EggSpec.rollRarity(1, 0.99999), "Mythic")
 			expect.equal(EggSpec.rollRarity(5, 0), "Rare")
-			expect.equal(EggSpec.rollRarity(6, 0.99999), "Eternal")
+			-- The rarest ordinary rarity: Secret and Eternal eggs have rolls of their own.
+			expect.equal(EggSpec.rollRarity(6, 0.99999), "Mythic")
 			expect.equal(EggSpec.rollRarity(7, 0), "Epic")
-			expect.equal(EggSpec.rollRarity(7, 0.99999), "Eternal")
+			expect.equal(EggSpec.rollRarity(7, 0.99999, 4), "Mythic")
 		end)
 
 		it("picks evenly between a zone's eggs of the same rarity", function()
@@ -269,16 +355,28 @@ return function(harness)
 			expect.truthy(AdminTools.MAX_STAMINA >= hungriest, "enough for the hungriest egg")
 		end)
 
-		it("offers every mutation, and only real ones, for the pets it gives and spawns", function()
-			local PetTraits = harness.load("src/shared/Config/PetTraits")
-			expect.equal(AdminTools.MUTATIONS[1], "Normal", "Normal first, the default")
-			for _, mutation in AdminTools.MUTATIONS do
-				expect.truthy(PetTraits.isVariant(mutation), mutation)
+		it(
+			"offers every mutation but the shelved ones, and only real ones, for the pets it gives and spawns",
+			function()
+				local PetTraits = harness.load("src/shared/Config/PetTraits")
+				local Economy = harness.load("src/shared/Config/Economy")
+				expect.equal(AdminTools.MUTATIONS[1], "Normal", "Normal first, the default")
+				for _, mutation in AdminTools.MUTATIONS do
+					expect.truthy(PetTraits.isVariant(mutation), mutation)
+				end
+				for _, variant in Economy.VARIANTS do
+					if variant.shelved then
+						expect.falsy(
+							table.find(AdminTools.MUTATIONS, variant.name),
+							"leaves out the shelved " .. variant.name
+						)
+					else
+						expect.truthy(table.find(AdminTools.MUTATIONS, variant.name), "offers " .. variant.name)
+					end
+				end
+				expect.truthy(PetTraits.isVariant("Crystal"), "Crystal is shelved, so a pet that has it keeps it")
 			end
-			for _, variant in PetTraits.Variants do
-				expect.truthy(table.find(AdminTools.MUTATIONS, variant), "offers " .. variant)
-			end
-		end)
+		)
 	end)
 
 	describe("Shop", function()
@@ -365,6 +463,16 @@ return function(harness)
 			expect.equal(Shop.StaminaDoublings[2048], nil)
 		end)
 
+		it("prices the doublings as agreed: 3, 9, 27, then the owner's prices, a few hundred at most", function()
+			local expected = { 3, 9, 27, 54, 99, 139, 199, 279, 329, 499 }
+			expect.equal(#Shop.DOUBLING_ROBUX, 10, "one price per step")
+			local to = 2
+			for _, robux in expected do
+				expect.equal(Shop.StaminaDoublings[to].robux, robux, "x" .. to)
+				to *= 2
+			end
+		end)
+
 		it("knows what each developer product ID pays for, and never matches the unset ID 0", function()
 			expect.equal(Shop.rewardForProductId(0), nil)
 			Shop.StaminaDoublings[8].productId = 555
@@ -383,6 +491,43 @@ return function(harness)
 			Shop.StaminaDoublings[8].productId = 0
 			Shop.PenLevels[3].productId = 0
 			Shop.ProductsById.Dollars2.productId = 0
+		end)
+
+		it("prices Skip Growth by the time left, in the owner's steps", function()
+			-- The owner's examples and the table in docs/REQUEST.md.
+			local hour = 3600
+			local cases = {
+				{ 0.25, 9 },
+				{ 0.5, 19 },
+				{ 1, 29 },
+				{ 2, 49 },
+				{ 3, 69 },
+				{ 3.5, 79 },
+				{ 6, 119 },
+				{ 12, 189 },
+				{ 24, 349 },
+				{ 48, 549 },
+				{ 72, 749 },
+			}
+			for _, case in cases do
+				expect.equal(Shop.skipGrowthPrice(case[1] * hour), case[2], `{case[1]} hours`)
+			end
+			expect.equal(Shop.skipGrowthPrice(1), 9, "never less than the first step")
+			expect.equal(Shop.skipGrowthPrice(1000 * hour), 999, "999 at the top")
+			expect.equal(Shop.skipGrowthPrice(0), 0, "nothing to skip")
+			-- Every 10 up to 299, then every 50 up to 999.
+			expect.equal(#Shop.SkipGrowthSteps, 30 + 14)
+			for _, step in Shop.SkipGrowthSteps do
+				expect.equal(step.robux % 10, 9)
+				expect.truthy(step.robux <= 299 or (step.robux - 299) % 50 == 0, step.robux)
+			end
+
+			-- Every step is a developer product of its own, all paying for Skip Growth.
+			Shop.SkipGrowthSteps[4].productId = 558
+			local reward, itemId = Shop.rewardForProductId(558)
+			expect.equal(reward.kind, "SkipGrowth")
+			expect.equal(itemId, Shop.GROW_ALL_ID)
+			Shop.SkipGrowthSteps[4].productId = 0
 		end)
 
 		it("works out Max Stamina from the base, the bonus bought, and the doublings", function()
@@ -434,6 +579,71 @@ return function(harness)
 			expect.equal(values.ShowMyPets, true)
 			expect.equal(values.Junk, nil)
 			expect.equal(Settings.withDefaults(nil).Vibration, true)
+		end)
+
+		it("keeps Performance Mode apart for phones and tablets (on at first) and computers (off at first)", function()
+			-- Decided 30 Nov 2026.
+			local touchKey, computerKey = Settings.performanceKey("Touch"), Settings.performanceKey("Computer")
+			expect.truthy(touchKey ~= computerKey, "one setting for each kind of device")
+			expect.equal(Settings.ByKey[touchKey].device, "Touch")
+			expect.equal(Settings.ByKey[touchKey].default, true)
+			expect.equal(Settings.ByKey[computerKey].device, "Computer")
+			expect.equal(Settings.ByKey[computerKey].default, false)
+			expect.equal(
+				Settings.ByKey[touchKey].label,
+				Settings.ByKey[computerKey].label,
+				"the same switch to the player"
+			)
+			-- Each device shows only its own.
+			local function keys(device)
+				local found = {}
+				for _, setting in Settings.inSection("Graphics", device) do
+					table.insert(found, setting.key)
+				end
+				return found
+			end
+			expect.equal(#keys("Touch"), 1)
+			expect.equal(keys("Touch")[1], touchKey)
+			expect.equal(#keys("Computer"), 1)
+			expect.equal(keys("Computer")[1], computerKey)
+			-- Settings for every device show on both.
+			expect.equal(#Settings.inSection("Audio", "Touch"), #Settings.inSection("Audio"))
+			expect.equal(Settings.sanitize(touchKey, false), false)
+		end)
+	end)
+
+	describe("Performance", function()
+		local Performance = harness.load("src/shared/Config/Performance")
+
+		it("draws eggs out to just past the fog, and puts them away a little further out", function()
+			expect.equal(Performance.eggDrawDistance(650), 650 + Performance.EGG_DRAW_MARGIN)
+			expect.equal(Performance.eggHideDistance(650), 650 + Performance.EGG_HIDE_MARGIN)
+			expect.truthy(Performance.EGG_HIDE_MARGIN > Performance.EGG_DRAW_MARGIN, "put away further out")
+			-- Never further than about what a device loads of the map, never nearer than EGG_DRAW_MIN.
+			expect.equal(Performance.eggDrawDistance(100000), Performance.EGG_DRAW_MAX)
+			expect.equal(Performance.eggDrawDistance(10), Performance.EGG_DRAW_MIN)
+			expect.truthy(Performance.eggHideDistance(100000) > Performance.EGG_DRAW_MAX)
+			expect.truthy(Performance.EGG_DRAW_MAX <= 1024 + 100, "about the 1024-stud streaming radius")
+		end)
+
+		it("lets only parts big enough to notice cast shadows", function()
+			-- Studs, trims, floor tiles, pebbles: none.
+			expect.falsy(Performance.castsShadow(1, 0.4, 1), "a stud")
+			expect.falsy(Performance.castsShadow(8, 0.4, 8), "a floor tile")
+			expect.falsy(Performance.castsShadow(3, 3, 3), "a pebble")
+			expect.falsy(Performance.castsShadow(0.6, 30, 0.6), "a thin pole")
+			-- Big blocks, roofs and wide slabs: yes.
+			expect.truthy(Performance.castsShadow(4, 4, 4), "a block")
+			expect.truthy(Performance.castsShadow(20, 60, 12), "a wall")
+			expect.truthy(Performance.castsShadow(14, 0.5, 14), "a roof")
+			expect.truthy(Performance.castsShadow(2, 40, 2), "a tree trunk")
+		end)
+
+		it("thins what Performance Mode draws without turning anything off entirely", function()
+			for name, value in Performance.MODE do
+				expect.truthy(value > 0 and value < 1, name)
+			end
+			expect.equal(Performance.SUN_STEP > 0 and Performance.SUN_STEP <= 0.1, true, "small sun steps")
 		end)
 	end)
 end

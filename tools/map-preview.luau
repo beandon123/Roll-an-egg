@@ -109,7 +109,7 @@ local showcase = {
 			{ "Camel", "Normal" },
 			{ "SabertoothCat", "Gold" },
 			{ "WoollyMammoth", "Normal" },
-			{ "Meerkat", "Rainbow" },
+			{ "HornedLizard", "Rainbow" },
 			{ "Reindeer", "Diamond" },
 			{ "Yeti", "Normal" },
 		},

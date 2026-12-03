@@ -7,10 +7,12 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Load = require(script.Parent.Parent.Load)
+local GolemEgg = Load.shared("Config", "GolemEgg")
 local Net = Load.shared("Net")
 local PetRig = Load.shared("PetRig")
 local Shop = Load.shared("Config", "Shop")
 
+local GolemEggCard = require(script.Parent.Parent.Ui.GolemEggCard)
 local UiState = require(script.Parent.Parent.Ui.UiState)
 
 local SUCCESS_COLOR = Color3.fromRGB(110, 235, 130)
@@ -168,6 +170,11 @@ local function loadPrices()
 	if triple.productId ~= 0 then
 		table.insert(wanted, { key = triple.id, id = triple.productId, infoType = Enum.InfoType.Product })
 	end
+	for _, bundle in GolemEgg.bundles do
+		if bundle.productId ~= 0 then
+			table.insert(wanted, { key = bundle.id, id = bundle.productId, infoType = Enum.InfoType.Product })
+		end
+	end
 
 	for _, item in wanted do
 		local ok, info = pcall(function()
@@ -193,7 +200,19 @@ function ShopController.Init()
 			UiState.showToast(message, if ok then SUCCESS_COLOR else FAILURE_COLOR, 3)
 		end
 	end)
+	-- Golem Eggs bought: the egg shakes, flashes and shows what came out (Ui/GolemEggCard).
+	Net.GolemEggsOpened.OnClientEvent:Connect(function(golems)
+		if typeof(golems) == "table" and #golems > 0 then
+			GolemEggCard.show(golems)
+		end
+	end)
 	RunService.RenderStepped:Connect(turnPackPets)
+	-- The Golem Egg card's and show's animations move only while they can be seen.
+	RunService.RenderStepped:Connect(function()
+		if GolemEggCard.isLive() then
+			GolemEggCard.clock:set(os.clock())
+		end
+	end)
 end
 
 function ShopController.Start()

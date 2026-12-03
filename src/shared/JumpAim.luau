@@ -41,6 +41,10 @@ export type Target = {
 	radius: number,
 	vx: number?,
 	xAt: ((t: number) -> number)?,
+	-- A Titan egg stands far taller than a leap reaches: the magnet takes hold from any height beside it, and draws
+	-- the jumper up its side onto its top (decided 1 Dec 2026: "it should be easy to jump on the titanic egg as if it
+	-- were any other egg").
+	tall: boolean?,
 }
 
 -- Seconds until something at height `y`, rising at `vy`, comes down to `height` under `gravity`. Something below
@@ -107,10 +111,11 @@ function JumpAim.pick(
 end
 
 -- Whether the jumper is close enough to the egg for the magnet to take hold: within `range` of its footprint across
--- the ground, no more than `height` above where they would sit on it, and no lower than its middle.
+-- the ground, no more than `height` above where they would sit on it, and no lower than its middle (any height beside
+-- a `tall` egg).
 function JumpAim.inMagnetRange(jumper: Jumper, egg: Target, range: number, height: number): boolean
 	local above = jumper.y - egg.seatY
-	if above > height or jumper.y < egg.seatY - egg.radius - 2 then
+	if above > height or (not egg.tall and jumper.y < egg.seatY - egg.radius - 2) then
 		return false
 	end
 	return JumpAim.footprintGap(jumper.x - egg.x, jumper.z - egg.z, egg.halfLength, egg.radius) <= range

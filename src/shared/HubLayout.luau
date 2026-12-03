@@ -75,7 +75,10 @@ HubLayout.GROUND = { x = 0, z = -LENGTH / 2, sizeX = HALF_WIDTH * 2, sizeZ = LEN
 -- reference), showing a moon and the seconds until day: just past the start zone, as wide as the runway with its
 -- ends tucked into the banks, and solid, so nobody sets off until it goes. Each device raises its own (the client's
 -- DayNightController) from the shared clock (Shared/CycleClock.nightWall). `z` is the middle of its thickness.
-HubLayout.NIGHT_WALL = { z = 1.5, width = Runway.START_WIDTH + 16, height = 44, thickness = 3 }
+-- Tall enough to fill most of the entrance (decided 21 Nov 2026): it stands just behind the Forest's gate sign, its
+-- top a couple of studs under the sign board (115 studs up since the banks were raised, 24 Nov 2026; Map/Scenery
+-- GATE_HEIGHT), so the sign hangs in front of it and its pop-up overshoot slides behind the sign instead of through it.
+HubLayout.NIGHT_WALL = { z = 3.5, width = Runway.START_WIDTH + 16, height = 114, thickness = 3 }
 
 ----------------------------------------------------------------------------------------------------------------
 -- Stations: in the plaza between the plots, on the way from the plots to the runway.

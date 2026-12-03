@@ -89,8 +89,6 @@ local function buyTrail(trailId: string)
 			UiState.showToast("Not enough dollars", BAD_COLOR)
 		elseif result == "Owned" then
 			UiState.showToast("You already own that trail", BAD_COLOR)
-		elseif result == "PackOnly" then
-			UiState.showToast("That trail only comes in the shop's packs", BAD_COLOR)
 		end
 	end)
 end
@@ -121,15 +119,67 @@ local function sellEggs(kind: string, count: number)
 	end)
 end
 
+-- "Sell (n)" on the Sell stall: the picked pets and eggs, by uid.
+local function sellItems(pets: { string }, eggs: { string })
+	task.spawn(function()
+		local answered, sold, dollars = ask(Net.SellItems, pets, eggs)
+		if not answered or typeof(sold) ~= "number" or sold <= 0 then
+			if answered then
+				UiState.showToast("Nothing was sold", BAD_COLOR)
+			end
+			return
+		end
+		local what = if sold == 1 then "1 item" else `{sold} items`
+		UiState.showToast(`Sold {what} for ${NumberFormat.abbreviate(dollars)}!`, GOOD_COLOR)
+	end)
+end
+
+-- Why the fuse machine refused, as the player is told it (Logic/Fuse).
+local FUSE_REFUSALS = {
+	WrongCount = "Put in 3 pets to fuse",
+	SamePetTwice = "Put in 3 different pets",
+	MixedSpecies = "All 3 pets must be the same kind",
+	InPen = "Take the pets out of your pen first",
+	Riding = "Get off your pet first",
+	NoEgg = "Golems can't go in the fuse machine",
+	NoPet = "One of those pets is gone",
+}
+
+-- "Fuse!": three pets (by uid) into one egg. `done` is called with the egg ({ kind, zone, rarity, kg }) once made.
+local function fusePets(uids: { string }, done: (any) -> ())
+	task.spawn(function()
+		local answered, ok, result = ask(Net.FusePets, uids)
+		if not answered then
+			return
+		end
+		if ok and typeof(result) == "table" then
+			local about = EggModels.describe(result.kind)
+			local name = if about then about.name else "egg"
+			UiState.showToast(`Fused! A {name} is in your inventory: hatch it in your pen.`, GOOD_COLOR, 4)
+			done(result)
+		else
+			UiState.showToast(FUSE_REFUSALS[result] or "Those pets can't be fused", BAD_COLOR)
+		end
+	end)
+end
+
 function StationController.Init()
 	UiState.actions.buyTrail = buyTrail
 	UiState.actions.equipTrail = equipTrail
 	UiState.actions.sellEggs = sellEggs
+	UiState.actions.sellItems = sellItems
+	UiState.actions.fusePets = fusePets
 
 	Net.TrailsUpdated.OnClientEvent:Connect(UiState.setTrails)
 
 	ProximityPromptService.PromptTriggered:Connect(onPromptTriggered)
 	RunService.Heartbeat:Connect(closeWhenFar)
+	-- The Trails cards' sparkles and the Eternal card's rainbow move only while their panel is open.
+	RunService.RenderStepped:Connect(function()
+		if peek(UiState.openPanel) == "Trails" then
+			UiState.stationClock:set(os.clock())
+		end
+	end)
 	-- A new character (after dying or resetting) starts back at its plot, away from every station.
 	localPlayer.CharacterAdded:Connect(closeStation)
 end

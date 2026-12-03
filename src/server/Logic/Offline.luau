@@ -78,7 +78,8 @@ end
 
 -- The player has just come back, with a pen earning `income` a second: pays anything left from last time, works out
 -- what the pen earned while they were away, and marks them as here. Returns the new earnings (0 when there are none:
--- away less than OFFLINE_MIN_AWAY, or a pen that earns nothing) and how long they were away.
+-- away less than OFFLINE_MIN_AWAY, which is 0 so every login counts, or a pen that earns nothing) and how long they
+-- were away.
 -- With no new earnings the last record is kept (fully paid), so a "Claim x3" bought just before leaving that only
 -- arrives now still has something to triple.
 function Offline.welcome(data, income: number, now: number): (number, number)

@@ -38,7 +38,7 @@ local UiState = {
 	isDay = scope:Value(true),
 	dayNightSeconds = scope:Value(0),
 
-	-- The server event running now ("Avalanche"), or nil.
+	-- The server event running now ("Titan" or "MagmaRain"), or nil.
 	serverEvent = scope:Value(nil :: string?),
 
 	riding = scope:Value(false),
@@ -64,10 +64,9 @@ local UiState = {
 	-- The pet chosen to ride (its uid, "" for none), and the one being ridden right now ("" when on foot).
 	mountChoice = scope:Value(""),
 	riddenPet = scope:Value(""),
-	-- Which panel is open on the right: "None", "Eggs" or "Pets".
+	-- Which panel is open on the right: "None", "Growing" (the eggs in the pen; the Eggs tab opens it) or "Pets". Eggs
+	-- not yet put down are only in the Roblox inventory.
 	panel = scope:Value("None"),
-	-- What is shown in the panel's 3D preview: { type = "Egg" | "Pet", kind = string, rarity = string } or nil.
-	selected = scope:Value(nil :: any),
 	-- Pets hatched since the Pets panel was last opened.
 	newPets = scope:Value(0),
 	-- The shared clock, refreshed a few times a second, for countdowns.
@@ -130,13 +129,18 @@ local UiState = {
 	toastColor = scope:Value(Color3.new(1, 1, 1)),
 	toastVisible = scope:Value(false),
 
-	-- The shiny white lines across the top of the screen when a Secret or rarer egg spawns ("Secret egg has spawned
+	-- The shiny white lines across the top of the screen when a Secret or rarer egg spawns ("Secret spawned
 	-- in Volcano!"), oldest first: each new one goes beneath the others, and each leaves on its own when its time is
 	-- up. `shownAt` and `endsAt` are os.clock() times.
 	announcements = scope:Value({} :: { Announcement }),
 	-- os.clock(), updated every frame while there are lines up (HudController): their pop-in, shine and fade-out
 	-- are worked out from it.
 	announceClock = scope:Value(0),
+	-- os.clock(), updated every frame while the Trails stall's panel is open (StationController): its cards'
+	-- twinkling sparkles and the Eternal card's turning rainbow are worked out from it.
+	stationClock = scope:Value(0),
+	-- os.clock(), updated every frame (HudController): the HUD's tab buttons bob and sway by it (Ui/IconButton).
+	hudClock = scope:Value(0),
 
 	-- Plain data (not shown directly): the numbers the stamina bar is worked out from each frame.
 	-- See Shared/StaminaMath.
@@ -155,13 +159,17 @@ local UiState = {
 		buyTrail = function(_trailId: string) end,
 		equipTrail = function(_trailId: string) end,
 		sellEggs = function(_kind: string, _count: number) end,
-		-- Puts one of the player's eggs of a kind in their hand, ready to click a spot in their pen.
-		holdEgg = function(_kind: string) end,
+		-- Puts one of the player's eggs of a kind (any kind, if nil) in their hand, ready to click a spot in their pen.
+		holdEgg = function(_kind: string?) end,
 		openPanel = function(_panel: string) end,
 		setInPen = function(_uid: string, _inPen: boolean) end,
 		equipBest = function() end,
 		sellPet = function(_uid: string) end,
 		ridePet = function(_uid: string) end,
+		-- The Growing Eggs panel: Open on a ready egg, Grow All, and Skip on one egg (InventoryController).
+		openEgg = function(_uid: string) end,
+		growAll = function() end,
+		skipEgg = function(_uid: string) end,
 		-- Answers a revive offer (RideController).
 		useRevive = function() end,
 		declineRevive = function() end,

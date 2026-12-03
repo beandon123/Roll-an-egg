@@ -7,8 +7,10 @@ local Net = Load.shared("Net")
 local NumberFormat = Load.shared("NumberFormat")
 local PetWorth = Load.shared("PetWorth")
 local Shop = Load.shared("Config", "Shop")
+local Weights = Load.shared("Config", "Weights")
 local Trails = Load.shared("Config", "Trails")
 
+local GolemEggCard = require(script.Parent.GolemEggCard)
 local Panels = require(script.Parent.Panels)
 local Theme = require(script.Parent.Theme)
 local TrainingUi = require(script.Parent.TrainingUi)
@@ -19,6 +21,10 @@ local Fusion = UiState.Fusion
 local Children = Fusion.Children
 
 local ShopPanel = {}
+
+-- The golems the player's last Golem Eggs opened into (the server's pets), shown until "AWESOME!" is pressed; nil when
+-- closed (Ui/GolemEggCard).
+ShopPanel.opened = GolemEggCard.opened
 
 local function buy(itemId: string)
 	Net.RequestPurchase:FireServer(itemId)
@@ -225,7 +231,7 @@ local function penCard(scope)
 
 	return scope:New("Frame")({
 		Name = "PenUpgrade",
-		LayoutOrder = 3,
+		LayoutOrder = 4,
 		Size = UDim2.new(1, -8, 0, 262),
 		BackgroundColor3 = Theme.WHITE,
 		[Children] = {
@@ -591,7 +597,12 @@ local function packCard(scope, pack)
 	end)
 	local origin = Shop.petOrigin(pack.pet.kind)
 	local income = if origin
-		then PetWorth.income({ zone = origin.zone, rarity = origin.rarity, variant = pack.pet.variant })
+		then PetWorth.income({
+			zone = origin.zone,
+			rarity = origin.rarity,
+			variant = pack.pet.variant,
+			kg = Weights.PACK_KG,
+		})
 		else 0
 	local trail = Trails.ById[pack.trail]
 	local trailName = if trail then string.upper((string.gsub(trail.name, " Trail$", ""))) else pack.trail
@@ -753,7 +764,7 @@ local function packCard(scope, pack)
 						},
 					}),
 
-					-- "WORTH <Robux> 514" struck through, the button with "-71%" on a sticker, and the price.
+					-- "WORTH <Robux> 326" struck through, the button with "-54%" on a sticker, and the price.
 					scope:New("Frame")({
 						Name = "Worth",
 						AnchorPoint = Vector2.new(0, 1),
@@ -852,6 +863,14 @@ local function packCard(scope, pack)
 			}),
 		},
 	})
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- The Golem Egg: its card and the show when bought eggs open are in Ui/GolemEggCard.
+
+-- The popup that shows what Golem Eggs opened into (Ui/GolemEggCard.opening).
+function ShopPanel.buildOpened(scope)
+	return GolemEggCard.opening(scope)
 end
 
 -- How many revives the player has, over the revive products.
@@ -1071,7 +1090,7 @@ function ShopPanel.build(scope)
 
 	local contents = {
 		Packs = packList,
-		Featured = { TrainingUi.stickCard(scope, 2), penCard(scope) },
+		Featured = { GolemEggCard.card(scope, 2), TrainingUi.stickCard(scope, 3), penCard(scope) },
 		Luck = productGrid(scope, "Luck", Theme.Sections.Luck, 2),
 		Stamina = { doublingCard(scope), productGrid(scope, "Stamina", Theme.Sections.Stamina, 3, 3) },
 		Revives = { revivesNote(scope), productGrid(scope, "Revives", Theme.Sections.Revives, 3, 3) },

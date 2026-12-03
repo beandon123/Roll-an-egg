@@ -6,6 +6,7 @@
 -- Nothing a client sends is trusted: every argument is type-checked here, requests are rate-limited, and the
 -- rules in Logic/Stalls decide. Clients never send prices, dollars, or stamina.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -14,6 +15,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Trails = require(Shared.Config.Trails)
 
+local Fuse = require(script.Parent.Parent.Logic.Fuse)
 local Stalls = require(script.Parent.Parent.Logic.Stalls)
 
 local DataService = require(script.Parent.DataService)
@@ -25,6 +27,11 @@ local REQUEST_COOLDOWN = 0.2
 -- Most eggs one sell request may ask for, and the longest egg kind accepted.
 local MAX_SELL_COUNT = 10000
 local MAX_KIND_LENGTH = 64
+-- Most cards one "Sell (n)" may list (pets and eggs each), and the longest uid accepted.
+local MAX_SELL_ITEMS = 500
+local MAX_UID_LENGTH = 64
+-- Rolls the fuse machine's eggs.
+local rng = Random.new()
 
 -- Names of what is added to a character's HumanoidRootPart to draw its trail: the ribbon's two edges, the halo
 -- ribbon's two edges, and the point the particles and light come from.
@@ -335,6 +342,66 @@ local function onSellEggs(player: Player, kind: unknown, count: unknown)
 	return sold, dollars
 end
 
+-- A list of distinct uids from a client, or nil if it is anything else (or longer than `most`).
+local function uidList(value: unknown, most: number): { string }?
+	if typeof(value) ~= "table" then
+		return nil
+	end
+	local list, seen = {}, {}
+	for key, uid in value :: { [any]: any } do
+		if typeof(key) ~= "number" or typeof(uid) ~= "string" or #uid == 0 or #uid > MAX_UID_LENGTH then
+			return nil
+		end
+		if not seen[uid] then
+			seen[uid] = true
+			table.insert(list, uid)
+		end
+		if #list > most then
+			return nil
+		end
+	end
+	return list
+end
+
+-- "Sell (n)" on the Sell stall: the pets and eggs picked on its cards.
+local function onSellItems(player: Player, petUids: unknown, eggUids: unknown)
+	local pets = uidList(petUids, MAX_SELL_ITEMS)
+	local eggs = uidList(eggUids, MAX_SELL_ITEMS)
+	if pets == nil or eggs == nil or not allowRequest(player) then
+		return 0, 0
+	end
+	local data = DataService.GetData(player)
+	if data == nil then
+		return 0, 0
+	end
+	local sold, dollars = Stalls.sellItems(data, pets, eggs)
+	if sold > 0 then
+		-- The ridden pet, the pen, the plot and the dollars may all have changed.
+		InventoryService.Changed(player)
+	end
+	return sold, dollars
+end
+
+-- The fuse machine's "Fuse!": three of the player's pets in, one egg of their kind out (Logic/Fuse).
+local function onFusePets(player: Player, petUids: unknown)
+	local uids = uidList(petUids, Fuse.COUNT)
+	if uids == nil or #uids ~= Fuse.COUNT or not allowRequest(player) then
+		return false, "Invalid"
+	end
+	local data = DataService.GetData(player)
+	if data == nil then
+		return false, "NotLoaded"
+	end
+	local egg, why = Fuse.apply(data, uids, function()
+		return rng:NextNumber()
+	end, HttpService:GenerateGUID(false), now())
+	if egg == nil then
+		return false, why
+	end
+	InventoryService.Changed(player)
+	return true, { kind = egg.kind, zone = egg.zone, rarity = egg.rarity, kg = egg.kg }
+end
+
 ----------------------------------------------------------------------------------------------------------------
 -- Players
 
@@ -365,6 +432,8 @@ function StationService.Init()
 	Net.BuyTrail.OnServerInvoke = onBuyTrail
 	Net.EquipTrail.OnServerInvoke = onEquipTrail
 	Net.SellEggs.OnServerInvoke = onSellEggs
+	Net.SellItems.OnServerInvoke = onSellItems
+	Net.FusePets.OnServerInvoke = onFusePets
 
 	DataService.OnLoaded(onDataLoaded)
 	Players.PlayerRemoving:Connect(function(player)

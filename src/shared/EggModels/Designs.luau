@@ -23,6 +23,8 @@ type Design = {
 	-- Set on eggs taken out of the game for now: the rarity they last dropped as. Shelved eggs are in no zone's
 	-- lineup (see Config/Zones), but stay here so they can come back.
 	shelved: string?,
+	-- Set on eggs sold in the shop rather than dropped on the runway (the Golem Egg): the rarity it is drawn at.
+	premium: string?,
 	draw: (Egg) -> (),
 }
 
@@ -296,6 +298,13 @@ local FOREST = {
 	fawn = rgb(204, 166, 124),
 	fox = rgb(232, 118, 46),
 	sap = rgb(196, 255, 110),
+	toad = rgb(118, 144, 66),
+	toadDark = rgb(84, 108, 50),
+	wart = rgb(182, 166, 94),
+	gold = rgb(255, 196, 56),
+	goldDark = rgb(222, 148, 30),
+	glow = rgb(80, 240, 214),
+	ink = rgb(42, 32, 26),
 }
 
 local DESERT = {
@@ -356,17 +365,10 @@ local SNOW = {
 local JUNGLE = {
 	leaf = rgb(92, 178, 70),
 	leafDark = rgb(48, 120, 48),
-	moss = rgb(86, 150, 64),
 	vine = rgb(52, 128, 56),
 	frog = rgb(40, 116, 232),
 	frogDark = rgb(22, 70, 160),
 	frogBlack = rgb(22, 22, 30),
-	chamGreen = rgb(76, 196, 104),
-	chamLime = rgb(196, 226, 70),
-	chamOrange = rgb(250, 140, 50),
-	chamTeal = rgb(46, 172, 190),
-	chamDark = rgb(40, 130, 90),
-	chamEye = rgb(240, 214, 80),
 	ant = rgb(168, 66, 34),
 	antDark = rgb(92, 34, 22),
 	antLight = rgb(212, 106, 60),
@@ -376,10 +378,6 @@ local JUNGLE = {
 	beetle = rgb(34, 30, 28),
 	hercShell = rgb(186, 170, 76),
 	horn = rgb(40, 36, 32),
-	morpho = rgb(30, 110, 240),
-	morphoLight = rgb(70, 170, 255),
-	morphoDark = rgb(18, 26, 60),
-	morphoGlow = rgb(120, 230, 255),
 	white = rgb(246, 246, 240),
 	anaconda = rgb(104, 118, 54),
 	anaSpot = rgb(32, 34, 26),
@@ -387,19 +385,10 @@ local JUNGLE = {
 	anaBellyDark = rgb(190, 170, 100),
 	anaEye = rgb(250, 200, 50),
 	tongue = rgb(214, 40, 56),
-	gorilla = rgb(46, 42, 48),
-	gorillaDark = rgb(26, 24, 28),
-	silver = rgb(186, 188, 196),
-	face = rgb(76, 68, 70),
 	gold = rgb(246, 196, 62),
 	jade = rgb(62, 172, 112),
 	jadeDark = rgb(32, 112, 76),
 	jadeGlow = rgb(100, 255, 170),
-	titan = rgb(40, 30, 24),
-	titanShell = rgb(120, 76, 40),
-	titanRidge = rgb(160, 110, 58),
-	stone = rgb(150, 150, 130),
-	stoneDark = rgb(116, 118, 102),
 	orchid = rgb(246, 180, 214),
 	orchidLight = rgb(255, 236, 246),
 	orchidDeep = rgb(206, 100, 170),
@@ -411,6 +400,9 @@ local JUNGLE = {
 	trap = rgb(116, 196, 70),
 	trapRed = rgb(222, 52, 70),
 	seedGlow = rgb(210, 255, 90),
+	jaguar = rgb(30, 28, 40),
+	jaguarTop = rgb(62, 58, 84),
+	sun = rgb(255, 214, 90),
 }
 
 local OCEAN = {
@@ -473,10 +465,8 @@ local VOLCANO = {
 	dragonScale = rgb(58, 44, 50),
 	dragonHorn = rgb(78, 66, 70),
 	crimson = rgb(198, 30, 34),
-	flame = rgb(242, 82, 28),
 	orange = rgb(255, 142, 32),
 	gold = rgb(255, 202, 52),
-	paleGold = rgb(255, 236, 140),
 	eternal = rgb(150, 255, 245),
 	tortoise = rgb(84, 66, 58),
 	skin = rgb(130, 112, 74),
@@ -569,8 +559,10 @@ Designs.Acorn = {
 	end,
 }
 
+-- The Owl's egg, a red toadstool cap spotted with cream. Named the Mushroom Egg since 27 Nov 2026 (it was the
+-- Toadstool Egg, too close to the Toadstool King's); its kind stays Toadstool so saves keep it.
 Designs.Toadstool = {
-	name = "Toadstool Egg",
+	name = "Mushroom Egg",
 	hatches = "Owl",
 	seed = 13,
 	profile = "Round",
@@ -681,6 +673,8 @@ Designs.Treant = {
 	name = "Treant Egg",
 	hatches = "Treant",
 	seed = 18,
+	-- Shelved when the Toadstool King took its place and the Treant went to the Golem Egg (decided 27 Nov 2026).
+	shelved = "Mythic",
 	profile = "Round",
 	draw = function(egg)
 		egg:base(FOREST.bark)
@@ -719,12 +713,100 @@ Designs.Treant = {
 	end,
 }
 
+-- The Toadstool King's egg, a toad's face under a little crown, named the Crowned Toad Egg (decided 27 Nov 2026).
+-- Recoloured to match the pet's chunky redraw (decided 2 Dec 2026: "Crowned toad egg should match colors"):
+-- olive-brown with a darker brown back and a few dark blotches, hardly any bumps, a cream belly, fierce glowing golden
+-- eyes under heavy brows, a gold collar with a glowing jewel, and a small red toadstool on each side, like the pet's
+-- on its haunches.
+Designs.ToadstoolKing = {
+	name = "Crowned Toad Egg",
+	hatches = "Toadstool King",
+	seed = 19,
+	profile = "Round",
+	draw = function(egg)
+		-- The pet's own colours (PetModels/Forest, ToadstoolKing).
+		local SKIN = rgb(116, 112, 60)
+		local SKIN_BACK = rgb(86, 78, 42)
+		local SKIN_DARK = rgb(70, 62, 34)
+		local BLOTCH = rgb(82, 72, 40)
+		local BELLY = rgb(228, 208, 152)
+		local EYE = rgb(255, 204, 60)
+		egg:base(SKIN)
+		-- The darker back, away from its face.
+		egg:paint(function(cell)
+			local a = cell.angle
+			if cell.y >= 6 and (a > 165 or a < 15) then
+				return SKIN_BACK
+			end
+			return nil
+		end)
+		blotches(egg, BLOTCH, 0.14, 5, 2, 15)
+		speckle(egg, SKIN_DARK, 0.025, 9, 2, 14)
+		egg:spot(5, 90, 8, BELLY)
+		egg:paint(function(cell)
+			local a = cell.angle
+			if cell.y == 10 and a > 52 and a < 128 then
+				return FOREST.ink
+			elseif cell.y == 11 and ((a > 44 and a <= 52) or (a >= 128 and a < 136)) then
+				return FOREST.ink
+			elseif cell.y == 7 and a > 50 and a < 130 then
+				-- The gold collar across its chest.
+				return FOREST.gold
+			end
+			return nil
+		end)
+		local jewelX, jewelZ = egg:outward(7, 90, 0)
+		egg:set(jewelX, 7, jewelZ, FOREST.glow, NEON)
+		for _, angle in { 64, 116 } do
+			for layer = 12, 13 do
+				local x, z = egg:outward(layer, angle, 0)
+				egg:set(x, layer, z, EYE, NEON)
+			end
+			-- A heavy brow over each eye.
+			for _, step in { -8, 0, 8 } do
+				local x, z = egg:outward(14, angle + step, 0)
+				egg:set(x, 14, z, SKIN_DARK)
+			end
+		end
+		-- A small red toadstool spotted white on each side, like the pet's on its haunches.
+		for _, place in { { 7, 200 }, { 7, 340 } } do
+			local layer, angle = place[1], place[2]
+			local x, z = egg:outward(layer, angle, 0)
+			egg:set(x, layer, z, FOREST.cream)
+			for out = 0, 1 do
+				local cx, cz = egg:outward(layer + 1, angle, out)
+				egg:set(cx, layer + 1, cz, if out == 1 and layer % 2 == 1 then FOREST.cream else FOREST.red)
+			end
+		end
+		-- Softly glowing glands behind its eyes.
+		spots(egg, FOREST.glow, { { 12, 36, 1.2 }, { 12, 144, 1.2 } }, NEON)
+		-- A crown on top: a golden band, its points tipped with glowing jewels, round a glowing toadstool.
+		for x = -2, 1 do
+			for z = -2, 1 do
+				local rim = x == -2 or x == 1 or z == -2 or z == 1
+				if rim then
+					egg:set(x, 17, z, FOREST.gold)
+					if (x + z) % 2 == 0 then
+						egg:set(x, 18, z, FOREST.goldDark)
+						egg:set(x, 19, z, FOREST.glow, NEON)
+					end
+				else
+					egg:set(x, 17, z, FOREST.cream)
+					egg:set(x, 18, z, FOREST.glow, NEON)
+				end
+			end
+		end
+		egg:light(FOREST.glow, 1.6, 12)
+		egg:particles("Fireflies", FOREST.glow, 6)
+	end,
+}
+
 ----------------------------------------------------------------------------------------------------------------
 -- Desert
 
 Designs.Sandy = {
 	name = "Sandy Egg",
-	hatches = "Meerkat",
+	hatches = "Horned Lizard",
 	seed = 21,
 	draw = function(egg)
 		egg:base(DESERT.sand)
@@ -885,9 +967,18 @@ Designs.Fennec = {
 	draw = function(egg)
 		egg:base(DESERT.cream)
 		zigzagFill(egg, 10, 2, 6, true, DESERT.ginger)
-		-- Big ears with pink insides.
-		pairCells(egg, { { -3, 16, 0 }, { -3, 17, 0 }, { -3, 18, 0 }, { -3, 16, -1 }, { -3, 17, -1 } }, DESERT.ginger)
-		pairCells(egg, { { -3, 16, 1 }, { -3, 17, 1 } }, DESERT.pink)
+		-- Big ears painted on its ginger top, cream-rimmed with pink insides (painted, not standing out: since the
+		-- Fennec egg became the Desert's Common egg, decided 23 Nov 2026, it is a plain egg like every Common).
+		egg:paint(function(cell)
+			for _, centre in { 55, 125 } do
+				local off = math.abs((cell.angle - centre + 180) % 360 - 180)
+				local half = (14.5 - cell.y) * 6
+				if cell.y >= 10 and cell.y <= 14 and off < half then
+					return if off < half * 0.5 then DESERT.pink else DESERT.cream
+				end
+			end
+			return nil
+		end)
 	end,
 }
 
@@ -1262,29 +1353,6 @@ Designs.DartFrog = {
 	end,
 }
 
-Designs.Chameleon = {
-	name = "Chameleon Egg",
-	hatches = "Chameleon",
-	seed = 62,
-	shelved = "Rare",
-	draw = function(egg)
-		-- Colours shifting from orange at the bottom through lime and green to teal at the top.
-		egg:base(JUNGLE.chamGreen)
-		zigzagFill(egg, 4, 1, 7, false, JUNGLE.chamOrange)
-		zigzag(egg, 5, 1, 7, 2, JUNGLE.chamLime)
-		zigzagFill(egg, 12, 1, 7, true, JUNGLE.chamTeal)
-		-- Its curled tail wound round the shell.
-		stripes(egg, 1, 22, JUNGLE.chamDark, 3, 13, 26)
-		-- Turret eyes either side of the front.
-		for _, angle in { 58, 122 } do
-			local x, z = egg:outward(12, angle, 0)
-			egg:set(x, 12, z, JUNGLE.chamEye)
-			local px, pz = egg:outward(12, angle, 1)
-			egg:set(px, 12, pz, JUNGLE.frogBlack)
-		end
-	end,
-}
-
 Designs.Leafcutter = {
 	name = "Leafcutter Egg",
 	hatches = "Giant Leafcutter Ant",
@@ -1365,33 +1433,6 @@ Designs.Hercules = {
 	end,
 }
 
-Designs.Morpho = {
-	name = "Morpho Egg",
-	hatches = "Morpho Queen",
-	seed = 66,
-	shelved = "Mythic",
-	draw = function(egg)
-		egg:base(JUNGLE.morpho)
-		egg:band(13, 16, JUNGLE.morphoLight)
-		zigzag(egg, 2, 2, 8, 1, JUNGLE.morphoDark)
-		spots(egg, JUNGLE.white, { { 4, 40, 1.4 }, { 4, 140, 1.4 }, { 4, 220, 1.4 }, { 4, 320, 1.4 } })
-		-- Wings out to both sides, iridescent blue edged in black, glowing at the rim.
-		local B, D, G = { JUNGLE.morphoLight }, { JUNGLE.morphoDark }, { JUNGLE.morphoGlow, NEON }
-		sprite(egg, {
-			"GG...",
-			"GBBD.",
-			"GBBBD",
-			".GBBD",
-			".GBBD",
-			"..GBD",
-			"...GD",
-		}, -10, 14, { 0, -1 }, { B = B, D = D, G = G }, true)
-		-- Feathery antennae.
-		pairCells(egg, { { -1, 17, 0 }, { -1, 18, 0 }, { -2, 18, 0 }, { -2, 19, 0 } }, JUNGLE.morphoDark)
-		pairCells(egg, { { -2, 20, 0 } }, JUNGLE.morphoGlow, NEON)
-	end,
-}
-
 Designs.Anaconda = {
 	name = "Anaconda Egg",
 	hatches = "Titan Anaconda",
@@ -1422,81 +1463,6 @@ Designs.Anaconda = {
 		pairCells(egg, { { -2, y + 1, z + 1 } }, JUNGLE.anaEye)
 		egg:set(-1, y, z + 2, JUNGLE.tongue)
 		egg:set(-1, y, z + 3, JUNGLE.tongue)
-	end,
-}
-
-Designs.Silverback = {
-	name = "Silverback Egg",
-	hatches = "Silverback King",
-	seed = 68,
-	shelved = "Secret",
-	profile = "Round",
-	draw = function(egg)
-		egg:base(JUNGLE.gorilla)
-		streaks(egg, JUNGLE.gorillaDark, 12, 3, 4, 15, 3)
-		-- The silver saddle across its back.
-		egg:paint(function(cell)
-			if cell.angle > 200 and cell.angle < 340 and cell.y >= 5 and cell.y <= 11 then
-				return JUNGLE.silver
-			end
-			return nil
-		end)
-		-- A broad face at the front under a heavy brow, with glowing jade war paint.
-		egg:paint(function(cell)
-			if cell.angle > 62 and cell.angle < 118 and cell.y >= 8 and cell.y <= 12 then
-				return JUNGLE.face
-			end
-			return nil
-		end)
-		for angle = 66, 114, 12 do
-			local x, z = egg:outward(13, angle, 0)
-			egg:set(x, 13, z, JUNGLE.gorillaDark)
-		end
-		for _, angle in { 70, 110 } do
-			local x, z = egg:outward(10, angle, 0)
-			egg:set(x, 10, z, JUNGLE.jadeGlow, NEON)
-		end
-		-- A crown of gold set with jade, leaves rising between its points.
-		egg:fill(-2, 17, -2, 1, 17, 1, JUNGLE.gold)
-		egg:fill(-1, 17, -1, 0, 17, 0, JUNGLE.gorilla)
-		for _, corner in { { -2, -2 }, { 1, -2 }, { -2, 1 }, { 1, 1 } } do
-			egg:set(corner[1], 18, corner[2], JUNGLE.gold)
-		end
-		pairCells(egg, { { -1, 18, -2 }, { -1, 18, 1 } }, JUNGLE.jadeGlow, NEON)
-		pairCells(egg, { { -1, 18, 0 }, { -1, 19, 0 } }, JUNGLE.leaf)
-	end,
-}
-
-Designs.TitanBeetle = {
-	name = "Titan Beetle Egg",
-	hatches = "Titan Beetle",
-	seed = 69,
-	shelved = "Secret",
-	profile = "Round",
-	draw = function(egg)
-		egg:base(JUNGLE.titan)
-		-- Bronze wing cases split down the back, with ridges.
-		egg:paint(function(cell)
-			if cell.y >= 4 and (cell.angle > 140 or cell.angle < 40) then
-				return if cell.y % 3 == 0 then JUNGLE.titanRidge else JUNGLE.titanShell
-			end
-			return nil
-		end)
-		stripes(egg, 1, 8, JUNGLE.titan, 4, 16, 0, 266)
-		-- A ruined temple riding on its back: stepped mossy stone, a glowing doorway.
-		egg:fill(-3, 17, -3, 2, 17, 2, JUNGLE.stone)
-		egg:fill(-2, 18, -2, 1, 18, 1, JUNGLE.stoneDark)
-		egg:fill(-1, 19, -1, 0, 20, 0, JUNGLE.stone)
-		egg:set(-1, 18, 2, JUNGLE.jadeGlow, NEON)
-		egg:set(0, 18, 2, JUNGLE.jadeGlow, NEON)
-		pairCells(egg, { { -3, 18, -3 }, { -2, 19, -2 } }, JUNGLE.moss)
-		-- Saw-toothed mandibles at the front.
-		for _, side in { -1, 1 } do
-			local x, z = egg:outward(5, 90 + side * 22, 0)
-			egg:set(x, 5, z, JUNGLE.titanRidge)
-			egg:set(x, 5, z + 1, JUNGLE.titanRidge)
-			egg:set(x - side, 5, z + 1, JUNGLE.titanRidge)
-		end
 	end,
 }
 
@@ -1556,6 +1522,8 @@ Designs.JadeGuardian = {
 	name = "Jade Guardian Egg",
 	hatches = "Jade Temple Guardian",
 	seed = 72,
+	-- Shelved when its pet moved to the Golem Egg (decided 26 Nov 2026).
+	shelved = "Eternal",
 	profile = "Round",
 	draw = function(egg)
 		egg:base(JUNGLE.jade)
@@ -1585,6 +1553,68 @@ Designs.JadeGuardian = {
 		end
 		egg:set(-1, 21, 1, JUNGLE.gold)
 		egg:set(0, 21, 1, JUNGLE.gold)
+	end,
+}
+
+Designs.EclipseJaguar = {
+	name = "Eclipse Jaguar Egg",
+	hatches = "Eclipse Jaguar",
+	seed = 73,
+	profile = "Round",
+	draw = function(egg)
+		-- A black jaguar's coat with a blue sheen on top, spotted with rosettes glowing gold round jade hearts.
+		egg:base(JUNGLE.jaguar)
+		egg:band(14, 16, JUNGLE.jaguarTop)
+		local rosettes = {
+			{ 6, 20, 2 },
+			{ 9, 160, 2 },
+			{ 7, 215, 2 },
+			{ 11, 250, 2 },
+			{ 6, 300, 2 },
+			{ 10, 340, 2 },
+			{ 13, 200, 2 },
+			{ 12, 20, 2 },
+		}
+		spots(egg, JUNGLE.gold, rosettes, NEON)
+		local hearts = {}
+		for _, r in rosettes do
+			table.insert(hearts, { r[1], r[2], 1 })
+		end
+		spots(egg, JUNGLE.jade, hearts, NEON)
+		-- A gold collar hung with jade gems, and gold-and-jade eyes over a gold diadem.
+		egg:band(4, 4, JUNGLE.gold)
+		for _, angle in { 50, 90, 130 } do
+			local x, z = egg:outward(3, angle, 0)
+			egg:set(x, 3, z, JUNGLE.jadeGlow, NEON)
+		end
+		for _, angle in { 70, 110 } do
+			local x, z = egg:outward(11, angle, 0)
+			egg:set(x, 11, z, JUNGLE.sun, NEON)
+		end
+		egg:paint(function(cell)
+			if cell.y == 13 and cell.angle > 62 and cell.angle < 118 then
+				return JUNGLE.gold
+			end
+			return nil
+		end)
+		-- Round ears.
+		pairCells(egg, { { -2, 17, 0 }, { -3, 17, 0 } }, JUNGLE.jaguar)
+		pairCells(egg, { { -2, 18, 0 } }, JUNGLE.gold)
+		-- The eclipse rising behind its head: a black sun in a blazing ring of gold, rays bursting from it.
+		local G = { JUNGLE.sun, NEON }
+		local D = { JUNGLE.jaguar }
+		local R = { JUNGLE.gold, NEON }
+		sprite(egg, {
+			"R..GGGG..R",
+			".GGDDDDGG.",
+			".GDDDDDDG.",
+			"RGDDDDDDGR",
+			".GDDDDDDG.",
+			".GGDDDDGG.",
+			"...GGGG...",
+		}, -5, 23, { -1 }, { G = G, D = D, R = R })
+		egg:light(JUNGLE.sun, 2.4, 16)
+		egg:particles("Sparkles", JUNGLE.sun, 12)
 	end,
 }
 
@@ -1959,6 +1989,8 @@ Designs.CinderBoar = {
 	name = "Cinder Boar Egg",
 	hatches = "Cinder Boar",
 	seed = 54,
+	-- Shelved with its pet when the Blaze Stallion took its place (decided 26 Nov 2026).
+	shelved = "Epic",
 	profile = "Round",
 	draw = function(egg)
 		egg:base(VOLCANO.boar)
@@ -1980,6 +2012,46 @@ Designs.CinderBoar = {
 		egg:fill(-1, 6, 7, 0, 6, 7, VOLCANO.snout)
 		egg:fill(-1, 8, 7, 0, 8, 7, VOLCANO.snout)
 		pairCells(egg, { { -4, 6, 6 }, { -4, 7, 7 }, { -5, 8, 7 }, { -5, 9, 7 } }, VOLCANO.tusk)
+	end,
+}
+
+Designs.BlazeStallion = {
+	name = "Blaze Stallion Egg",
+	hatches = "Blaze Stallion",
+	seed = 63,
+	profile = "Pointy",
+	draw = function(egg)
+		egg:base(VOLCANO.charcoal)
+		speckle(egg, VOLCANO.dragonScale, 0.1, 7, 2, 14)
+		-- A white-hot blaze down its face, glowing eyes either side of it, nostrils of fire.
+		egg:paint(function(cell)
+			if cell.facing == "side" and cell.y >= 5 and cell.y <= 13 and cell.angle > 82 and cell.angle < 98 then
+				return VOLCANO.lavaHot, NEON
+			end
+			return nil
+		end)
+		for _, angle in { 64, 116 } do
+			local x, z = egg:outward(11, angle, 0)
+			egg:set(x, 11, z, VOLCANO.orange, NEON)
+		end
+		for _, angle in { 80, 100 } do
+			local x, z = egg:outward(4, angle, 0)
+			egg:set(x, 4, z, VOLCANO.lava, NEON)
+		end
+		-- A mane of fire streaming down its back.
+		for y = 6, 16 do
+			local back = -math.floor(egg:halfWidth(y)) - 1
+			for _, x in { -1, 0 } do
+				egg:set(x, y, back, if y % 2 == 0 then VOLCANO.lava else VOLCANO.crimson, NEON)
+				if y % 3 ~= 0 then
+					egg:set(x, y, back - 1, VOLCANO.orange, NEON)
+				end
+			end
+		end
+		-- Pricked ears, and hooves of fire round its foot.
+		pairCells(egg, { { -2, 17, 0 }, { -2, 18, 0 } }, VOLCANO.charcoal)
+		pairCells(egg, { { -2, 19, 0 } }, VOLCANO.lava, NEON)
+		egg:band(1, 1, VOLCANO.lava, NEON)
 	end,
 }
 
@@ -2108,53 +2180,6 @@ Designs.MagmaDragon = {
 		}, -6, 21, { -1, 0 }, { H = H, L = L, Y = Y }, true)
 		egg:light(VOLCANO.lava, 2.5, 16)
 		egg:particles("Embers", VOLCANO.lava, 10)
-	end,
-}
-
-Designs.EternalPhoenix = {
-	name = "Eternal Phoenix Egg",
-	hatches = "Eternal Phoenix",
-	seed = 58,
-	shelved = "Eternal",
-	draw = function(egg)
-		-- Flame colours rising from deep red to gold, tipped with eternal blue.
-		egg:base(VOLCANO.crimson)
-		zigzagFill(egg, 4, 2, 6, true, VOLCANO.flame)
-		zigzagFill(egg, 7, 2, 6, true, VOLCANO.orange)
-		zigzagFill(egg, 10, 2, 6, true, VOLCANO.gold)
-		zigzagFill(egg, 13, 1, 6, true, VOLCANO.paleGold)
-		egg:band(16, 16, VOLCANO.eternal, NEON)
-		zigzag(egg, 14, 1, 6, 1, VOLCANO.eternal, NEON)
-		-- A fan of flame plumes, orange at the root, gold, then eternal blue at the tips.
-		local O = { VOLCANO.orange, NEON }
-		local G = { VOLCANO.gold, NEON }
-		local E = { VOLCANO.eternal, NEON }
-		sprite(egg, {
-			"......E",
-			"..E...E",
-			"..G...G",
-			"...G..G",
-			"E..O..O",
-			"G..O..O",
-			".GO.O.O",
-			"..OOOOO",
-		}, -7, 24, { -1, 0 }, { O = O, G = G, E = E }, true)
-		-- Flame wings folded at its sides.
-		local W = { VOLCANO.gold }
-		local F = { VOLCANO.orange }
-		local R = { VOLCANO.flame }
-		local wing = {
-			"...WWWW.",
-			"..WFFFW.",
-			".WFFR...",
-			"EFFR....",
-			"EFR.....",
-			"ER......",
-		}
-		spriteZ(egg, wing, -5, 9, { 6 }, { W = W, F = F, R = R, E = E })
-		spriteZ(egg, wing, -5, 9, { -7 }, { W = W, F = F, R = R, E = E })
-		egg:light(VOLCANO.eternal, 3, 18)
-		egg:particles("Embers", VOLCANO.gold, 14)
 	end,
 }
 
@@ -2311,6 +2336,8 @@ Designs.LavaGolem = {
 	name = "Lava Golem Egg",
 	hatches = "Lava Golem",
 	seed = 61,
+	-- Shelved when its pet moved to the Golem Egg (decided 26 Nov 2026).
+	shelved = "Mythic",
 	profile = "Round",
 	draw = function(egg)
 		egg:base(VOLCANO.rock)
@@ -2337,6 +2364,48 @@ Designs.LavaGolem = {
 		egg:fill(-1, 17, -1, 0, 17, 0, VOLCANO.lavaHot, NEON)
 		egg:light(VOLCANO.lava, 2, 14)
 		egg:particles("Embers", VOLCANO.lava, 8)
+	end,
+}
+
+Designs.MoltenRhino = {
+	name = "Molten Rhino Egg",
+	hatches = "Molten Rhino",
+	seed = 64,
+	profile = "Round",
+	draw = function(egg)
+		-- Plates of obsidian armour, lava glowing in the seams between them and in cracks, a molten belly.
+		egg:base(VOLCANO.charcoal)
+		blotches(egg, VOLCANO.obsidian, 0.3, 9, 1, 16)
+		for _, layer in { 5, 9, 13 } do
+			egg:band(layer, layer, VOLCANO.lava, NEON)
+		end
+		egg:band(1, 2, VOLCANO.lavaHot, NEON)
+		crack(egg, { { 6, 200 }, { 7, 225 }, { 8, 210 } }, VOLCANO.lava, NEON)
+		crack(egg, { { 10, 300 }, { 11, 320 }, { 12, 305 } }, VOLCANO.lava, NEON)
+		-- Small fierce eyes, and a great horn curving up from its front with a second one above it.
+		for _, angle in { 58, 122 } do
+			local x, z = egg:outward(10, angle, 0)
+			egg:set(x, 10, z, VOLCANO.orange, NEON)
+		end
+		local H = { VOLCANO.obsidian }
+		local T = { VOLCANO.lavaHot, NEON }
+		spriteZ(egg, {
+			"....T",
+			"...HT",
+			"..HH.",
+			".HH..",
+			"HH...",
+			"HH...",
+		}, 5, 14, { -1, 0 }, { H = H, T = T })
+		spriteZ(egg, {
+			".T",
+			"HH",
+			"H.",
+		}, 4, 17, { -1, 0 }, { H = H, T = T })
+		-- Little ears.
+		pairCells(egg, { { -3, 16, -1 }, { -3, 17, -1 } }, VOLCANO.charcoal)
+		egg:light(VOLCANO.lava, 2, 14)
+		egg:particles("Embers", VOLCANO.lavaHot, 8)
 	end,
 }
 
@@ -2684,6 +2753,133 @@ Designs.Mosasaurus = {
 		egg:band(16, 16, PREHISTORIC.eternal, NEON)
 		egg:light(PREHISTORIC.glow, 3, 18)
 		egg:particles("Bubbles", PREHISTORIC.glow, 14)
+	end,
+}
+
+-- The Golem Egg (Config/GolemEgg), sold in the shop for a limited time, redrawn 29 Nov 2026 (the owner: "make the
+-- Golem egg ... 100x better"): a relic of old temple stone, built of staggered carved blocks in three weathered tones
+-- with dark mortar between them; a band of amber runes glowing round its middle; a crack of molten gold splitting its
+-- right side down to the heart of it; a golem's face on its front (a heavy jutting brow, deep-set eyes of glowing
+-- crystal, a carved grille of a mouth); mossy boulders for shoulders, each with a glowing rune; a cap of moss with
+-- vines hanging down and little flowers; a crown of glowing crystal shards rising from its top; and rubble round its
+-- foot. Drawn at Divine, the Fortress Golem's rarity.
+local GOLEM = {
+	stone = rgb(128, 126, 120),
+	stoneLight = rgb(172, 166, 150),
+	stoneDark = rgb(92, 90, 92),
+	mortar = rgb(52, 50, 58),
+	moss = rgb(84, 150, 58),
+	mossLight = rgb(146, 204, 82),
+	mossDark = rgb(48, 104, 44),
+	rune = rgb(255, 176, 40),
+	runeHot = rgb(255, 236, 150),
+	crystal = rgb(110, 236, 255),
+	crystalDeep = rgb(40, 150, 230),
+	flower = rgb(255, 120, 190),
+	petal = rgb(255, 244, 200),
+}
+
+-- The courses of blocks, bottom to top ({ first layer, last layer, blocks round the egg }).
+local GOLEM_COURSES = { { 1, 3, 6 }, { 4, 6, 8 }, { 7, 9, 8 }, { 10, 12, 8 }, { 13, 16, 6 } }
+
+Designs.GolemEgg = {
+	name = "Giants Egg",
+	hatches = "a golem",
+	seed = 97,
+	premium = "Divine",
+	profile = "Round",
+	draw = function(egg)
+		egg:base(GOLEM.stone)
+		-- Carved blocks, staggered course by course, each in one of three tones, with mortar between.
+		egg:paint(function(cell)
+			for index, course in GOLEM_COURSES do
+				if cell.y >= course[1] and cell.y <= course[2] then
+					if cell.y == course[1] and index > 1 and cell.facing == "side" then
+						return GOLEM.mortar
+					end
+					local span = 360 / course[3]
+					local turned = (cell.angle + (if index % 2 == 0 then span / 2 else 0)) % 360
+					if cell.facing == "side" and turned % span < span * 0.16 then
+						return GOLEM.mortar
+					end
+					local tone = egg:noise(math.floor(turned / span), index, 0, 11)
+					return if tone < 0.34 then GOLEM.stone elseif tone < 0.67 then GOLEM.stoneLight else GOLEM.stoneDark
+				end
+			end
+			return nil
+		end)
+		-- The rune band round its middle: a small glowing glyph carved in the face of each block of the third course.
+		egg:paint(function(cell)
+			if cell.facing ~= "side" or cell.y < 7 or cell.y > 9 then
+				return nil
+			end
+			local span = 360 / 8
+			local inBlock = (cell.angle % 360) % span / span
+			if cell.angle > 60 and cell.angle < 120 then
+				return nil
+			end
+			if cell.y == 8 and inBlock > 0.3 and inBlock < 0.85 then
+				return GOLEM.rune, NEON
+			end
+			if cell.y == 9 and inBlock > 0.5 and inBlock < 0.65 then
+				return GOLEM.runeHot, NEON
+			end
+			return nil
+		end)
+		-- A crack of molten gold down its right side, glowing hotter at its heart.
+		crack(
+			egg,
+			{ { 16, 140 }, { 13, 128 }, { 10, 134 }, { 7, 118 }, { 4, 124 }, { 1, 110 } },
+			GOLEM.rune,
+			NEON,
+			0.75
+		)
+		crack(egg, { { 12, 130 }, { 8, 124 }, { 5, 120 } }, GOLEM.runeHot, NEON, 0.4)
+		crack(egg, { { 7, 118 }, { 8, 150 }, { 6, 170 } }, GOLEM.rune, NEON, 0.5)
+		-- Hairline runes glowing on its back.
+		crack(egg, { { 3, 230 }, { 6, 250 }, { 5, 270 } }, GOLEM.rune, NEON, 0.45)
+		crack(egg, { { 11, 290 }, { 13, 310 }, { 12, 330 } }, GOLEM.rune, NEON, 0.45)
+		-- The face: a heavy jutting brow, deep-set eyes of glowing crystal, a carved grille of a mouth.
+		for angle = 64, 116, 4 do
+			local x, z = egg:outward(12, angle, 0)
+			egg:set(x, 12, z, GOLEM.stoneDark)
+		end
+		for angle = 72, 108, 6 do
+			local x, z = egg:outward(13, angle, 0)
+			egg:set(x, 13, z, GOLEM.stoneDark)
+		end
+		crack(egg, { { 11, 66 }, { 11, 84 } }, GOLEM.mortar, nil, 0.7)
+		crack(egg, { { 11, 96 }, { 11, 114 } }, GOLEM.mortar, nil, 0.7)
+		egg:spot(10.6, 75, 1.5, GOLEM.crystal, NEON)
+		egg:spot(10.6, 105, 1.5, GOLEM.crystal, NEON)
+		crack(egg, { { 6, 80 }, { 6, 100 } }, GOLEM.mortar, nil, 0.75)
+		stripes(egg, 36, 4, GOLEM.stoneLight, 6, 6, 0, 2)
+		-- Boulder shoulders, mossy on top, each with a glowing rune.
+		egg:pair(-9, 8, -2, -6, 11, 2, GOLEM.stoneDark)
+		egg:pair(-9, 9, -2, -7, 10, 1, GOLEM.stone)
+		egg:pair(-9, 11, -2, -6, 11, 1, GOLEM.moss)
+		egg:pair(-8, 12, -1, -7, 12, 0, GOLEM.mossLight)
+		pairCells(egg, { { -9, 9, 2 }, { -9, 10, 2 }, { -8, 10, 2 } }, GOLEM.rune, NEON)
+		-- A cap of moss with vines hanging down, and little flowers in it.
+		egg:band(14, 16, GOLEM.moss)
+		blotches(egg, GOLEM.mossDark, 0.35, 21, 14, 16)
+		speckle(egg, GOLEM.mossLight, 0.22, 5, 14, 16)
+		streaks(egg, GOLEM.moss, 9, 31, 12, 13, 5)
+		streaks(egg, GOLEM.mossDark, 5, 37, 11, 13, 4)
+		spots(egg, GOLEM.flower, { { 14.5, 30, 1 }, { 15, 200, 1 }, { 14.5, 300, 1 } })
+		spots(egg, GOLEM.petal, { { 14.5, 160, 1 }, { 15, 250, 1 } })
+		-- A crown of crystal shards rising from its top.
+		local C = { GOLEM.crystal, NEON }
+		local G = { GOLEM.crystalDeep, GLASS, 0.15 }
+		cells(egg, { { -1, 17, 0 }, { 0, 17, -1 }, { -1, 18, 0 }, { -1, 18, -1 } }, C[1], C[2])
+		cells(egg, { { 0, 17, 0 }, { -1, 17, -1 }, { 0, 18, -1 } }, G[1], G[2], G[3])
+		cells(egg, { { 1, 16, 1 }, { 2, 17, 1 } }, C[1], C[2])
+		cells(egg, { { -2, 16, -2 }, { -3, 17, -2 } }, C[1], C[2])
+		cells(egg, { { -2, 16, 1 }, { 1, 16, -2 } }, G[1], G[2], G[3])
+		-- Rubble round its foot.
+		blotches(egg, GOLEM.stoneDark, 0.4, 41, 1, 2)
+		egg:light(GOLEM.rune, 3, 16)
+		egg:particles("Sparkles", GOLEM.runeHot, 16)
 	end,
 }
 

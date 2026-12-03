@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage.Shared
 local AdminTools = require(Shared.Config.AdminTools)
 local EggModels = require(Shared.EggModels)
 local EggSpec = require(Shared.EggSpec)
+local GolemEgg = require(Shared.Config.GolemEgg)
 local Net = require(Shared.Net)
 local PetModels = require(Shared.PetModels)
 local PetRig = require(Shared.PetRig)
@@ -25,6 +26,7 @@ local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
 local Shop = require(Shared.Config.Shop)
 local Sticks = require(Shared.Config.Sticks)
+local Weight = require(Shared.Weight)
 local Zones = require(Shared.Config.Zones)
 
 local Admins = require(script.Parent.Parent.Config.Admins)
@@ -50,6 +52,9 @@ local ROOT_HEIGHT = 3
 -- Where "Show this zone's pets" stands them: two rows of four in front of the player, in studs.
 local PET_COLUMNS = { -18, -6, 6, 18 }
 local PET_ROWS = { 18, 32 }
+-- The Golem Egg's golems are far bigger: three rows of four, wide apart.
+local GOLEM_COLUMNS = { -54, -18, 18, 54 }
+local GOLEM_ROWS = { 30, 62, 94 }
 
 local AdminService = {}
 
@@ -131,6 +136,20 @@ end
 -- "Rainbow Bear", or just "Bear" for a Normal one.
 local function mutated(mutation: string, name: string): string
 	return if mutation == "Normal" then name else `{mutation} {name}`
+end
+
+-- The weight (kg) an egg or pet command asks for (Shared/Weight), or nil for a rolled one (none, 0, or nonsense).
+local function weightOf(args: { [string]: any }): number?
+	local kg = args.kg
+	if typeof(kg) ~= "number" or kg ~= kg or kg <= 0 then
+		return nil
+	end
+	return Weight.clean(kg)
+end
+
+-- " (1M kg)" for a command given a weight, or "" for a rolled one.
+local function weightNote(kg: number?): string
+	return if kg then ` ({Weight.format(kg)})` else ""
 end
 
 local function isWhole(value: any, low: number, high: number): boolean
@@ -276,10 +295,11 @@ commands.DropEgg = function(player, args)
 		return false, "That egg is not in any zone."
 	end
 	local placement, note = dropPlacement(player, args.where)
-	if not RunwayService.DropEgg(zoneId, nil, kind, placement) then
+	local kg = weightOf(args)
+	if not RunwayService.DropEgg(zoneId, nil, kind, placement, kg) then
 		return false, `Could not drop a {eggName(kind)}.`
 	end
-	return true, `Dropped a {eggName(kind)}.{note}`
+	return true, `Dropped a {eggName(kind)}{weightNote(kg)}.{note}`
 end
 
 commands.DropRandomEgg = function(player, args)
@@ -287,7 +307,7 @@ commands.DropRandomEgg = function(player, args)
 		return false, "Pick a zone."
 	end
 	local placement, note = dropPlacement(player, args.where)
-	RunwayService.DropEgg(args.zone, nil, nil, placement)
+	RunwayService.DropEgg(args.zone, nil, nil, placement, weightOf(args))
 	return true, `Dropped a random {Zones.List[args.zone].name} egg.{note}`
 end
 
@@ -297,9 +317,10 @@ commands.DropZoneEggs = function(player, args)
 	end
 	local zone = Zones.List[args.zone]
 	local placement, note = dropPlacement(player, args.where)
+	local kg = weightOf(args)
 	for index, entry in zone.eggs do
 		task.delay((index - 1) * EACH_EGG_GAP, function()
-			RunwayService.DropEgg(zone.id, nil, entry.egg, placement)
+			RunwayService.DropEgg(zone.id, nil, entry.egg, placement, kg)
 		end)
 	end
 	return true, `Dropping all {#zone.eggs} {zone.name} eggs.{note}`
@@ -330,10 +351,11 @@ commands.GiveEgg = function(player, args)
 	if count <= 0 then
 		return false, `Your inventory already holds {AdminTools.MAX_INVENTORY} eggs. Clear some first.`
 	end
+	local kg = weightOf(args)
 	for _ = 1, count do
-		InventoryService.AddEgg(player, zoneId, rarity, kind, true)
+		InventoryService.AddEgg(player, zoneId, rarity, kind, true, kg)
 	end
-	return true, `Gave you {count} {eggName(kind)}{if count == 1 then "" else "s"}.`, inventoryOf(data)
+	return true, `Gave you {count} {eggName(kind)}{if count == 1 then "" else "s"}{weightNote(kg)}.`, inventoryOf(data)
 end
 
 commands.GivePet = function(player, args)
@@ -358,12 +380,51 @@ commands.GivePet = function(player, args)
 	if count <= 0 then
 		return false, `Your inventory already holds {AdminTools.MAX_INVENTORY} pets. Clear some first.`
 	end
+	local kg = weightOf(args)
 	for _ = 1, count do
-		InventoryService.GivePet(player, kind, egg, zoneId, rarity, mutation)
+		InventoryService.GivePet(player, kind, egg, zoneId, rarity, mutation, kg)
 	end
 	InventoryService.Changed(player)
 	return true,
-		`Gave you {count} {mutated(mutation, petName(kind))}{if count == 1 then "" else "s"}.`,
+		`Gave you {count} {mutated(mutation, petName(kind))}{if count == 1 then "" else "s"}{weightNote(kg)}.`,
+		inventoryOf(data)
+end
+
+-- One of every pet in a zone (zone 0: the Giants Egg's golems), in the mutation and at the weight picked, straight
+-- into the inventory, so a whole Index page can be completed and claimed for testing (owner's request, 2 Dec 2026).
+commands.GiveZonePets = function(player, args)
+	if not isWhole(args.zone, 0, #Zones.List) then
+		return false, "Pick a zone."
+	end
+	local mutation = mutationOf(args)
+	if mutation == nil then
+		return false, "That is not a mutation."
+	end
+	local data = DataService.GetData(player)
+	if data == nil then
+		return false, "Your data has not loaded yet."
+	end
+	local list = {}
+	if args.zone == 0 then
+		for _, entry in GolemEgg.pets do
+			table.insert(list, { pet = entry.pet, egg = GolemEgg.EGG, zone = GolemEgg.ZONE, rarity = entry.rarity })
+		end
+	else
+		for _, entry in Zones.List[args.zone].eggs do
+			table.insert(list, { pet = entry.pet, egg = entry.egg, zone = args.zone, rarity = entry.rarity })
+		end
+	end
+	if #data.Pets + #list > AdminTools.MAX_INVENTORY then
+		return false, `That would pass {AdminTools.MAX_INVENTORY} pets. Clear some first.`
+	end
+	local kg = weightOf(args)
+	for _, entry in list do
+		InventoryService.GivePet(player, entry.pet, entry.egg, entry.zone, entry.rarity, mutation, kg)
+	end
+	InventoryService.Changed(player)
+	local where = if args.zone == 0 then GolemEgg.NAME else Zones.List[args.zone].name
+	return true,
+		`Gave you all {#list} {where} pets{if mutation == "Normal" then "" else ` ({mutation})`}{weightNote(kg)}.`,
 		inventoryOf(data)
 end
 
@@ -416,7 +477,8 @@ commands.SpawnPet = function(player, args)
 	if mutation == nil then
 		return false, "That is not a mutation."
 	end
-	local pet = if isString(kind) and PetModels.describe(kind) then PetRig.build(kind, mutation) else nil
+	local kg = weightOf(args)
+	local pet = if isString(kind) and PetModels.describe(kind) then PetRig.build(kind, mutation, kg) else nil
 	if pet == nil then
 		return false, "That pet has no model."
 	end
@@ -426,11 +488,13 @@ commands.SpawnPet = function(player, args)
 	standPet(pet, spot, feet)
 	pet.Parent = petFolder
 	trimSpawnedPets()
-	return true, `Spawned a {mutated(mutation, petName(kind))}.`
+	return true, `Spawned a {mutated(mutation, petName(kind))}{weightNote(kg)}.`
 end
 
+-- Stands a zone's pets in rows in front of the player, or for zone 0 the Golem Egg's golems and the new looks drawn
+-- for pets.
 commands.ShowZonePets = function(player, args)
-	if not isWhole(args.zone, 1, #Zones.List) then
+	if not isWhole(args.zone, 0, #Zones.List) then
 		return false, "Pick a zone."
 	end
 	local mutation = mutationOf(args)
@@ -449,21 +513,32 @@ commands.ShowZonePets = function(player, args)
 	group.Name = "ZonePets"
 
 	local zone = Zones.List[args.zone]
+	local name = if zone then zone.name else GolemEgg.NAME
+	local entries: { any } = if zone then zone.eggs else table.clone(GolemEgg.pets)
+	if zone == nil then
+		-- The new looks drawn for pets stand with the golems, to compare.
+		for _, kind in PetModels.alternates() do
+			table.insert(entries, { pet = kind })
+		end
+	end
 	local facing, feet = standing(root)
 	local right = facing:Cross(Vector3.new(0, 1, 0))
 	local slot = 0
-	for _, entry in zone.eggs do
-		local pet = PetRig.build(entry.pet, mutation)
+	local kg = weightOf(args)
+	for _, entry in entries do
+		local pet = PetRig.build(entry.pet, mutation, kg)
 		if pet then
 			slot += 1
-			local column = PET_COLUMNS[(slot - 1) % #PET_COLUMNS + 1]
-			local row = PET_ROWS[(slot - 1) // #PET_COLUMNS + 1] or PET_ROWS[#PET_ROWS]
+			local columns = if zone then PET_COLUMNS else GOLEM_COLUMNS
+			local rows = if zone then PET_ROWS else GOLEM_ROWS
+			local column = columns[(slot - 1) % #columns + 1]
+			local row = rows[(slot - 1) // #columns + 1] or rows[#rows]
 			standPet(pet, feet + right * column + facing * row, feet)
 			pet.Parent = group
 		end
 	end
 	group.Parent = petFolder
-	return true, `Showing the {mutated(mutation, zone.name)} pets. Remove them from the Pets tab.`
+	return true, `Showing the {mutated(mutation, name)} pets. Remove them from the Pets tab.`
 end
 
 commands.ClearPets = function()
@@ -623,11 +698,14 @@ commands.StartEvent = function(_, args)
 	if not isString(args.event) then
 		return false, "Start which event?"
 	end
-	return EventService.StartEvent(args.event)
+	-- A Titan egg can be landed in a chosen zone (any zone if not).
+	local zone = if typeof(args.zone) == "number" and args.zone == args.zone then math.floor(args.zone) else nil
+	return EventService.StartEvent(args.event, zone)
 end
 
-commands.StopEvent = function()
-	return EventService.StopEvent()
+-- Stops one event (`event`: "Titan" or "MagmaRain"), or every event on.
+commands.StopEvent = function(_, args)
+	return EventService.StopEvent(if isString(args.event) then args.event else nil)
 end
 
 commands.StartLuck = function(player, args)

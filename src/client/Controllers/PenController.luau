@@ -1,7 +1,8 @@
 -- Draws the pets in every pen at the hub and walks them round. Which pets a pen holds comes from its plot's "Pets"
--- attribute ("Kind:Variant" pairs, set by the server's PlotService) and how big it is from "PenLevel"; the models
+-- attribute ("Kind:Variant:Kg", set by the server's PlotService) and how big it is from "PenLevel"; the models
 -- and their wandering exist only on this device, so the server never moves pets about. PetAnimationController
--- animates them (they live in Workspace.PenPets).
+-- animates them (they live in Workspace.PenPets). Each pet is drawn at its weight's size (Shared/Weight): a pet too
+-- big to walk about its pen just stands in the middle of it.
 --
 -- Each pet strolls to a random spot in the pen, stops for a while, and picks another. Pens far from the camera
 -- are left empty, so only nearby pets cost anything.
@@ -49,18 +50,29 @@ type Pen = { key: string, roamers: { Roamer } }
 local folder: Folder
 local pens: { [number]: Pen } = {}
 local templates: { [string]: Model } = {}
+local templateCount = 0
+-- Models kept to copy from, at most (each kind, variant and weight is its own).
+local TEMPLATE_LIMIT = 200
 local random = Random.new()
 local clock = 0
 
-local function template(kind: string, variant: string): Model?
-	local key = kind .. ":" .. variant
+local function template(kind: string, variant: string, kg: number?): Model?
+	local key = `{kind}:{variant}:{kg or ""}`
 	local cached = templates[key]
 	if cached == nil then
-		local built = PetRig.build(kind, variant)
+		local built = PetRig.build(kind, variant, kg)
 		if built == nil then
 			return nil
 		end
+		if templateCount >= TEMPLATE_LIMIT then
+			for _, old in templates do
+				old:Destroy()
+			end
+			table.clear(templates)
+			templateCount = 0
+		end
 		templates[key] = built
+		templateCount += 1
 		cached = built
 	end
 	return cached
@@ -98,17 +110,26 @@ local function fillPen(index: number, key: string, pets: string, level: number)
 	local pen: Pen = { key = key, roamers = {} }
 	pens[index] = pen
 	for entry in string.gmatch(pets, "[^,]+") do
-		local kind, variant = string.match(entry, "^([^:]+):?(.*)$")
-		kind = kind or entry
-		variant = if variant and variant ~= "" then variant else "Normal"
+		local parts = string.split(entry, ":")
+		local kind = parts[1]
+		local variant = if parts[2] and parts[2] ~= "" then parts[2] else "Normal"
+		local kg = tonumber(parts[3])
 		local design = PetModels.get(kind)
-		local source = template(kind, variant)
+		local source = template(kind, variant, kg)
 		if design and source then
 			local model = source:Clone()
 			local root = model.PrimaryPart :: BasePart
-			-- Keep the whole pet inside the fence.
+			-- Keep the whole pet inside the fence; one too big for that stays in the middle of the pen.
 			local reach = math.max(root.Size.X, root.Size.Z) / 2 + 1
 			local x0, x1, z0, z1 = Plots.roamArea(index, level, reach)
+			if x0 > x1 then
+				x0 = (x0 + x1) / 2
+				x1 = x0
+			end
+			if z0 > z1 then
+				z0 = (z0 + z1) / 2
+				z1 = z0
+			end
 			local moves = PetAnimations.movesOf(design.skeleton)
 			local walkMove = PetAnimations.defaultMove(design.skeleton, design.gait)
 			local roamer: Roamer = {

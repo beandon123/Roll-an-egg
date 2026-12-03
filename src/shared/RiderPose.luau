@@ -82,7 +82,7 @@ local TUMBLE_ARMS = { { "Left", -1, 0 }, { "Right", 1, 2.4 } }
 
 -- The roll speeds of the slowest eggs (Common) and the fastest (Eternal), studs a second.
 local SLOWEST = Rarities.rollSpeedOf(1)
-local FASTEST = Rarities.rollSpeedOf(#Rarities.Order)
+local FASTEST = Rarities.rollSpeedOf(Rarities.RUNWAY_TOP_ORDER)
 
 local function clamp01(value: number): number
 	return math.clamp(value, 0, 1)

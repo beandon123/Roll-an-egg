@@ -19,13 +19,14 @@
 -- LOOP_LENGTH to a spot that looks exactly the same, so the move cannot be seen. Eggs are drawn at the copy of
 -- their position nearest the viewer (nearestImage), so they never jump around near anyone either.
 --
--- Banks (tall stepped cliffs) run down both sides, broken by fairly large gaps that look out over the valley below.
--- Nothing at the edge kills: an egg steered into a bank, or into the low railing across a gap, bounces back off it
--- (see Logic/RunwaySim), which costs its rider some stamina.
+-- Banks (tall stepped cliffs) run down both sides, broken by fairly large gaps, some of them very wide, that drop
+-- away into a deep chasm, with nothing across them (decided 25 Nov 2026: the railings are gone). An egg steered into
+-- a bank bounces back off it, which costs its rider some stamina; one steered into the edge at a gap goes over it,
+-- and its rider falls to their death (see Logic/RunwaySim and the client's RideController).
 --
--- The runway gets longer and wider the further it goes: each zone is longer than the one before (ZONE_LENGTHS, 800
--- studs in the Forest up to 2,960 in the Prehistoric zone) and wider (zoneWidth: 120, 140 and 160 studs, then a
--- quarter wider each zone: 200, 260, 320 and 400), the banks stepping out at its gate. The last zone is the widest,
+-- The runway gets longer and wider the further it goes: its zones are long (ZONE_LENGTHS, 800 studs in the Forest,
+-- then 2,000 in the Desert up to 3,000 in the Prehistoric zone) and each is wider than the one before (ZONE_WIDTHS: 140 studs in the Forest up to 500
+-- in the Prehistoric zone), the banks stepping out at its gate. The last zone is the widest,
 -- and keeps that width all the way through its endless repeats.
 -- Because the zones differ in width, where an egg may be side to side depends on how far down the runway it is:
 -- lateralRange says, at a distance down it.
@@ -33,8 +34,10 @@
 local Runway = {}
 
 Runway.ZONE_COUNT = 7
--- How long each zone is, in order down the runway: each 360 studs longer than the one before.
-Runway.ZONE_LENGTHS = { 800, 1160, 1520, 1880, 2240, 2600, 2960 }
+-- How long each zone is, in order down the runway (decided 25 Nov 2026: "zone 1 800 studs, zone 2 ... 2000 studs,
+-- every zone after should be this many studs; 2200, 2400, 2600, 2800, and prehistoric loops"; the Prehistoric zone's
+-- 3,000 carries the pattern on, decided 26 Nov 2026: one lap of the loop). They were 1,200, 1,740, 2,280, 1,880, 2,240, 2,600 and 2,960.
+Runway.ZONE_LENGTHS = { 800, 2000, 2200, 2400, 2600, 2800, 3000 }
 
 -- Where each zone starts, and where the zones end and the last zone starts repeating.
 local zoneStarts: { number } = {}
@@ -46,32 +49,15 @@ do
 	end
 	Runway.LENGTH = z
 end
--- The first zone's width: wide enough for a whole server to chase eggs side by side. Cliff banks run down both sides.
-Runway.START_WIDTH = 120
--- The next zones are each WIDTH_STEP studs wider than the one before. From zone GROWTH_FROM on, each is GROWTH times
--- as wide as the one before instead, up to zone GROWTH_UNTIL; any zones after that are as wide as it. Every zone's
--- width is rounded to a whole number of the 20-stud ground tiles.
-Runway.WIDTH_STEP = 20
-Runway.GROWTH_FROM = 4
-Runway.GROWTH = 1.25
-Runway.GROWTH_UNTIL = 7
-local GROUND_TILE = 20
+-- How wide each zone is, in order down the runway: each wider than the one before, every one a whole number of the
+-- 20-stud ground tiles (decided 23 Nov 2026, "wider everywhere": the Ocean, the fifth zone, is about as wide as the
+-- snow in the owner's reference; they were 120, 140, 160, 200, 260, 320 and 400). Cliff banks run down both sides.
+Runway.ZONE_WIDTHS = { 140, 180, 200, 260, 320, 400, 500 }
+-- The first zone's width, which is also the mouth of the runway at the hub: wide enough for a whole server to chase
+-- eggs side by side.
+Runway.START_WIDTH = Runway.ZONE_WIDTHS[1]
 
-local zoneWidths: { number } = {}
-do
-	local exact = Runway.START_WIDTH
-	for zoneId = 1, Runway.ZONE_COUNT do
-		-- Zone 1 is START_WIDTH wide, and any zone past GROWTH_UNTIL as wide as the one before it.
-		if zoneId > 1 and zoneId <= Runway.GROWTH_UNTIL then
-			if zoneId >= Runway.GROWTH_FROM then
-				exact *= Runway.GROWTH
-			else
-				exact += Runway.WIDTH_STEP
-			end
-		end
-		zoneWidths[zoneId] = math.round(exact / GROUND_TILE) * GROUND_TILE
-	end
-end
+local zoneWidths: { number } = Runway.ZONE_WIDTHS
 -- The last zone's width, which its endless repeats keep: the widest.
 Runway.MAX_WIDTH = zoneWidths[Runway.ZONE_COUNT]
 
@@ -102,6 +88,12 @@ Runway.REPEATS = 1
 -- banks and its eggs appear there) or its last stretch, so the banks run on unbroken past every gate.
 Runway.GAP_MIN_LENGTH = 40
 Runway.GAP_MAX_LENGTH = 80
+-- Some gaps are far wider (decided 25 Nov 2026: "make some wall gaps much larger, at least 3-4x larger"): about
+-- WIDE_GAP_CHANCE of them, and always one of the first two on each side of every zone, are WIDE_GAP_MIN_LENGTH to
+-- WIDE_GAP_MAX_LENGTH long (3 to 5 times an ordinary gap's 60 or so).
+Runway.WIDE_GAP_CHANCE = 0.35
+Runway.WIDE_GAP_MIN_LENGTH = 180
+Runway.WIDE_GAP_MAX_LENGTH = 300
 -- Long stretches of bank between the gaps.
 Runway.BANK_MIN_LENGTH = 100
 Runway.BANK_MAX_LENGTH = 300
@@ -253,13 +245,13 @@ function Runway.halfWidthAt(z: number): number
 end
 
 -- Where the open runway ends on one side (side = 1 for +x, -1 for -x) at a distance down it: the face of the wall,
--- or the railing across a gap. As a lateral position (negative on the -x side).
+-- or the edge of the drop at a gap. As a lateral position (negative on the -x side).
 function Runway.edgeAt(side: number, z: number): number
 	return side * Runway.halfWidthAt(z)
 end
 
 -- Where an egg of this half-length may be, side to side, at a distance `z` down the runway: from `low` to `high`.
--- At either end it touches the wall (or hangs over a gap).
+-- At either end it touches the wall (or, at a gap, is on the brink of going over).
 function Runway.lateralRange(halfLength: number, z: number): (number, number)
 	local high = math.max(0, Runway.edgeAt(1, z) - halfLength - 1)
 	local low = math.min(0, Runway.edgeAt(-1, z) + halfLength + 1)
@@ -334,7 +326,8 @@ local function sequence(seed: number): () -> number
 end
 
 -- The gaps on one side of one zone, measured from the zone's start: banks of BANK_MIN_LENGTH to BANK_MAX_LENGTH
--- between gaps of GAP_MIN_LENGTH to GAP_MAX_LENGTH, none in the gapless stretches at either end.
+-- between gaps of GAP_MIN_LENGTH to GAP_MAX_LENGTH, or now and then a wide one (WIDE_GAP_*), none in the gapless
+-- stretches at either end.
 local function layOutGaps(seed: number, length: number): { { number } }
 	local random = sequence(seed)
 	local function between(low: number, high: number): number
@@ -342,9 +335,22 @@ local function layOutGaps(seed: number, length: number): { { number } }
 	end
 	local last = length - Runway.GAPLESS_END
 	local gaps = {}
+	-- Which of the first two gaps is sure to be wide. The second only where a wide one is sure to fit after the first,
+	-- however long the first gap and the bank before it are (the short Forest has room for the first alone).
+	local secondFits = Runway.GAPLESS_START
+			+ (Runway.BANK_MAX_LENGTH - Runway.BANK_MIN_LENGTH)
+			+ Runway.GAP_MAX_LENGTH
+			+ Runway.BANK_MAX_LENGTH
+			+ Runway.WIDE_GAP_MIN_LENGTH
+		<= last
+	local sureWide = if random() < 0.5 or not secondFits then 1 else 2
 	local z = Runway.GAPLESS_START + between(0, Runway.BANK_MAX_LENGTH - Runway.BANK_MIN_LENGTH)
 	while z + Runway.GAP_MIN_LENGTH <= last do
-		local gapEnd = math.min(z + between(Runway.GAP_MIN_LENGTH, Runway.GAP_MAX_LENGTH), last)
+		local wide = random() < Runway.WIDE_GAP_CHANCE or #gaps + 1 == sureWide
+		local gapLength = if wide and z + Runway.WIDE_GAP_MIN_LENGTH <= last
+			then between(Runway.WIDE_GAP_MIN_LENGTH, Runway.WIDE_GAP_MAX_LENGTH)
+			else between(Runway.GAP_MIN_LENGTH, Runway.GAP_MAX_LENGTH)
+		local gapEnd = math.min(z + gapLength, last)
 		table.insert(gaps, { z, gapEnd })
 		z = gapEnd + between(Runway.BANK_MIN_LENGTH, Runway.BANK_MAX_LENGTH)
 	end
@@ -376,6 +382,19 @@ function Runway.wallGaps(zoneId: number): { WallGap }
 		return a.startZ < b.startZ
 	end)
 	return gaps
+end
+
+-- Whether a spot `z` down the runway is at a gap on one side (side = 1 or -1), give or take `slack` studs: there
+-- the edge drops away, and an egg pressed against it goes over (decided 25 Nov 2026).
+function Runway.overGap(side: number, z: number, slack: number?): boolean
+	local zoneId = Runway.stretchAt(math.max(0, z))
+	local give = slack or 0
+	for _, gap in Runway.wallGaps(zoneId) do
+		if gap.side == side and gap.startZ - give <= z and z <= gap.endZ + give then
+			return true
+		end
+	end
+	return false
 end
 
 -- Whether an egg centred at `z`, reaching `reach` studs front and back, is against the bank on that side (rather

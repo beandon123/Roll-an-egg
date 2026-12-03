@@ -2,22 +2,27 @@
 -- five tabs.
 --     Eggs      drop any egg on the runway, in front of you or at its zone's chute, or put it in your inventory
 --     Pets      spawn any pet next to you, stand a whole zone's pets in front of you, or put a pet in your inventory,
---               in the mutation picked (Normal, Gold, Diamond, Rainbow, or the packs' Molten and Crystal)
+--               in the mutation picked (Normal, Gold, Diamond, Rainbow, or the packs' Molten); the Golem
+--               Egg's golems can be spawned and stood in a row too (not given: their egg is not built yet), with the new
+--               looks drawn for pets beside them to compare
 --     Me        flight, walk speed, stamina, and what is in your inventory
---     Events    start or stop an Egg Avalanche; close or open the runway now
+--     Events    start the Titan Egg or Magma Rain, or stop the one on; close or open the runway now
 --     Teleport  the hub, the Model Showroom, the end cliff, any zone, any other player
 -- It only reads AdminState (and UiState for the runway cycle). Its buttons call the `run` function it is given,
 -- which sends the command to the server and puts the answer in the status line (see AdminController).
 
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Load = require(script.Parent.Parent.Load)
 local AdminTools = Load.shared("Config", "AdminTools")
 local CycleClock = Load.shared("CycleClock")
 local EggModels = Load.shared("EggModels")
+local GolemEgg = Load.shared("Config", "GolemEgg")
 local NumberFormat = Load.shared("NumberFormat")
 local PetModels = Load.shared("PetModels")
 local Rarities = Load.shared("Config", "Rarities")
+local Weight = Load.shared("Weight")
 local Zones = Load.shared("Config", "Zones")
 
 local AdminState = require(script.Parent.AdminState)
@@ -182,7 +187,8 @@ local function choices(scope, name: string, order: number, options: { { text: st
 end
 
 -- The six zones as buttons in their colours; clicking one picks it.
-local function zonePicker(scope, order: number, selected)
+-- The zone buttons, and with `golems` a button for the Golem Egg (selected as zone 0).
+local function zonePicker(scope, order: number, selected, golems: boolean?)
 	local buttons = {}
 	for _, zone in Zones.List do
 		table.insert(
@@ -198,6 +204,24 @@ local function zonePicker(scope, order: number, selected)
 				end),
 				OnClick = function()
 					selected:set(zone.id)
+				end,
+			})
+		)
+	end
+	if golems then
+		table.insert(
+			buttons,
+			button(scope, {
+				Name = "GolemEgg",
+				LayoutOrder = #Zones.List + 1,
+				Text = GolemEgg.NAME,
+				Color = Color3.fromRGB(150, 110, 220),
+				Stroke = true,
+				Selected = scope:Computed(function(use)
+					return use(selected) == 0
+				end),
+				OnClick = function()
+					selected:set(0)
 				end,
 			})
 		)
@@ -258,6 +282,138 @@ local function itemRow(scope, props)
 	})
 end
 
+-- The weight picker shared by the Eggs and Pets tabs (Config/AdminTools.WEIGHTS): what eggs and pets are dropped,
+-- given and spawned at, or a rolled weight.
+local function weightPicker(scope, order: number)
+	local options = {}
+	for _, kg in AdminTools.WEIGHTS do
+		local text = if kg == 0 then "Random" else Weight.format(kg)
+		if kg >= Weight.Config.TRAMPLE_KG then
+			-- An egg this heavy tramples every obstacle (a pet tramples those around its size: Shared/Obstacles).
+			text ..= " (egg tramples)"
+		end
+		table.insert(options, { text = text, value = kg })
+	end
+	return choices(scope, "Weights", order, options, AdminState.weight, function(value)
+		AdminState.weight:set(value)
+	end)
+end
+
+-- The weight slider (decided 1 Dec 2026: "give me a slider for choosing what kg i want to spawn an egg or pet in"): from
+-- 100 kg at its left end to 99 million kg at its right, along the scale of powers of ten as weights go (Shared/Weight),
+-- to three figures. The weight `fraction` of the way along it (0 to 1).
+function AdminPanel.weightAt(fraction: number): number
+	local low, high = math.log10(Weight.Config.MIN_KG), math.log10(Weight.Config.MAX_KG)
+	local kg = 10 ^ (low + (high - low) * math.clamp(fraction, 0, 1))
+	local step = 10 ^ math.max(0, math.floor(math.log10(kg)) - 2)
+	return Weight.clean(math.round(kg / step) * step)
+end
+
+-- How far along the weight slider a weight is, from 0 (100 kg) to 1 (99 million kg).
+function AdminPanel.fractionOf(kg: number): number
+	local low, high = math.log10(Weight.Config.MIN_KG), math.log10(Weight.Config.MAX_KG)
+	return math.clamp((math.log10(Weight.clean(kg)) - low) / (high - low), 0, 1)
+end
+
+-- The slider under the weight buttons: clicking or dragging along it sets the weight eggs and pets are dropped, given
+-- and spawned at (AdminState.weight), to any weight; the buttons above it still pick a rolled weight or a round one.
+local function weightSlider(scope, order: number)
+	local track: GuiObject? = nil
+	local dragging = false
+	local function setFrom(x: number)
+		local bar = track
+		if bar == nil or bar.AbsoluteSize.X <= 0 then
+			return
+		end
+		AdminState.weight:set(AdminPanel.weightAt((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X))
+	end
+	local function pointer(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+	end
+	table.insert(
+		scope,
+		UserInputService.InputChanged:Connect(function(input: InputObject)
+			if
+				dragging
+				and (
+					input.UserInputType == Enum.UserInputType.MouseMovement
+					or input.UserInputType == Enum.UserInputType.Touch
+				)
+			then
+				setFrom(input.Position.X)
+			end
+		end)
+	)
+	table.insert(
+		scope,
+		UserInputService.InputEnded:Connect(function(input: InputObject)
+			if pointer(input) then
+				dragging = false
+			end
+		end)
+	)
+	local at = scope:Computed(function(use)
+		local kg = use(AdminState.weight)
+		return if kg > 0 then AdminPanel.fractionOf(kg) else 0
+	end)
+	track = scope:New("Frame")({
+		Name = "Track",
+		Position = UDim2.fromOffset(9, 28),
+		Size = UDim2.new(1, -18, 0, 10),
+		BackgroundColor3 = BUTTON,
+		Active = true,
+		[OnEvent("InputBegan")] = function(input: InputObject)
+			if pointer(input) then
+				dragging = true
+				setFrom(input.Position.X)
+			end
+		end,
+		[Children] = {
+			corner(scope, 5),
+			scope:New("Frame")({
+				Name = "Fill",
+				BackgroundColor3 = SELECTED,
+				Size = scope:Computed(function(use)
+					return UDim2.fromScale(use(at), 1)
+				end),
+				[Children] = { corner(scope, 5) },
+			}),
+			scope:New("Frame")({
+				Name = "Knob",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = scope:Computed(function(use)
+					return UDim2.fromScale(use(at), 0.5)
+				end),
+				Size = UDim2.fromOffset(18, 18),
+				BackgroundColor3 = WHITE,
+				Visible = scope:Computed(function(use)
+					return use(AdminState.weight) > 0
+				end),
+				[Children] = { corner(scope, 9) },
+			}),
+		},
+	})
+	return scope:New("Frame")({
+		Name = "WeightSlider",
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, 46),
+		BackgroundTransparency = 1,
+		[Children] = {
+			label(scope, {
+				Name = "Value",
+				Size = UDim2.new(1, 0, 0, 20),
+				Text = scope:Computed(function(use)
+					local kg = use(AdminState.weight)
+					return if kg > 0 then `Any weight: {Weight.format(kg)}` else "Any weight: slide along (now Random)"
+				end),
+				Color = MUTED,
+				TextSize = 12,
+			}),
+			track,
+		},
+	})
+end
+
 ----------------------------------------------------------------------------------------------------------------
 -- Tabs
 
@@ -279,7 +435,11 @@ local function eggsTab(scope, run: Run)
 				end
 			),
 		}),
-		section(scope, "EggList", "Eggs: drop on the runway, or give to your inventory", 3, {
+		section(scope, "Weight", "Weight: eggs below are dropped and given at it", 3, {
+			weightPicker(scope, 1),
+			weightSlider(scope, 2),
+		}),
+		section(scope, "EggList", "Eggs: drop on the runway, or give to your inventory", 4, {
 			scope:Computed(function(use, inner)
 				local zone = Zones.List[use(AdminState.eggZone)]
 				local rows = {}
@@ -296,13 +456,17 @@ local function eggsTab(scope, run: Run)
 								{
 									text = "Drop",
 									onClick = function()
-										run("DropEgg", { egg = entry.egg, where = peek(AdminState.dropWhere) })
+										run("DropEgg", {
+											egg = entry.egg,
+											where = peek(AdminState.dropWhere),
+											kg = peek(AdminState.weight),
+										})
 									end,
 								},
 								{
 									text = "Give",
 									onClick = function()
-										run("GiveEgg", { egg = entry.egg })
+										run("GiveEgg", { egg = entry.egg, kg = peek(AdminState.weight) })
 									end,
 								},
 							},
@@ -312,14 +476,18 @@ local function eggsTab(scope, run: Run)
 				return rows
 			end),
 		}),
-		section(scope, "WholeZone", "Whole zone", 4, {
+		section(scope, "WholeZone", "Whole zone", 5, {
 			grid(scope, "Buttons", 1, 3, {
 				button(scope, {
 					Name = "DropRandom",
 					LayoutOrder = 1,
 					Text = "Drop a random egg",
 					OnClick = function()
-						run("DropRandomEgg", { zone = peek(AdminState.eggZone), where = peek(AdminState.dropWhere) })
+						run("DropRandomEgg", {
+							zone = peek(AdminState.eggZone),
+							where = peek(AdminState.dropWhere),
+							kg = peek(AdminState.weight),
+						})
 					end,
 				}),
 				button(scope, {
@@ -327,7 +495,11 @@ local function eggsTab(scope, run: Run)
 					LayoutOrder = 2,
 					Text = "Drop every egg",
 					OnClick = function()
-						run("DropZoneEggs", { zone = peek(AdminState.eggZone), where = peek(AdminState.dropWhere) })
+						run("DropZoneEggs", {
+							zone = peek(AdminState.eggZone),
+							where = peek(AdminState.dropWhere),
+							kg = peek(AdminState.weight),
+						})
 					end,
 				}),
 				button(scope, {
@@ -349,31 +521,53 @@ local function petsTab(scope, run: Run)
 		table.insert(mutations, { text = mutation, value = mutation })
 	end
 	return {
-		section(scope, "Zone", "Zone", 1, { zonePicker(scope, 1, AdminState.petZone) }),
+		section(scope, "Zone", "Zone", 1, { zonePicker(scope, 1, AdminState.petZone, true) }),
 		section(scope, "Mutation", "Mutation: the pets below are given and spawned in it", 2, {
 			choices(scope, "Mutations", 1, mutations, AdminState.petMutation, function(value)
 				AdminState.petMutation:set(value)
 			end),
 		}),
-		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 3, {
+		section(scope, "Weight", "Weight: the pets below are given and spawned at it", 3, {
+			weightPicker(scope, 1),
+			weightSlider(scope, 2),
+		}),
+		section(scope, "PetList", "Pets: spawn next to you, or give to your inventory", 4, {
 			scope:Computed(function(use, inner)
-				local zone = Zones.List[use(AdminState.petZone)]
+				local zoneId = use(AdminState.petZone)
+				local golems = zoneId == 0
+				local entries: { any } = if golems then table.clone(GolemEgg.pets) else Zones.List[zoneId].eggs
+				if golems then
+					-- The new looks drawn for pets, beside them to compare.
+					for _, kind in PetModels.alternates() do
+						local model = PetModels.get(kind)
+						table.insert(entries, { pet = kind, rarity = if model then model.rarity else "Common" })
+					end
+				end
 				local rows = {}
-				for index, entry in zone.eggs do
+				for index, entry in entries do
 					local about = PetModels.describe(entry.pet)
-					local buttons = {
-						{
+					local buttons = {}
+					if not golems then
+						table.insert(buttons, {
 							text = "Give",
 							onClick = function()
-								run("GivePet", { pet = entry.pet, mutation = peek(AdminState.petMutation) })
+								run("GivePet", {
+									pet = entry.pet,
+									mutation = peek(AdminState.petMutation),
+									kg = peek(AdminState.weight),
+								})
 							end,
-						},
-					}
+						})
+					end
 					if about then
 						table.insert(buttons, 1, {
 							text = "Spawn",
 							onClick = function()
-								run("SpawnPet", { pet = entry.pet, mutation = peek(AdminState.petMutation) })
+								run("SpawnPet", {
+									pet = entry.pet,
+									mutation = peek(AdminState.petMutation),
+									kg = peek(AdminState.weight),
+								})
 							end,
 						})
 					end
@@ -391,17 +585,31 @@ local function petsTab(scope, run: Run)
 				return rows
 			end),
 		}),
-		section(scope, "PetActions", "Pets in the world", 4, {
+		section(scope, "PetActions", "Pets in the world", 5, {
 			grid(scope, "Buttons", 1, 2, {
+				-- One of every pet in the zone picked, into the inventory (to fill an Index page; 2 Dec 2026).
+				button(scope, {
+					Name = "GiveZone",
+					LayoutOrder = 0,
+					Text = "Give all this zone's pets",
+					OnClick = function()
+						run("GiveZonePets", {
+							zone = peek(AdminState.petZone),
+							mutation = peek(AdminState.petMutation),
+							kg = peek(AdminState.weight),
+						})
+					end,
+				}),
 				button(scope, {
 					Name = "ShowZone",
 					LayoutOrder = 1,
 					Text = "Show this zone's pets",
 					OnClick = function()
-						run(
-							"ShowZonePets",
-							{ zone = peek(AdminState.petZone), mutation = peek(AdminState.petMutation) }
-						)
+						run("ShowZonePets", {
+							zone = peek(AdminState.petZone),
+							mutation = peek(AdminState.petMutation),
+							kg = peek(AdminState.weight),
+						})
 					end,
 				}),
 				button(scope, {
@@ -737,35 +945,59 @@ local function eventsTab(scope, run: Run)
 				Name = "Status",
 				LayoutOrder = 1,
 				Text = scope:Computed(function(use)
-					local event = use(AdminState.event)
-					if event == nil then
+					local running = CycleClock.eventsOn(use(AdminState.event))
+					local names = {}
+					for _, event in CycleClock.EVENT_ORDER do
+						if running[event] then
+							table.insert(names, CycleClock.EVENT_NAMES[event])
+						end
+					end
+					if #names == 0 then
 						return "No event running."
 					end
-					return `Running: {CycleClock.EVENT_NAMES[event] or event}, until the runway closes`
+					return `Running: {table.concat(names, " and ")}, until the runway closes`
 				end),
 			}),
+			-- Both events can be on at once, and each Start the Titan Egg lands one more Titan egg (decided 1 Dec 2026).
 			grid(scope, "Buttons", 2, 2, {
 				button(scope, {
-					Name = "StartAvalanche",
+					Name = "StartTitan",
 					LayoutOrder = 1,
-					Text = "Start an Egg Avalanche",
+					Text = "Start a Titan Egg",
 					OnClick = function()
-						run("StartEvent", { event = "Avalanche" })
+						run("StartEvent", { event = "Titan" })
 					end,
 				}),
 				button(scope, {
-					Name = "StopEvent",
+					Name = "StartMagmaRain",
 					LayoutOrder = 2,
-					Text = "Stop the event",
+					Text = "Start Magma Rain",
 					OnClick = function()
-						run("StopEvent")
+						run("StartEvent", { event = "MagmaRain" })
+					end,
+				}),
+				button(scope, {
+					Name = "StopTitan",
+					LayoutOrder = 3,
+					Text = "Stop the Titan Eggs",
+					OnClick = function()
+						run("StopEvent", { event = "Titan" })
+					end,
+				}),
+				button(scope, {
+					Name = "StopMagmaRain",
+					LayoutOrder = 4,
+					Text = "Stop Magma Rain",
+					OnClick = function()
+						run("StopEvent", { event = "MagmaRain" })
 					end,
 				}),
 			}),
 			label(scope, {
 				Name = "Note",
 				LayoutOrder = 3,
-				Text = "Egg Avalanche: twice the eggs in every zone. The Titan Egg event is not built yet.",
+				Text = "Both can run at once; each Start a Titan Egg lands another. On their own they take turns "
+					.. "every 30 minutes.",
 				Color = MUTED,
 				TextSize = 12,
 				Font = Enum.Font.Gotham,

@@ -1,10 +1,13 @@
 -- The settings panel: volume sliders and on/off switches (Config/Settings). It only changes UiState.settings;
--- the SettingsController applies and saves them.
+-- the SettingsController applies and saves them. A setting kept apart for each kind of device (Performance Mode)
+-- shows only this device's.
 
 local UserInputService = game:GetService("UserInputService")
 
 local Load = require(script.Parent.Parent.Load)
 local Settings = Load.shared("Config", "Settings")
+
+local Device = require(script.Parent.Parent.Device)
 
 local Theme = require(script.Parent.Theme)
 local UiState = require(script.Parent.UiState)
@@ -19,6 +22,7 @@ local SECTION_COLORS = {
 	Audio = { icon = "🔊", light = Color3.fromRGB(104, 200, 255), deep = Color3.fromRGB(52, 120, 240) },
 	Pets = { icon = "🐣", light = Color3.fromRGB(120, 232, 140), deep = Color3.fromRGB(32, 170, 98) },
 	Comfort = { icon = "💛", light = Color3.fromRGB(200, 140, 255), deep = Color3.fromRGB(118, 72, 240) },
+	Graphics = { icon = "⚡", light = Color3.fromRGB(255, 196, 92), deep = Color3.fromRGB(236, 128, 32) },
 }
 
 local SettingsPanel = {}
@@ -261,7 +265,7 @@ function SettingsPanel.build(scope)
 				Width = 220,
 			})
 		)
-		for _, setting in Settings.inSection(sectionName) do
+		for _, setting in Settings.inSection(sectionName, Device.kind()) do
 			order += 1
 			table.insert(items, row(scope, setting, order))
 		end

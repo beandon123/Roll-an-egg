@@ -14,8 +14,12 @@ return function(harness)
 	-- Most eggs on the runway are Common or Uncommon, so those stay light. Rarer eggs are seldom on screen.
 	local COMMON_BUDGET = 70
 	local BUDGET = 230
+	-- The Golem Egg is sold in the shop and only ever drawn one at a time (its card, the Index, opening it), never on the
+	-- runway, so it may be a showpiece.
+	local PREMIUM_BUDGET = 320
 
-	-- Every egg with a design: the 56 in the zones' lineups, then the shelved ones.
+	-- Every egg with a design: the 56 in the zones' lineups, then the shelved ones, then the Golem Egg (sold in the
+	-- shop, not dropped on the runway).
 	local function each(body)
 		for _, entry in EggModels.lineup() do
 			body(EggModels.get(entry.kind), entry.rarity)
@@ -24,7 +28,21 @@ return function(harness)
 			local model = EggModels.get(kind)
 			body(model, model.rarity)
 		end
+		local golemEgg = EggModels.get("GolemEgg")
+		body(golemEgg, golemEgg.rarity)
 	end
+
+	describe("the Golem Egg", function()
+		it("is drawn at Divine, neither in a zone nor shelved", function()
+			local model = EggModels.get("GolemEgg")
+			expect.truthy(model, "the Golem Egg has a design")
+			expect.equal(model.rarity, "Divine")
+			expect.equal(model.shelved, false)
+			expect.equal(model.zone, 0)
+			expect.falsy(table.find(EggModels.shelved(), "GolemEgg"), "not listed as shelved")
+			expect.equal(EggModels.describe("GolemEgg").name, "Giants Egg")
+		end)
+	end)
 
 	-- Whether any box reaches outside the plain shell (ears, horns, fins and so on).
 	local function sticksOut(model): boolean
@@ -68,7 +86,7 @@ return function(harness)
 			local shelved = EggModels.shelved()
 			expect.equal(
 				table.concat(shelved, ","),
-				"Ash,Seafoam,MagmaToad,Chameleon,KingCrab,Morpho,FrostDragon,MagmaDragon,Silverback,TitanBeetle,EternalPhoenix"
+				"Ash,Seafoam,MagmaToad,CinderBoar,KingCrab,LavaGolem,Treant,FrostDragon,MagmaDragon,JadeGuardian"
 			)
 			for _, kind in shelved do
 				local model = EggModels.get(kind)
@@ -76,7 +94,23 @@ return function(harness)
 				expect.equal(model.zone, 0, kind .. " zone")
 			end
 			expect.equal(EggModels.get("MagmaDragon").rarity, "Secret")
-			expect.equal(EggModels.get("EternalPhoenix").rarity, "Eternal")
+			-- Taken out of their zones on 26 Nov 2026: the golems' eggs (their pets moved to the Golem Egg) and the
+			-- Cinder Boar's (the Blaze Stallion took its place).
+			expect.equal(EggModels.get("LavaGolem").rarity, "Mythic")
+			expect.equal(EggModels.get("JadeGuardian").rarity, "Eternal")
+			expect.equal(EggModels.get("CinderBoar").rarity, "Epic")
+			-- And on 27 Nov 2026 the Treant's, when the Toadstool King took its place and the Treant went to the Golem
+			-- Egg.
+			expect.equal(EggModels.get("Treant").rarity, "Mythic")
+			expect.equal(EggModels.get("ToadstoolKing").rarity, "Mythic")
+			expect.equal(EggModels.get("ToadstoolKing").zone, 1)
+			-- Renamed so the two toadstool eggs' names are not alike (27 Nov 2026); their kinds stay for saves.
+			expect.equal(EggModels.get("Toadstool").name, "Mushroom Egg")
+			expect.equal(EggModels.get("ToadstoolKing").name, "Crowned Toad Egg")
+			-- Deleted with their pets at the owner's request (23 Nov 2026), not shelved.
+			for _, kind in { "Chameleon", "Morpho", "Silverback", "TitanBeetle", "EternalPhoenix" } do
+				expect.equal(EggModels.get(kind), nil, kind)
+			end
 		end)
 
 		it("gives every egg its own name and its own look", function()
@@ -119,7 +153,10 @@ return function(harness)
 
 		it("stays within its part budget and close to the egg", function()
 			each(function(model, rarity)
-				local limit = if Rarities.Info[rarity].order <= 2 then COMMON_BUDGET else BUDGET
+				local limit = if model.kind == "GolemEgg"
+					then PREMIUM_BUDGET
+					elseif Rarities.Info[rarity].order <= 2 then COMMON_BUDGET
+					else BUDGET
 				expect.truthy(#model.boxes <= limit, `{model.name} has {#model.boxes} boxes (limit {limit})`)
 				for _, box in model.boxes do
 					expect.truthy(MATERIALS[box.material], model.name .. " material " .. box.material)

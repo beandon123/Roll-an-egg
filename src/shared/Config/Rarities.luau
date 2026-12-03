@@ -4,7 +4,8 @@
 
 export type RarityInfo = {
 	order: number,
-	-- Egg size multiplier; rarer eggs are bigger.
+	-- Egg size multiplier, on top of the size its weight gives it (Shared/Weight): rarer eggs are a bit bigger (decided
+	-- 27 Nov 2026; amounts proposed: an Eternal egg 1.4 times as big as a Common one of the same weight).
 	size: number,
 	-- Seconds of riding needed to claim the egg.
 	claimTime: number,
@@ -24,24 +25,32 @@ export type RarityInfo = {
 
 local Rarities = {}
 
-Rarities.Order = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Eternal" }
+-- Divine (decided 29 Nov 2026: "make a new divine tier" for the Golem Egg's rarest golem) is the rarest of all. Only
+-- the Fortress Golem has it so far; no runway egg drops it yet (its rare-egg numbers wait in Config/Tuning).
+Rarities.Order = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Eternal", "Divine" }
 
 -- How fast eggs roll. It depends only on rarity, never on the zone: every Mythic egg rolls at the same speed wherever
 -- it is. A Common egg rolls at BASE_ROLL_SPEED studs per second, and each rarity up adds an equal share of
--- TOP_ROLL_BONUS, so the rarest (Eternal) rolls that much faster again: twice as fast as a Common.
-Rarities.BASE_ROLL_SPEED = 27
+-- TOP_ROLL_BONUS, so an Eternal (RUNWAY_TOP_ORDER) rolls that much faster again: twice as fast as a Common. Every egg
+-- was made 30% faster on 22 Nov 2026 (decided: the base was 27, then 35 studs a second for a Common up to 70 for an
+-- Eternal), and 25% faster again on 24 Nov 2026 (decided): 44 for a Common up to 88 for an Eternal. Divine goes one
+-- share past Eternal (94), so adding it changed no other rarity's speed.
+Rarities.BASE_ROLL_SPEED = 27 * 1.3 * 1.25
 Rarities.TOP_ROLL_BONUS = 1
+-- The rarity the roll speeds are measured to (Eternal's place in Order).
+Rarities.RUNWAY_TOP_ORDER = 8
 
 -- The roll speed of the rarity at this place in Order (1 = Common), to the nearest stud per second.
-function Rarities.rollSpeedOf(order: number): number
-	local share = (order - 1) / (#Rarities.Order - 1)
-	return math.round(Rarities.BASE_ROLL_SPEED * (1 + Rarities.TOP_ROLL_BONUS * share))
+-- `base` is the Common speed to work from (BASE_ROLL_SPEED if not given).
+function Rarities.rollSpeedOf(order: number, base: number?): number
+	local share = (order - 1) / (Rarities.RUNWAY_TOP_ORDER - 1)
+	return math.round((base or Rarities.BASE_ROLL_SPEED) * (1 + Rarities.TOP_ROLL_BONUS * share))
 end
 
 local info: { [string]: RarityInfo } = {
 	Common = {
 		order = 1,
-		size = 1.0,
+		size = 1,
 		claimTime = 5,
 		rollSpeed = Rarities.rollSpeedOf(1),
 		duelBeats = 6,
@@ -52,7 +61,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Uncommon = {
 		order = 2,
-		size = 1.1,
+		size = 1.05,
 		claimTime = 7,
 		rollSpeed = Rarities.rollSpeedOf(2),
 		duelBeats = 6,
@@ -63,7 +72,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Rare = {
 		order = 3,
-		size = 1.25,
+		size = 1.1,
 		claimTime = 9,
 		rollSpeed = Rarities.rollSpeedOf(3),
 		duelBeats = 8,
@@ -74,7 +83,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Epic = {
 		order = 4,
-		size = 1.4,
+		size = 1.15,
 		claimTime = 12,
 		rollSpeed = Rarities.rollSpeedOf(4),
 		duelBeats = 8,
@@ -85,7 +94,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Legendary = {
 		order = 5,
-		size = 1.6,
+		size = 1.2,
 		claimTime = 15,
 		rollSpeed = Rarities.rollSpeedOf(5),
 		duelBeats = 10,
@@ -96,7 +105,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Mythic = {
 		order = 6,
-		size = 1.8,
+		size = 1.25,
 		claimTime = 18,
 		rollSpeed = Rarities.rollSpeedOf(6),
 		duelBeats = 10,
@@ -107,7 +116,7 @@ local info: { [string]: RarityInfo } = {
 	},
 	Secret = {
 		order = 7,
-		size = 2.0,
+		size = 1.3,
 		claimTime = 22,
 		rollSpeed = Rarities.rollSpeedOf(7),
 		duelBeats = 12,
@@ -118,13 +127,25 @@ local info: { [string]: RarityInfo } = {
 	},
 	Eternal = {
 		order = 8,
-		size = 2.3,
+		size = 1.4,
 		claimTime = 26,
 		rollSpeed = Rarities.rollSpeedOf(8),
 		duelBeats = 12,
 		duelTempo = 170,
 		hatchTime = 6 * 60 * 60,
 		color = { 150, 255, 245 },
+		announce = true,
+	},
+	-- Radiant pale gold (proposed; drawn shimmering gold, white and pink in the UI, Ui/CardBits.divineGradient).
+	Divine = {
+		order = 9,
+		size = 1.5,
+		claimTime = 30,
+		rollSpeed = Rarities.rollSpeedOf(9),
+		duelBeats = 14,
+		duelTempo = 180,
+		hatchTime = 8 * 60 * 60,
+		color = { 255, 226, 140 },
 		announce = true,
 	},
 }

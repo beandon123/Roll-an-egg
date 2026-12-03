@@ -8,7 +8,8 @@
 --
 -- Each cycle is also one day and one night (decided). It is broad daylight the moment a cycle begins, which is when
 -- every zone rolls out its fresh lineup of eggs, and the sun crosses from morning to afternoon while the runway is
--- open (4 minutes 50 seconds). Night falls in a second as it closes, a moonlit night rather than a dark one, while a
+-- open (4 minutes 50 seconds), in small steps every couple of seconds (sunTime). Night falls in a second as it
+-- closes (the moon is up at once, the light dims over the second), a moonlit night rather than a dark one, while a
 -- wall rises across the mouth of the runway showing the seconds left (the client's DayNightController). Ten seconds
 -- later the next cycle begins, and it is day again at once.
 
@@ -48,14 +49,44 @@ CycleClock.WALL_RISE = 0.6
 -- How much of each cycle is daytime: all the time the runway is open. The night is the closure.
 CycleClock.DAY_FRACTION = CycleClock.CLOSE_AT / CycleClock.CYCLE_LENGTH
 
--- Events repeat every EVENT_PERIOD cycles (12 x 5 min = once an hour each, 30 min apart).
+-- Events repeat every EVENT_PERIOD cycles (12 x 5 min = once an hour each, 30 min apart): the Titan Egg and Magma Rain
+-- take turns (decided 1 Dec 2026: "They would interchange every 30 minutes"), each lasting its one cycle. Magma Rain
+-- took the Egg Avalanche's place (the Avalanche was taken out of the game, decided 1 Dec 2026).
 CycleClock.EVENT_PERIOD = 12
 CycleClock.TITAN_CYCLE = 0
-CycleClock.AVALANCHE_CYCLE = 6
--- The event running now ("Avalanche"), or nil: the server's EventService keeps it in this Workspace attribute.
+CycleClock.MAGMA_CYCLE = 6
+-- The events running now ("Titan", "MagmaRain", or both: "Titan,MagmaRain; see eventsOn), or nil: the server's
+-- EventService keeps it in this Workspace attribute.
 CycleClock.EVENT_ATTRIBUTE = "ServerEvent"
 -- What each event is called on screen.
-CycleClock.EVENT_NAMES = { Titan = "Titan Egg", Avalanche = "Egg Avalanche" }
+CycleClock.EVENT_NAMES = { Titan = "Titan Egg", MagmaRain = "Magma Rain" }
+-- The order events are listed in, on screen and in EVENT_ATTRIBUTE.
+CycleClock.EVENT_ORDER = { "Titan", "MagmaRain" }
+
+-- Which events an EVENT_ATTRIBUTE value says are on. It lists them by name, separated by commas ("Titan,MagmaRain"), so
+-- both can be on at once (decided 1 Dec 2026: the admin panel can start both). Anything else counts as none.
+function CycleClock.eventsOn(value: any): { [string]: boolean }
+	local on = {}
+	if type(value) == "string" then
+		for name in string.gmatch(value, "[^,]+") do
+			if CycleClock.EVENT_NAMES[name] then
+				on[name] = true
+			end
+		end
+	end
+	return on
+end
+
+-- The EVENT_ATTRIBUTE value for these events being on (in EVENT_ORDER), or nil for none.
+function CycleClock.eventsValue(on: { [string]: boolean }): string?
+	local names = {}
+	for _, name in CycleClock.EVENT_ORDER do
+		if on[name] then
+			table.insert(names, name)
+		end
+	end
+	return if #names > 0 then table.concat(names, ",") else nil
+end
 
 -- Seconds the cycle has been moved forward on top of the server clock: the admin panel's "Close the runway now"
 -- and "Open the runway now" jump ahead to the next closure or cycle. The server shares it with every device in the
@@ -125,6 +156,22 @@ function CycleClock.dayNight(serverTime: number): (boolean, number)
 	return false, state.untilNextCycle
 end
 
+-- Where the sun (or moon) is drawn, as a time of day: clockTime moved on in steps of `step` hours rather than a
+-- little every frame, and straight to MIDNIGHT as the runway closes rather than sweeping through dusk (decided
+-- 30 Nov 2026: every move of the sun makes each device work out its light and shadows again). The light itself still
+-- dims over NIGHTFALL seconds (`daylight`).
+function CycleClock.sunTime(serverTime: number, step: number): number
+	local state = CycleClock.getState(serverTime)
+	if state.phase == "Closed" then
+		return CycleClock.MIDNIGHT
+	end
+	local hours = CycleClock.clockTime(serverTime)
+	if step <= 0 then
+		return hours
+	end
+	return CycleClock.MORNING + math.floor((hours - CycleClock.MORNING) / step + 1e-9) * step
+end
+
 -- How bright it is, from 0 (night) to 1 (day), for lighting that follows the sun: 1 all the time the runway is
 -- open, fading to 0 as night falls, and 1 again the moment the next cycle begins.
 function CycleClock.daylight(serverTime: number): number
@@ -143,14 +190,27 @@ function CycleClock.nightWall(serverTime: number): (number, number)
 end
 
 -- Which server event, if any, belongs to a cycle.
-function CycleClock.eventForCycle(index: number): "Titan" | "Avalanche" | nil
+function CycleClock.eventForCycle(index: number): "Titan" | "MagmaRain" | nil
 	local slot = index % CycleClock.EVENT_PERIOD
 	if slot == CycleClock.TITAN_CYCLE then
 		return "Titan"
-	elseif slot == CycleClock.AVALANCHE_CYCLE then
-		return "Avalanche"
+	elseif slot == CycleClock.MAGMA_CYCLE then
+		return "MagmaRain"
 	end
 	return nil
+end
+
+-- The next event to begin after this moment, and the seconds until it does (at the start of its cycle). The HUD shows
+-- it as a countdown.
+function CycleClock.nextEvent(serverTime: number): ("Titan" | "MagmaRain", number)
+	local state = CycleClock.getState(serverTime)
+	for ahead = 1, CycleClock.EVENT_PERIOD do
+		local event = CycleClock.eventForCycle(state.index + ahead)
+		if event then
+			return event, state.untilNextCycle + (ahead - 1) * CycleClock.CYCLE_LENGTH
+		end
+	end
+	return "Titan", state.untilNextCycle
 end
 
 return CycleClock

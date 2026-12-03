@@ -13,31 +13,49 @@ Tuning.STAMINA_REGEN_FRACTION = 0.12
 Tuning.DRAIN_FRACTION = 0.8
 
 -- Eggs
--- Radius in studs of a 1.0x egg. Eggs lie on their side and roll like a barrel.
-Tuning.EGG_BASE_RADIUS = 3
+-- Eggs lie on their side and roll like a barrel. How big an egg is comes from its weight (Config/Weights).
 -- How much longer the egg is (side to side) than its rolling diameter.
 Tuning.EGG_LENGTH_RATIO = 1.3
 -- Each zone rolls a lineup of eggs at sunrise (the start of each cycle): one egg for every LINEUP_EGG_SPACING studs
--- the zone is long (Shared/Runway), so the long zones are as full of eggs as the short ones: 11 in the Forest, up to
--- 35 in the Prehistoric zone (EggSpec.lineupSize). Each lineup egg rolls from the start of its zone to a quarter of
--- the way into the next zone (Runway.fadeZ), fades out, and appears at the start of its zone again, over and over
--- until the runway closes. One that is claimed comes back on its next lap; one that cracks comes back
+-- the zone is long (Shared/Runway), so the long zones are as full of eggs as the short ones: 13 in the Forest, up to
+-- 47 in the Prehistoric zone (EggSpec.lineupSize). (Eggs were made 20% more plentiful on 22 Nov 2026, decided: it was
+-- one for every 75 studs, and a mid-cycle drop every 30 seconds.) Each lineup egg rolls from the start of its zone to
+-- a quarter of the way into the next zone (Runway.fadeZ), fades out, and appears at the start of its zone again, over
+-- and over until the runway closes. One that is claimed comes back on its next lap; one that cracks comes back
 -- EGG_RESPAWN_DELAY later.
-Tuning.LINEUP_EGG_SPACING = 75
+Tuning.LINEUP_EGG_SPACING = 75 / 1.2
 -- Seconds between lineup eggs leaving the start of their zone at sunrise. (Less in a zone with so many eggs that
 -- the first would be round again before the last had left: EggSpec.lineupGap.)
 Tuning.LINEUP_LAUNCH_GAP = 5
 -- There is always an egg at the start of every zone to jump on: whenever no egg has left a zone's start for this
 -- many seconds, the zone's lineup egg due next leaves now instead (Logic/RunwaySim).
 Tuning.START_EGG_GAP = 4
--- Mid-cycle drops: now and then a zone drops an extra egg that rolls once and fades. It is rolled like a lineup egg,
--- except that every rarity from WILD_RARE_FROM up is WILD_RARE_ODDS times as likely.
-Tuning.WILD_DROP_INTERVAL = 30
+-- Mid-cycle drops: now and then a zone drops an extra egg that rolls once and fades. It is rolled like a lineup egg
+-- (so never a Secret or rarer one: those come only from RARE_EGGS below).
+Tuning.WILD_DROP_INTERVAL = 30 / 1.2
 Tuning.WILD_DROP_MAX = 3
-Tuning.WILD_RARE_ODDS = 0.1
-Tuning.WILD_RARE_FROM = "Secret"
--- During an Egg Avalanche, eggs drop this many times as often (and up to this many times as many per zone).
-Tuning.AVALANCHE_EGG_MULTIPLIER = 2
+
+-- Secret and rarer eggs (decided 22 Nov 2026). The ordinary rolls never make them (Config/Zones has no drop weight
+-- for them); they come from two rolls of their own, in every zone that has an egg of that rarity:
+--   sunrise   the chance, as each cycle begins, that one of the zone's lineup eggs is one (it takes the place of an
+--             ordinary lineup egg and rolls lap after lap all day). Each rarity is rolled on its own, so a zone can
+--             get a Secret and an Eternal the same morning.
+--   dayEvery  by day, every RARE_ROLL_INTERVAL seconds while the runway is open (until the closing warning), every
+--             zone with one rolls a very small chance of dropping one at its start (it rolls once and fades). There
+--             is no limit on how many come up at once. The chance is worked out (EggSpec.daytimeRareChance) so that,
+--             at normal luck, one drops somewhere on the runway once every `dayEvery` cycles on average (decided: a
+--             Secret every 2-3 cycles, an Eternal every 8-12, a Divine every 35-40; these are the middles). Those
+--             are for the daytime rolls alone, on top of the sunrise chances (decided).
+--   luckShare how much of a server luck boost (Shared/LuckBoost) counts: both chances are multiplied by
+--             1 + luckShare x (luck - 1). Secrets and Eternals get all of it (x4 luck makes them 4 times as likely);
+--             Divines get half (decided 22 Nov 2026: x2 luck counts as x1.5, x4 as x2.5), so they stay exceptional.
+-- Divine eggs are not in the game yet: their numbers wait here, and do nothing until a zone has a Divine egg.
+Tuning.RARE_ROLL_INTERVAL = 10
+Tuning.RARE_EGGS = {
+	Secret = { sunrise = 0.15, dayEvery = 2.5, luckShare = 1 },
+	Eternal = { sunrise = 0.05, dayEvery = 10, luckShare = 1 },
+	Divine = { sunrise = 0.015, dayEvery = 37.5, luckShare = 0.5 },
+} :: { [string]: { sunrise: number, dayEvery: number, luckShare: number } }
 -- Eggs appear on the ground at the start of their zone. This is the gap in studs between the zone's start line
 -- and the back of a new egg.
 Tuning.EGG_SPAWN_GAP = 2
@@ -48,6 +66,12 @@ Tuning.CRACK_BOUNCE_TIME = 0.6
 Tuning.CRACK_BOUNCE_HEIGHT = 2.5
 -- Seconds after an egg cracks before the same egg appears again at the start of its zone.
 Tuning.EGG_RESPAWN_DELAY = 5
+-- An egg about to disappear (at its fade line, or as the runway closes) flickers for its last EGG_FLICKER_TIME
+-- seconds: it blinks out and back EGG_FLICKER_START_RATE times a second at first, speeding up to EGG_FLICKER_END_RATE
+-- (Shared/EggMotion.flickerOut).
+Tuning.EGG_FLICKER_TIME = 2.5
+Tuning.EGG_FLICKER_START_RATE = 3
+Tuning.EGG_FLICKER_END_RATE = 9
 -- Studs an egg bounces back toward the middle when its rider steers it into the side of the runway.
 Tuning.WALL_KNOCKBACK = 6
 -- An egg cannot bounce off the side again for this many seconds (so one knock is never counted twice).
@@ -56,14 +80,16 @@ Tuning.WALL_BOUNCE_COOLDOWN = 0.75
 -- Riding
 -- Studs per second a rider can steer the egg sideways before upgrades. Tuned with the eggs' roll speeds
 -- (Config/Rarities): the faster eggs roll, the sooner the next row of obstacles arrives, so the quicker a rider has to
--- be able to move over. (Scaled up with the Common egg's speed, so the rarer, faster eggs are harder to steer through.)
-Tuning.BASE_AGILITY = 32
+-- be able to move over. (Scaled up with the Common egg's speed, so the rarer, faster eggs are harder to steer through:
+-- 32 until the eggs were made 30% faster on 22 Nov 2026, then 42 until they were made 25% faster again on 24 Nov.)
+Tuning.BASE_AGILITY = 53
 -- How close (studs beyond the egg's radius) a jumping player must be for the client to ask to mount.
 Tuning.MOUNT_REACH = 2.5
 -- How far (studs beyond the egg's radius) the server lets the player be from the egg when it checks a mount.
--- Looser than MOUNT_REACH to forgive network delay (the fastest eggs roll over 50 studs a second) and the reach of
--- the jump magnet (JUMP_MAGNET_RANGE).
-Tuning.MOUNT_TOLERANCE = 24
+-- Looser than MOUNT_REACH to forgive network delay (the fastest eggs roll 88 studs a second) and the reach of the
+-- jump magnet (JUMP_MAGNET_RANGE). (24 until the eggs were made 30% faster, then 31 until they were made 25% faster
+-- again.)
+Tuning.MOUNT_TOLERANCE = 39
 -- Landing on an egg (Shared/JumpAim). While a player is in the air, the egg they will come down nearest gets a red
 -- circle round it, if it is within JUMP_AIM_RANGE studs of its footprint (looking up to JUMP_AIM_LOOKAHEAD seconds
 -- ahead). Another egg takes over only if it is JUMP_AIM_SWITCH studs nearer, so the circle does not flicker.
@@ -77,6 +103,9 @@ Tuning.JUMP_MAGNET_RANGE = 10
 Tuning.JUMP_MAGNET_HEIGHT = 20
 Tuning.JUMP_MAGNET_PULL = 9
 Tuning.JUMP_MAGNET_SPEED = 70
+-- A Titan egg (Config/Events) stands far taller than a leap reaches: the magnet takes hold from any height beside it and
+-- draws the jumper up its side onto its top at up to this many studs a second (proposed).
+Tuning.JUMP_MAGNET_TALL_SPEED = 160
 -- Minimum seconds between mount requests the server will accept from one player.
 Tuning.MOUNT_REQUEST_COOLDOWN = 0.2
 -- Seconds a player cannot mount after being thrown off.
@@ -95,8 +124,8 @@ Tuning.LEAP_TIME = 3.5
 Tuning.LEAP_UP_SPEED = 45
 Tuning.LEAP_GRAVITY = 0.2
 -- Forward speed when leaping off the hub onto the runway: half as fast again as the slowest egg rolls
--- (Config/Rarities), so the leap carries a player in among the eggs rolling away from the start.
-Tuning.LEAP_FORWARD_SPEED = 40.5
+-- (Config/Rarities, 44), so the leap carries a player in among the eggs rolling away from the start.
+Tuning.LEAP_FORWARD_SPEED = 66
 -- A character whose root part is lower than this above the runway is standing on it.
 Tuning.STANDING_HEIGHT = 3.4
 -- Extra seconds the server allows before it kills a player who is still on the runway without an egg (the
@@ -114,25 +143,65 @@ Tuning.REVIVE_DROP_HEIGHT = 6
 Tuning.REVIVE_SEARCH_RANGE = 160
 Tuning.REVIVE_LIFT = 20
 
--- Riding a pet (in the hub; never on the runway) costs this much stamina a second, so the more Max Stamina a player
--- has, the longer they can ride. When it runs out, the pet bucks them off. A player with less than
--- PET_RIDE_MIN_STAMINA is too tired to get on.
+-- Falling off the edge (decided 25 Nov 2026: "remove the fence on the sides of all zones, player should be able to
+-- fall off and die, riding their pets, an egg, or just jumping off"). The gaps in the banks have no railing: a rider
+-- who steers their egg into the edge there goes over it with the egg, and anyone who leaps, runs their pet or is
+-- thrown off past the edge falls into the chasm below. Once they have dropped FALL_OFF_DROP studs below the runway
+-- beside it, they have fallen off: just like a missed leap, they may use a revive (put back over the runway) or go
+-- back to the hub. The server offers a revive to a player up to FALL_OFF_REACH studs past the edge. (Amounts
+-- proposed.)
+Tuning.FALL_OFF_DROP = 24
+Tuning.FALL_OFF_REACH = 80
+-- How fast a rider whose egg goes over the edge is thrown out from it, and up, in studs a second: enough to clear the
+-- edge from the biggest egg.
+Tuning.FALL_OFF_OUT_SPEED = 36
+Tuning.FALL_OFF_UP_SPEED = 20
+
+-- Riding a pet (round the hub and down the runway) costs stamina every second, so the more Max Stamina a player has,
+-- the longer they can ride. When it runs out, the pet bucks them off. A Common pet of a typical weight costs
+-- PET_RIDE_DRAIN a second; rarer and heavier pets cost more (decided 23 Nov 2026; the numbers are proposed):
+-- PET_RIDE_RARITY_COST times as much for the pet's rarity, and Config/Weights.PET_RIDE_COST times that for its weight.
+-- A player with less than PET_RIDE_MIN_SECONDS of riding left is too tired to get on (PetWorth.rideDrain).
 Tuning.PET_RIDE_DRAIN = 5
-Tuning.PET_RIDE_MIN_STAMINA = 10
+Tuning.PET_RIDE_RARITY_COST = {
+	Common = 1,
+	Uncommon = 1.5,
+	Rare = 2,
+	Epic = 3,
+	Legendary = 4,
+	Mythic = 6,
+	Secret = 8,
+	Eternal = 10,
+	Divine = 13,
+} :: { [string]: number }
+Tuning.PET_RIDE_MIN_SECONDS = 2
+-- A pet its rider leaves on the runway (leaping off it, bucked off, or onto an egg) keeps running on down the runway,
+-- following its bends, for PET_LEFT_RUN seconds, then slows to a stop and fades away over PET_LEFT_FADE seconds. One
+-- left at the hub (jumped off, bucked off, or onto the training stick) walks back to its owner's pen at
+-- PET_HOME_SPEED studs a second, in through the gate, and fades away there over PET_LEFT_FADE seconds (decided 23 Nov
+-- 2026; the times and speed are proposed). Shared/LeftPet works out where it is.
+Tuning.PET_LEFT_RUN = 2
+Tuning.PET_LEFT_FADE = 1.5
+Tuning.PET_HOME_SPEED = 24
 -- How long a player bucked off their pet staggers.
 Tuning.BUCKED_STAGGER_TIME = 0.8
 
 -- Obstacles and the sides of the runway (see Config/Obstacles). Nothing on the runway kills: running into
 -- something costs the rider `stamina` (a fraction of the egg's stamina requirement; nothing on an egg already
 -- claimed) and slows the egg for `slow` seconds. "Wall" is steering into the side of the runway.
+-- Every obstacle slows its rider (decided 26 Nov 2026: "they temporarily should slow anyone"), so a Bump does too.
 Tuning.HIT_EFFECTS = {
-	Bump = { stamina = 0.1, slow = 0 },
+	Bump = { stamina = 0.1, slow = 0.6 },
 	Crash = { stamina = 0.2, slow = 1.2 },
 	Slow = { stamina = 0.12, slow = 2 },
 	Wall = { stamina = 0.1, slow = 0.6 },
 } :: { [string]: { stamina: number, slow: number } }
--- How fast a slowed egg rolls, as a fraction of its usual speed.
+-- How fast a slowed egg rolls, and a slowed pet runs, as a fraction of its usual speed.
 Tuning.SLOW_FACTOR = 0.4
+-- A pet rider who runs into an obstacle pays its HIT_EFFECTS share of PET_HIT_BASIS seconds of their pet's riding, as
+-- if the pet were an egg that took that long to claim (proposed): a Bump costs 1.2 seconds of riding (6 stamina on a
+-- Common pet), a Crash 2.4 (12) and a Slow 1.44 (7.2). They are slowed for the same time as an egg would be.
+Tuning.PET_HIT_BASIS = 12
 -- The rider's device spots hits; the server accepts its report if the egg was near the obstacle within this many
 -- seconds of when the report arrived.
 Tuning.HIT_REPORT_SLACK = 0.75
@@ -145,13 +214,16 @@ Tuning.HIT_GRAZE = 0.6
 -- Hatching (times are per rarity, in Config/Rarities)
 -- How many times as fast eggs hatch while the runway is closed.
 Tuning.HATCH_BOOST = 30
+-- The most pets a player can own, pen and inventory together (decided; it can't be upgraded). At the limit eggs still
+-- grow, but a ready egg can't be opened until a pet is sold.
+Tuning.MAX_PETS = 100
 
 -- Offline earnings (Logic/Offline). Coming back, a player gets the dollars their pen would have earned in their first
 -- OFFLINE_CAP seconds away (decided: one hour, and nothing for any time beyond it), shown in a "Welcome Back!" popup,
--- as long as they were away at least OFFLINE_MIN_AWAY seconds (proposed, so hopping servers shows no popup).
+-- every time they log in (decided: no minimum time away, OFFLINE_MIN_AWAY = 0), whenever their pets earned anything.
 -- "Claim x3", a Robux product (Config/Shop), pays OFFLINE_CLAIM_MULTIPLIER times as much.
 Tuning.OFFLINE_CAP = 3600
-Tuning.OFFLINE_MIN_AWAY = 60
+Tuning.OFFLINE_MIN_AWAY = 0
 Tuning.OFFLINE_CLAIM_MULTIPLIER = 3
 
 -- Characters

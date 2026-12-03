@@ -1,7 +1,8 @@
 -- Builds the players' plots at the hub out of parts, laid out by Shared/Plots. Each plot is:
---     Land           the plot's whole room, rough grass, enough for the biggest pen
---     Pen            the pen at its current size: a grass floor and a fence, with a gate onto the plaza
---     Sign           the owner's name over the gate
+--     Land           the plot's whole room, enough for the biggest pen: the hub's bright studded grass
+--     Pen            the pen at its current level (Map/PenModels): a sandy floor and that level's own kind of fence
+--                    and dressing, with a gate onto the plaza, and the checkered grass behind it
+--     GatePost, Sign the posts of the gate and the owner's name over it, restyled for each level
 --     UpgradeButton  a big green button in front of the pen, beside the gate, that buys a bigger pen (a
 --                    ProximityPrompt), with its price above it
 --     Eggs           the eggs hatching in the pen, each on a little straw bed with a countdown board above it
@@ -14,22 +15,36 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local EggRig = require(Shared.EggRig)
 local NumberFormat = require(Shared.NumberFormat)
+local PenLooks = require(Shared.Config.PenLooks)
 local PetWorth = require(Shared.PetWorth)
 local Plots = require(Shared.Plots)
+local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
+local Weight = require(Shared.Weight)
 
+local Build = require(script.Parent.Build)
+local PenModels = require(script.Parent.PenModels)
 local TrainingStand = require(script.Parent.TrainingStand)
 
 local PlotModels = {}
 
--- Eggs in the pen are shown smaller than on the runway: an egg of every rarity at the same, pen-friendly size.
+-- Eggs in the pen are shown smaller than on the runway: a typical Common egg at this pen-friendly size, a lighter or
+-- heavier one (or a rarer one) smaller or bigger in step with how it rolls on the runway (Shared/EggSpec), never bigger
+-- than Config/Weights.PEN_EGG_MAX_RADIUS so it fits on its bed.
 PlotModels.PEN_EGG = { radius = 2.2, halfLength = 2.9 }
-local BED_SIZE = 7
-local FENCE_HEIGHT = 4
-local POST_GAP = 12
 
-local GRASS = Color3.fromRGB(110, 184, 84)
-local ROUGH = Color3.fromRGB(128, 160, 96)
+-- The size an egg of this weight (and rarity) is drawn in the pen.
+function PlotModels.penEggSize(kg: number?, rarity: string?): { radius: number, halfLength: number }
+	local typical = Weight.eggRadius(Weight.Config.TYPICAL_KG)
+	local info = if rarity then Rarities.Info[rarity] else nil
+	local radius = math.min(
+		PlotModels.PEN_EGG.radius * Weight.eggRadius(Weight.clean(kg)) * (if info then info.size else 1) / typical,
+		Weight.Config.PEN_EGG_MAX_RADIUS
+	)
+	return { radius = radius, halfLength = radius * PlotModels.PEN_EGG.halfLength / PlotModels.PEN_EGG.radius }
+end
+local BED_SIZE = 7
+
 local WOOD = Color3.fromRGB(150, 104, 62)
 local STRAW = Color3.fromRGB(222, 186, 98)
 local BUTTON_GREEN = Color3.fromRGB(60, 220, 90)
@@ -92,53 +107,8 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- The pen
 
-local function buildFence(parent: Instance, index: number, width: number)
-	local y = Runway.BASE_Y + 0.4
-	local half = Plots.DEPTH / 2
-
-	-- A straight run of fence between two points of the plot, posts every POST_GAP studs.
-	local function run(inwardA: number, alongA: number, inwardB: number, alongB: number)
-		local ax, az = Plots.point(index, inwardA, alongA)
-		local bx, bz = Plots.point(index, inwardB, alongB)
-		local from, to = Vector3.new(ax, y, az), Vector3.new(bx, y, bz)
-		local length = (to - from).Magnitude
-		if length < 0.5 then
-			return
-		end
-		local middle = (from + to) / 2
-		for _, height in { 1.6, 3.2 } do
-			local rail = newPart(
-				parent,
-				"Rail",
-				Vector3.new(0.5, 0.5, length),
-				CFrame.lookAt(middle + Vector3.new(0, height, 0), to + Vector3.new(0, height, 0)),
-				WOOD
-			)
-			rail.Material = Enum.Material.Wood
-		end
-		local posts = math.max(1, math.floor(length / POST_GAP))
-		for step = 0, posts do
-			local point = from:Lerp(to, step / posts)
-			local post = newPart(
-				parent,
-				"Post",
-				Vector3.new(1, FENCE_HEIGHT, 1),
-				CFrame.new(point + Vector3.new(0, FENCE_HEIGHT / 2, 0)),
-				WOOD
-			)
-			post.Material = Enum.Material.Wood
-		end
-	end
-
-	run(width, -half, width, half)
-	run(0, -half, width, -half)
-	run(0, half, width, half)
-	-- The plaza side, with the gate in the middle.
-	run(0, -half, 0, -Plots.GATE_HALF_WIDTH)
-	run(0, Plots.GATE_HALF_WIDTH, 0, half)
-end
-
--- (Re)builds a plot's pen at the size of a level: its floor and fence.
+-- (Re)builds a plot's pen at a level: its size and its look (Map/PenModels; each level is its own kind of pen),
+-- and restyles the gate to match.
 function PlotModels.sizePen(plot: Model, index: number, level: number)
 	local old = plot:FindFirstChild("Pen")
 	if old then
@@ -146,13 +116,11 @@ function PlotModels.sizePen(plot: Model, index: number, level: number)
 	end
 	local pen = Instance.new("Folder")
 	pen.Name = "Pen"
+	PenModels.build(pen, index, level)
 	pen.Parent = plot
-	local width = Plots.penWidth(level)
-	-- A shade above the plot's rough grass, so the two never flicker.
-	local floor = newPart(pen, "Floor", Vector3.new(width, 0.2, Plots.DEPTH), ground(index, width / 2, 0, 0), GRASS)
-	floor.Material = Enum.Material.Grass
-	buildFence(pen, index, width)
+	PenModels.styleGate(plot, level)
 	plot:SetAttribute("PenLevel", level)
+	plot:SetAttribute("PenLook", PenLooks.get(level).name)
 end
 
 ----------------------------------------------------------------------------------------------------------------
@@ -188,16 +156,20 @@ local function buildButton(plot: Model, index: number)
 	holder.CanQuery = false
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Price"
-	billboard.Size = UDim2.fromScale(10, 3.4)
+	billboard.Size = UDim2.fromScale(10, 4.6)
 	billboard.MaxDistance = 120
 	billboard.LightInfluence = 0
 	billboard.Parent = holder
-	textLabel(billboard, "Title", "BIGGER PEN", UDim2.fromScale(1, 0.5), UDim2.new())
-	local cost = textLabel(billboard, "Cost", "", UDim2.fromScale(1, 0.45), UDim2.fromScale(0, 0.52))
+	textLabel(billboard, "Title", "BIGGER PEN", UDim2.fromScale(1, 0.36), UDim2.new())
+	-- What the pen turns into (Config/PenLooks).
+	local look = textLabel(billboard, "Look", "", UDim2.fromScale(1, 0.28), UDim2.fromScale(0, 0.37))
+	look.TextColor3 = Color3.fromRGB(255, 222, 90)
+	local cost = textLabel(billboard, "Cost", "", UDim2.fromScale(1, 0.32), UDim2.fromScale(0, 0.67))
 	cost.TextColor3 = BUTTON_GREEN
 end
 
--- Shows the price of the next pen level on a plot's button, or that the pen is as big as it gets.
+-- Shows the next pen level on a plot's button, what that pen looks like and its price, or that the pen is as big as
+-- it gets.
 function PlotModels.setButton(plot: Model, level: number, cost: number?)
 	local button = plot:FindFirstChild("UpgradeButton")
 	if button == nil then
@@ -208,9 +180,13 @@ function PlotModels.setButton(plot: Model, level: number, cost: number?)
 	-- Each client shows the prompt only on its own plot, and not once the pen is as big as it gets.
 	plot:SetAttribute("Maxed", cost == nil)
 	if cost then
+		billboard.Title.Text = "BIGGER PEN"
+		billboard.Look.Text = `Next: {PenLooks.get(level + 1).name}`
 		billboard.Cost.Text = `${NumberFormat.abbreviate(cost)}  (level {level + 1})`
 		prompt.ObjectText = `${NumberFormat.abbreviate(cost)}`
 	else
+		billboard.Title.Text = "BIGGEST PEN"
+		billboard.Look.Text = PenLooks.get(level).name
 		billboard.Cost.Text = "Biggest size!"
 		prompt.ObjectText = ""
 	end
@@ -226,6 +202,7 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 	model:SetAttribute("Uid", entry.uid)
 	model:SetAttribute("EggKind", entry.kind)
 	model:SetAttribute("Rarity", entry.rarity)
+	model:SetAttribute("Kg", Weight.clean(entry.kg))
 	model:SetAttribute("PlacedAt", entry.placedAt)
 	model:SetAttribute("Bonus", entry.bonus)
 	model.Parent = parent
@@ -247,8 +224,9 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 		tuft.CanCollide = false
 	end
 
-	local spec = PlotModels.PEN_EGG
-	local egg = EggRig.build(entry.kind, spec)
+	local spec = PlotModels.penEggSize(entry.kg, entry.rarity)
+	-- A magma egg (Magma Rain) looks it in the pen too.
+	local egg = EggRig.build(entry.kind, spec, entry.variant)
 	-- The egg model lies with its top towards +X; stand it on end.
 	local root = egg.PrimaryPart :: BasePart
 	local move = base
@@ -292,6 +270,17 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 	local time = textLabel(bar, "Time", "", UDim2.fromScale(1, 1), UDim2.new())
 	time.ZIndex = 2
 	time.Font = Enum.Font.GothamBold
+
+	-- Open, once the egg is ready (decided: hatching is manual). Each device shows it only on its own player's ready
+	-- eggs (HatchController); the server checks again when it is used (PlotService).
+	local open = Instance.new("ProximityPrompt")
+	open.Name = "Open"
+	open.ActionText = "Open"
+	open.ObjectText = "Egg"
+	open.HoldDuration = 0
+	open.MaxActivationDistance = 14
+	open.RequiresLineOfSight = false
+	open.Parent = bed
 	return model
 end
 
@@ -312,19 +301,19 @@ function PlotModels.buildPlot(parent: Instance, index: number): Model
 		"Land",
 		Vector3.new(Plots.WIDTH, 0.4, Plots.DEPTH),
 		ground(index, Plots.WIDTH / 2, 0, -0.2),
-		ROUGH
+		Build.color(Build.GRASS)
 	)
-	land.Material = Enum.Material.Grass
+	land.Material = Enum.Material.Plastic
+	land.TopSurface = Enum.SurfaceType.Studs
 	model.PrimaryPart = land
-	PlotModels.sizePen(model, index, 1)
 
-	-- The owner's name over the gate.
+	-- The owner's name over the gate (each pen level restyles the posts and the board, and may dress them up).
 	for _, along in { -1, 1 } do
 		local post = newPart(
 			model,
 			"GatePost",
 			Vector3.new(1.6, 14, 1.6),
-			ground(index, 0, along * (Plots.GATE_HALF_WIDTH + 0.8), 7),
+			ground(index, 0, along * PenModels.GATE_POST_ALONG, 7),
 			WOOD
 		)
 		post.Material = Enum.Material.Wood
@@ -339,6 +328,7 @@ function PlotModels.buildPlot(parent: Instance, index: number): Model
 	sign.Material = Enum.Material.WoodPlanks
 	addSignGui(sign, Enum.NormalId.Left)
 	addSignGui(sign, Enum.NormalId.Right)
+	PlotModels.sizePen(model, index, 1)
 
 	buildButton(model, index)
 	PlotModels.setButton(model, 1, PetWorth.penUpgradeCost(1))

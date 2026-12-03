@@ -7,15 +7,19 @@
 local Controllers = script.Controllers
 
 local ORDER = {
+	"PerformanceController",
 	"EggController",
 	"InventoryController",
 	"EggToolController",
 	"RideController",
 	"RiderAnimationController",
 	"HudController",
+	"EventController",
 	"PetAnimationController",
 	"ObstacleController",
+	"MagmaRainController",
 	"DayNightController",
+	"WaterController",
 	"HatchController",
 	"PenController",
 	"MountController",
@@ -23,6 +27,7 @@ local ORDER = {
 	"OfflineController",
 	"LeaderboardController",
 	"StationController",
+	"IndexController",
 	"TrainingController",
 	"SettingsController",
 	"FlyController",

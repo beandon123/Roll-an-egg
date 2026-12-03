@@ -1,15 +1,21 @@
--- Builds each zone's stretch of runway and everything around it, in the blocky style of the eggs and pets. The
--- runway winds (Shared/Runway), and everything along it follows its bends. Each zone is also longer and wider than
--- the one before, so the banks step out at every gate:
---     Ground    the level runway, checkered in the zone's colours, blending into the next zone over its last rows
---     Banks     tall stepped cliffs up both sides, like a canyon: stone capped with the zone's grass (or sand, snow,
---               rock) hanging over the edges, with the zone's plants and rocks on the ledges (and, in the Jungle,
---               long vines trailing down the cliff faces). Gaps in them look out over a valley, with a low railing
---               across (the Ocean zone is a boardwalk over a reef instead, with rope railings along its edges)
+-- Builds each zone's stretch of runway and everything around it, in the chunky studded style of the owner's
+-- references (decided 23 Nov 2026). The runway winds (Shared/Runway), and everything along it follows its bends.
+-- Each zone is also longer and wider than the one before, so the banks step out at every gate:
+--     Ground    the level runway: studded plastic checkered in the zone's two colours, in 20-stud squares, blending
+--               into the next zone's colours over its last rows
+--     Banks     blocky cliffs up both sides, in sections of their own shape: here terraces climbing away in steps,
+--               there one tall cliff, there a low wall in front of a high one, so the walls never look the same for
+--               long. Each step is studded blocks checkered in the zone's two colours, capped with its grass (or snow,
+--               sand, rock) hanging over the edge, with the zone's plants and rocks on the ledges. Gaps in the banks
+--               drop away into a deep chasm, with nothing across them (decided 25 Nov 2026: the railings are gone,
+--               so anyone can fall off and die)
+--     Dressing  what makes each zone its own (Map/ZoneDressing): frozen ponds, grass patches, vines strung across
+--               the Jungle, the Ocean's walls of water, the Volcano's glowing cracks, the Prehistoric zone's footprints
 --     Backdrop  big blocky hills, mesas, mountains or volcanoes in the distance
 --     Gate      an arch over the start of the zone with its name and the stamina its eggs need
 --     Repeats   the last zone again past the end of the runway, which never ends (Shared/Runway)
--- Nothing here affects play: eggs and obstacles are worked out from Shared/Runway and Shared/Obstacles.
+-- Nothing here affects play: eggs and obstacles are worked out from Shared/Runway and Shared/Obstacles. Invisible
+-- walls along the banks keep leaps off them; the gaps are open.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,11 +25,16 @@ local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
 local Zones = require(Shared.Config.Zones)
 
+local Along = require(script.Parent.Along)
 local Build = require(script.Parent.Build)
 local ObstacleModels = require(script.Parent.ObstacleModels)
+local Props = require(script.Parent.Props)
+local ZoneDressing = require(script.Parent.ZoneDressing)
 
-local block, ball, column = Build.block, Build.ball, Build.column
-local shade, vary, between, pick = Build.shade, Build.vary, Build.between, Build.pick
+local block, column = Build.block, Build.column
+local shade, vary, between = Build.shade, Build.vary, Build.between
+local edgeFrame, segmentLength, piecesOf = Along.edgeFrame, Along.segmentLength, Along.pieces
+local SEGMENT, LONG_SEGMENT = Along.SEGMENT, Along.LONG_SEGMENT
 
 type Rgb = Build.Rgb
 type Random = Build.Random
@@ -32,43 +43,62 @@ local M = Enum.Material
 
 local TILE = 20
 local SLAB = 4
--- Where a zone's banks begin: the runway's edge plus a kerb (the gate's posts stand just beyond it).
-local function edgeOf(zoneId: number): number
-	return Runway.zoneWidth(zoneId) / 2 + 1
-end
 
 -- How much further out from the centre line a zone's backdrop stands than the first zone's does.
 local function spreadOf(zoneId: number): number
 	return (Runway.zoneWidth(zoneId) - Runway.START_WIDTH) / 2
 end
 
--- The Ocean's railing: how tall its posts stand, the heights of its ropes, and the invisible wall behind it.
-local RAILING_HEIGHT = 7
-local ROPE_HEIGHTS = { 2.4, 4.2, 6 }
-local SEA_WALL_HEIGHT = 40
+export type Prop = Props.Prop
 
-export type Prop = { kind: string, weight: number, size: number? }
+-- A kind of flat patch lying on a zone's ground (Map/ZoneDressing): about one for every `per` square studs of
+-- runway, each a few overlapping pieces from `size[1]` to `size[2]` studs across.
+export type Patch = {
+	name: string,
+	color: Rgb,
+	per: number,
+	size: { number },
+	material: Enum.Material?,
+	transparency: number?,
+	reflectance: number?,
+	studs: boolean?,
+}
 
 export type Palette = {
+	-- The ground's two checkered colours.
 	ground: { Rgb },
-	groundMaterial: Enum.Material,
 	kerb: Rgb,
-	cliff: Rgb,
-	cliffMaterial: Enum.Material,
-	-- Optional stripes across the cliff faces (desert sandstone).
-	bands: { Rgb }?,
+	-- The cliffs' two checkered colours.
+	cliff: { Rgb },
+	-- The grass (or snow, sand, rock) on top of each step, and how thick it is.
 	top: Rgb,
-	topMaterial: Enum.Material,
+	cap: number?,
+	-- How tall the cliffs are, as a multiple of the Forest's.
+	wallScale: number,
+	-- As tall as any step may stand, if the zone needs it lower (the Ocean's, under its water).
+	maxTop: number?,
+	-- Bits of something else showing in the cliff faces (dirt in the snow, fossils in the Prehistoric rock).
+	inlays: { colors: { Rgb }, chance: number, bones: boolean? }?,
+	-- Grass hanging down the cliff faces from the steps' tops (not where nothing grows).
+	hanging: boolean,
 	backdrop: Rgb,
 	backdropTop: Rgb?,
 	props: { Prop },
-	-- The Ocean zone's sea, in place of banks.
+	-- Flat patches on the ground.
+	patches: { Patch }?,
+	-- The Ocean's old boardwalk over a reef, in place of banks: shelved (decided 23 Nov 2026: the Ocean is
+	-- underwater now), but no palette sets it any more.
 	sea: boolean?,
-	-- Lava rivers along the Volcano's banks, lava falling down its cliffs, and lava glowing through cracks in its
+	-- Under the sea: walls of water at both ends, a water surface overhead, light rippling on the seabed and bubbles
+	-- rising (the client tints the light blue in here; Shared/ZoneMoods).
+	underwater: boolean?,
+	-- Lava falling down the Volcano's cliffs, lava rivers along its ledges, and lava glowing through cracks in its
 	-- ground.
 	lava: boolean?,
-	-- Vines trailing down the cliff faces (the Jungle).
+	-- Vines trailing down the cliff faces and strung across the runway between them (the Jungle).
 	vines: boolean?,
+	-- Great footprints across the ground (the Prehistoric zone).
+	footprints: boolean?,
 	-- How crowded the ledges are with props, as a multiple of the usual (the dense Jungle's are packed).
 	density: number?,
 	-- The backdrop: tall flat-topped mesas (the Desert) rather than hills; and how likely each hill is to be a
@@ -77,16 +107,20 @@ export type Palette = {
 	volcanoes: number?,
 }
 
+-- Every zone's look, after the owner's references (decided 23 Nov 2026): bright studded ground checkered in two
+-- close colours, and cliffs of big studded blocks checkered the same way under thick studded caps.
 local PALETTES: { Palette } = {
-	{ -- Forest: pale stone cliffs under thick grass, like the cliffs round the hub
-		ground = { { 104, 178, 76 }, { 90, 162, 66 } },
-		groundMaterial = M.Grass,
+	{ -- Forest: pale stone cliffs under bright grass, like the cliffs round the hub
+		ground = { { 98, 176, 70 }, { 86, 160, 60 } },
 		kerb = { 150, 120, 84 },
-		cliff = { 182, 186, 178 },
-		cliffMaterial = M.Slate,
-		top = { 104, 188, 72 },
-		topMaterial = M.Grass,
+		cliff = { { 184, 186, 180 }, { 170, 172, 166 } },
+		top = { 66, 166, 52 },
+		wallScale = 1,
+		hanging = true,
 		backdrop = { 70, 132, 70 },
+		patches = {
+			{ name = "Clover", color = { 76, 150, 54 }, per = 5000, size = { 6, 14 }, studs = true },
+		},
 		props = {
 			{ kind = "Oak", weight = 5, size = 3.2 },
 			{ kind = "ForestPine", weight = 3, size = 4 },
@@ -96,17 +130,18 @@ local PALETTES: { Palette } = {
 			{ kind = "Flowers", weight = 4, size = 4 },
 		},
 	},
-	{ -- Desert
-		ground = { { 236, 210, 146 }, { 224, 194, 128 } },
-		groundMaterial = M.Sand,
+	{ -- Desert: sandstone cliffs under drifts of sand
+		ground = { { 236, 208, 146 }, { 224, 194, 130 } },
 		kerb = { 196, 136, 84 },
-		cliff = { 206, 148, 92 },
-		cliffMaterial = M.Sandstone,
-		bands = { { 214, 156, 98 }, { 194, 132, 82 }, { 226, 174, 114 } },
-		top = { 236, 210, 150 },
-		topMaterial = M.Sand,
+		cliff = { { 216, 154, 98 }, { 198, 136, 84 } },
+		top = { 238, 212, 152 },
+		wallScale = 1.1,
+		hanging = false,
 		backdrop = { 210, 140, 86 },
 		mesas = true,
+		patches = {
+			{ name = "Drift", color = { 244, 222, 166 }, per = 6000, size = { 8, 18 }, studs = true },
+		},
 		props = {
 			{ kind = "Cactus", weight = 5, size = 2.6 },
 			{ kind = "Sandstone", weight = 3, size = 5 },
@@ -115,403 +150,139 @@ local PALETTES: { Palette } = {
 			{ kind = "Tumbleweed", weight = 2, size = 2.2 },
 		},
 	},
-	{ -- Snow
-		ground = { { 244, 248, 254 }, { 214, 228, 246 } },
-		groundMaterial = M.Snow,
-		kerb = { 140, 178, 214 },
-		cliff = { 132, 152, 176 },
-		cliffMaterial = M.Slate,
-		top = { 246, 250, 255 },
-		topMaterial = M.Snow,
-		backdrop = { 150, 168, 196 },
+	{ -- Snow, like the owner's reference: white ground with frozen ponds, icy blue cliffs under deep snow, snowy
+		-- pines and great ice crystals
+		ground = { { 226, 234, 244 }, { 206, 220, 238 } },
+		kerb = { 150, 192, 228 },
+		cliff = { { 150, 196, 232 }, { 126, 176, 220 } },
+		top = { 236, 242, 250 },
+		cap = 3,
+		wallScale = 1.15,
+		hanging = false,
+		inlays = { colors = { { 104, 76, 58 }, { 88, 64, 50 } }, chance = 0.08 },
+		backdrop = { 160, 184, 214 },
 		backdropTop = { 248, 250, 255 },
+		patches = {
+			{
+				name = "Pond",
+				color = { 150, 208, 240 },
+				per = 4000,
+				size = { 8, 20 },
+				material = M.SmoothPlastic,
+				reflectance = 0.25,
+			},
+		},
 		props = {
 			{ kind = "Pine", weight = 7, size = 4 },
-			{ kind = "IceBoulder", weight = 2, size = 4.5 },
-			{ kind = "IceCrystal", weight = 2, size = 3 },
+			{ kind = "IceCrystals", weight = 4, size = 4 },
 			{ kind = "Snowdrift", weight = 2, size = 6 },
-			{ kind = "Snowman", weight = 1, size = 2.8 },
+			{ kind = "IceCrystal", weight = 2, size = 3 },
 		},
 	},
-	{ -- Jungle: dark mossy rock under lush leafy grass, vines trailing down the cliffs, the banks crowded with trees,
-		-- bamboo, giant leaves and flowers
-		ground = { { 62, 130, 52 }, { 50, 114, 44 } },
-		groundMaterial = M.LeafyGrass,
-		kerb = { 92, 104, 74 },
-		cliff = { 72, 94, 64 },
-		cliffMaterial = M.Slate,
-		top = { 62, 150, 56 },
-		topMaterial = M.LeafyGrass,
-		backdrop = { 44, 104, 54 },
+	{ -- Jungle, like the owner's reference: a sandy floor patched with grass, brown earth cliffs under thick bright
+		-- grass and blocky trees, vines strung across the runway
+		ground = { { 224, 194, 136 }, { 210, 180, 122 } },
+		kerb = { 122, 88, 56 },
+		cliff = { { 154, 104, 62 }, { 134, 88, 52 } },
+		top = { 86, 178, 58 },
+		cap = 3,
+		wallScale = 1.25,
+		hanging = true,
+		inlays = { colors = { { 116, 78, 46 }, { 170, 120, 76 } }, chance = 0.08 },
+		backdrop = { 52, 120, 60 },
 		vines = true,
-		density = 1.9,
+		density = 1.4,
+		patches = {
+			{ name = "Grass", color = { 90, 170, 58 }, per = 2500, size = { 6, 16 }, studs = true },
+		},
 		props = {
-			{ kind = "JungleTree", weight = 6, size = 3.6 },
-			{ kind = "GiantLeaves", weight = 4, size = 3.6 },
-			{ kind = "Bamboo", weight = 3, size = 3 },
+			{ kind = "VoxelTree", weight = 7, size = 3.6 },
+			{ kind = "GiantLeaves", weight = 3, size = 3.6 },
 			{ kind = "Palm", weight = 2, size = 4 },
-			{ kind = "Fern", weight = 2, size = 4 },
-			{ kind = "TropicalFlowers", weight = 4, size = 4 },
+			{ kind = "Fern", weight = 3, size = 4 },
+			{ kind = "TropicalFlowers", weight = 3, size = 4 },
+			{ kind = "PurpleRocks", weight = 1, size = 4 },
 		},
 	},
-	{ -- Ocean: a boardwalk over a reef
-		ground = { { 184, 140, 94 }, { 166, 124, 82 } },
-		groundMaterial = M.WoodPlanks,
-		kerb = { 120, 86, 56 },
-		cliff = { 220, 206, 160 },
-		cliffMaterial = M.Sand,
-		top = { 232, 220, 176 },
-		topMaterial = M.Sand,
-		backdrop = { 96, 150, 120 },
-		sea = true,
+	{ -- Ocean, like the owner's reference: under the sea, a pale blue seabed with light rippling over it between
+		-- blue rock cliffs, through a wall of water at each end
+		ground = { { 112, 182, 210 }, { 100, 170, 200 } },
+		kerb = { 70, 120, 150 },
+		cliff = { { 74, 114, 152 }, { 62, 100, 138 } },
+		top = { 92, 156, 168 },
+		wallScale = 1.35,
+		hanging = false,
+		backdrop = { 60, 96, 130 },
+		underwater = true,
+		-- Under the water's surface (Shared/ZoneMoods.WATER_TOP, 170).
+		maxTop = 160,
+		density = 0.7,
 		props = {
 			{ kind = "Coral", weight = 5, size = 4.5 },
-			{ kind = "SeaRock", weight = 4, size = 7 },
-			{ kind = "Islet", weight = 3, size = 8 },
-			{ kind = "Buoy", weight = 2, size = 1.4 },
+			{ kind = "KelpBed", weight = 4, size = 3.4 },
+			{ kind = "SeaRock", weight = 3, size = 5 },
+			-- Sea stones where the giant clams were (decided 25 Nov 2026: "i dont like the clams").
+			{ kind = "SeaBoulders", weight = 2, size = 3.6 },
 		},
 	},
-	{ -- Volcano
-		ground = { { 82, 66, 66 }, { 62, 52, 56 } },
-		groundMaterial = M.Basalt,
+	{ -- Volcano, like the owner's reference: dark ground split by glowing cracks, dark cliffs with lava pouring down
+		-- them, trees of glowing orange leaves and smoke rising
+		ground = { { 50, 48, 56 }, { 42, 40, 48 } },
+		kerb = { 96, 46, 34 },
+		cliff = { { 60, 56, 66 }, { 50, 47, 56 } },
+		top = { 40, 38, 44 },
+		wallScale = 1.5,
+		hanging = false,
 		lava = true,
-		kerb = { 110, 46, 30 },
-		cliff = { 56, 50, 56 },
-		cliffMaterial = M.Basalt,
-		top = { 84, 76, 80 },
-		topMaterial = M.CrackedLava,
-		backdrop = { 60, 50, 54 },
+		backdrop = { 60, 52, 58 },
 		volcanoes = 1,
 		props = {
-			{ kind = "Basalt", weight = 4, size = 4.5 },
-			{ kind = "MagmaRock", weight = 3, size = 4 },
-			{ kind = "ObsidianSpikes", weight = 3, size = 3.2 },
-			{ kind = "LavaPool", weight = 2, size = 6 },
+			{ kind = "FlameTree", weight = 5, size = 4.6 },
+			{ kind = "DeadTree", weight = 3, size = 3.8 },
+			{ kind = "Basalt", weight = 2, size = 4.5 },
+			{ kind = "MagmaRock", weight = 2, size = 4 },
+			{ kind = "SmokeVent", weight = 2, size = 3 },
 		},
 	},
-	{ -- Prehistoric: grey stone under deep teal-green grass
-		ground = { { 132, 156, 82 }, { 118, 142, 72 } },
-		groundMaterial = M.Grass,
+	{ -- Prehistoric: everything big. Towering cliffs of warm stone with fossils in them, giant ferns and trees,
+		-- great footprints across the ground
+		ground = { { 116, 150, 66 }, { 102, 134, 56 } },
 		kerb = { 120, 92, 62 },
-		cliff = { 160, 164, 156 },
-		cliffMaterial = M.Slate,
-		top = { 62, 160, 120 },
-		topMaterial = M.Grass,
+		cliff = { { 180, 142, 106 }, { 160, 124, 92 } },
+		top = { 74, 154, 62 },
+		cap = 3,
+		wallScale = 1.7,
+		hanging = true,
+		inlays = { colors = { { 236, 226, 202 } }, chance = 0.1, bones = true },
 		backdrop = { 84, 112, 70 },
-		volcanoes = 0.3,
+		volcanoes = 0.4,
+		footprints = true,
+		patches = {
+			{ name = "Dirt", color = { 150, 122, 82 }, per = 7000, size = { 10, 24 }, studs = true },
+		},
 		props = {
-			{ kind = "Fern", weight = 5, size = 4 },
-			{ kind = "Cycad", weight = 4, size = 4 },
-			{ kind = "MossyBoulder", weight = 2, size = 4.5 },
-			{ kind = "Ribcage", weight = 1, size = 6 },
-			{ kind = "TreeFern", weight = 3, size = 3 },
+			{ kind = "Araucaria", weight = 4, size = 4 },
+			{ kind = "TreeFern", weight = 4, size = 3.4 },
+			{ kind = "Cycad", weight = 3, size = 4.5 },
+			{ kind = "GiantRock", weight = 2, size = 6 },
+			{ kind = "Bones", weight = 0.5, size = 7 },
+			{ kind = "Fern", weight = 3, size = 5 },
 		},
 	},
 }
 
-----------------------------------------------------------------------------------------------------------------
--- Scenery pieces that are not runway obstacles
-
-local extras: { [string]: (model: Model, base: CFrame, size: number, random: Random) -> () } = {}
-
-extras.ForestPine = function(model, base, size, random)
-	ObstacleModels.pine(model, base, size, random, 6, false)
-end
-
-extras.Flowers = function(model, base, size, random)
-	local colors = { { 250, 220, 60 }, { 250, 120, 160 }, { 250, 250, 250 }, { 160, 120, 250 } }
-	for _ = 1, 9 do
-		local x, z = (random() - 0.5) * size * 2, (random() - 0.5) * size * 2
-		block(model, Vector3.new(0.25, 1.2, 0.25), base * CFrame.new(x, 0.6, z), { 70, 140, 60 }, { collide = false })
-		block(
-			model,
-			Vector3.new(0.8, 0.5, 0.8),
-			base * CFrame.new(x, 1.35, z),
-			pick(random, colors),
-			{ collide = false }
-		)
-	end
-end
-
--- Bright tropical flowers among broad leaves: bromeliads' red and orange spikes, orchids in pink and purple.
-extras.TropicalFlowers = function(model, base, size, random)
-	local colors = { { 236, 60, 70 }, { 250, 140, 40 }, { 240, 110, 200 }, { 170, 90, 230 }, { 250, 220, 70 } }
-	for _ = 1, 7 do
-		local x, z = (random() - 0.5) * size * 2, (random() - 0.5) * size * 2
-		local tall = between(random, 1.2, 2.6)
-		block(
-			model,
-			Vector3.new(1.8, 0.25, 0.7),
-			base * CFrame.new(x, 0.4, z) * CFrame.Angles(0, random() * math.pi, 0.5),
-			{ 52, 138, 56 },
-			{ collide = false }
-		)
-		block(
-			model,
-			Vector3.new(0.3, tall, 0.3),
-			base * CFrame.new(x, tall / 2, z),
-			{ 70, 140, 60 },
-			{ collide = false }
-		)
-		block(
-			model,
-			Vector3.new(0.6, 1, 0.6),
-			base * CFrame.new(x, tall + 0.4, z) * CFrame.Angles(0, random() * math.pi, 0),
-			pick(random, colors),
-			{ collide = false }
-		)
-	end
-end
-
-local function palm(model: Model, base: CFrame, size: number, random: Random)
-	local trunk = { 150, 112, 70 }
-	local height = size * between(random, 3.5, 4.5)
-	local lean = between(random, -0.25, 0.25)
-	local top = base
-	for index = 1, 6 do
-		local piece = height / 6
-		top = top * CFrame.Angles(0, 0, lean / 6) * CFrame.new(0, piece / 2, 0)
-		block(model, Vector3.new(1.2, piece, 1.2), top, shade(trunk, (index % 2) * 0.08), { material = M.Wood })
-		top = top * CFrame.new(0, piece / 2, 0)
-	end
-	local leaf = vary(random, { 70, 156, 60 }, 0.06)
-	for index = 1, 7 do
-		local angle = index / 7 * math.pi * 2
-		local length = size * between(random, 1.4, 1.8)
-		block(
-			model,
-			Vector3.new(1.6, 0.3, length),
-			top * CFrame.Angles(0, angle, 0) * CFrame.Angles(-0.35, 0, 0) * CFrame.new(0, 0, -length / 2),
-			shade(leaf, (index % 2) * 0.06),
-			{ material = M.Grass, collide = false }
-		)
-	end
-	for index = 1, 3 do
-		ball(
-			model,
-			0.9,
-			(top * CFrame.Angles(0, index * 2.1, 0) * CFrame.new(0, -0.6, -0.7)).Position,
-			{ 110, 74, 40 },
-			{
-				collide = false,
-			}
-		)
-	end
-end
-extras.Palm = palm
-
-extras.IceCrystal = function(model, base, size, random)
-	for _ = 1, 4 do
-		local height = size * between(random, 1.5, 3)
-		block(
-			model,
-			Vector3.new(size * 0.6, height, size * 0.6),
-			base
-				* CFrame.new((random() - 0.5) * size, height * 0.4, (random() - 0.5) * size)
-				* CFrame.Angles((random() - 0.5) * 0.6, random() * 3, (random() - 0.5) * 0.6),
-			vary(random, { 160, 220, 250 }, 0.06),
-			{ material = M.Ice, transparency = 0.2, reflectance = 0.15 }
-		)
-	end
-end
-
--- How far the sea's surface is above the seabed, where sea scenery stands.
-local SEA_DEPTH = 5.5
-
-extras.Islet = function(model, base, size, random)
-	-- A sandy island rising out of the water, with a palm.
-	local sand = { 232, 218, 170 }
-	local top = SEA_DEPTH + 2.5
-	block(model, Vector3.new(size * 2, top, size * 1.6), base * CFrame.new(0, top / 2, 0), sand, { material = M.Sand })
-	block(model, Vector3.new(size * 1.4, 1.6, size * 1.1), base * CFrame.new(0, top + 0.8, 0), shade(sand, 0.05), {
-		material = M.Sand,
-	})
-	palm(model, base * CFrame.new(size * 0.2, top + 1.6, 0), 4, random)
-	block(
-		model,
-		Vector3.new(2.4, 1.6, 1.6),
-		base * CFrame.new(-size * 0.45, top + 1.2, size * 0.2),
-		{ 150, 150, 140 },
-		{
-			material = M.Slate,
-		}
-	)
-end
-
-extras.Lighthouse = function(model, base, size, _random)
-	local rock = { 110, 112, 118 }
-	block(model, Vector3.new(size * 3, SEA_DEPTH + 4, size * 2.6), base * CFrame.new(0, (SEA_DEPTH + 4) / 2, 0), rock, {
-		material = M.Slate,
-	})
-	local y = SEA_DEPTH + 4
-	for index = 0, 5 do
-		local color = if index % 2 == 0 then { 245, 245, 245 } else { 214, 52, 52 }
-		column(model, size * (1.6 - index * 0.1), 5, base * CFrame.new(0, y, 0), color)
-		y += 5
-	end
-	column(model, size * 1.5, 1, base * CFrame.new(0, y, 0), { 60, 60, 66 })
-	local lamp = column(model, size * 0.9, 3, base * CFrame.new(0, y + 1, 0), { 255, 236, 150 }, { material = M.Neon })
-	ObstacleModels.glow(lamp, { 255, 236, 160 }, 40, 2)
-	column(model, size * 1.3, 1.6, base * CFrame.new(0, y + 4, 0), { 214, 52, 52 })
-end
-
-extras.Buoy = function(model, base, size, random)
-	base = base * CFrame.new(0, SEA_DEPTH, 0)
-	local color = pick(random, { { 220, 50, 50 }, { 250, 200, 40 } })
-	column(model, size * 1.6, 2.2, base * CFrame.new(0, -1, 0), color)
-	column(model, size * 1.2, 0.5, base * CFrame.new(0, 1.2, 0), { 250, 250, 250 })
-	column(model, size * 0.5, 2.6, base * CFrame.new(0, 1.7, 0), color, { collide = false })
-	ball(
-		model,
-		size * 0.7,
-		(base * CFrame.new(0, 4.6, 0)).Position,
-		{ 255, 240, 160 },
-		{ material = M.Neon, collide = false }
-	)
-end
-
-extras.Cycad = function(model, base, size, random)
-	local trunk = { 120, 94, 60 }
-	local height = size * between(random, 1.2, 2.2)
-	block(model, Vector3.new(2.2, height, 2.2), base * CFrame.new(0, height / 2, 0), trunk, { material = M.Wood })
-	for y = 0.4, height - 0.4, 0.9 do
-		block(
-			model,
-			Vector3.new(2.5, 0.3, 2.5),
-			base * CFrame.new(0, y, 0) * CFrame.Angles(0, y, 0),
-			shade(trunk, -0.1),
-			{
-				collide = false,
-			}
-		)
-	end
-	ObstacleModels.fern(model, base * CFrame.new(0, height, 0), size * 1.3, random, 9)
-end
-
-extras.TreeFern = function(model, base, size, random)
-	local height = size * between(random, 4, 6)
-	block(
-		model,
-		Vector3.new(1.3, height, 1.3),
-		base * CFrame.new(0, height / 2, 0),
-		{ 96, 70, 46 },
-		{ material = M.Wood }
-	)
-	ObstacleModels.fern(model, base * CFrame.new(0, height, 0), size * 2.2, random, 10)
-end
-
-local function buildProp(parent: Instance, kind: string, base: CFrame, size: number, random: Random)
-	local model = Build.model(parent, kind)
-	local extra = extras[kind]
-	if extra then
-		extra(model, base, size, random)
-	else
-		ObstacleModels.build(model, kind, base, size, size * 0.9, random())
-	end
-end
-
-local function pickProp(random: Random, props: { Prop }): Prop
-	local total = 0
-	for _, prop in props do
-		total += prop.weight
-	end
-	local target = random() * total
-	for _, prop in props do
-		target -= prop.weight
-		if target < 0 then
-			return prop
-		end
-	end
-	return props[#props]
-end
-
-----------------------------------------------------------------------------------------------------------------
--- Following the runway
-
--- The runway winds (Shared/Runway), so the banks are built in short segments, each turned to run along it. Things
--- further from the runway, or low and plain, use segments twice as long: nobody can tell the difference.
-local SEGMENT = 12
-local LONG_SEGMENT = 24
--- How much longer than it needs to be each segment is, so neighbouring segments always meet.
-local SEGMENT_OVERLAP = 1
-
--- A frame on the edge of a zone's runway on one side (side = -1 or 1) at `z`, turned to run along the runway: its x
--- axis points straight across the runway, its z axis along it, and it sits at the height of the runway. `side * d`
--- along its x axis is `d` studs out from the edge, away from the runway. (The zone's own width, even at its very end,
--- where the next, wider zone begins.)
-local function edgeFrame(zoneId: number, z: number, side: number): CFrame
-	local x = Runway.worldX(side * Runway.zoneWidth(zoneId) / 2, z)
-	return CFrame.new(x, Runway.BASE_Y, z) * CFrame.Angles(0, Runway.heading(z), 0)
-end
-
--- How long a segment of the bank covering `length` studs of runway at `z` must be, `reach` studs out from the edge:
--- longer where the runway is turning, so the outside of a bend has no notches.
-local function segmentLength(z: number, length: number, reach: number): number
-	local turn = math.abs(Runway.heading(z + length / 2) - Runway.heading(z - length / 2))
-	return length / math.cos(Runway.heading(z)) + SEGMENT_OVERLAP + reach * turn
-end
-
--- A smooth bump between -1 and 1 along the runway, so bank heights rise and fall gently from segment to segment.
-local function wave(z: number, phase: number): number
-	return 0.65 * math.sin(z / 70 + phase) + 0.35 * math.sin(z / 29 + phase * 1.7)
-end
-
--- A height rounded to whole steps of `step` studs, for a blocky look.
-local function steps(height: number, step: number): number
-	return math.max(step, math.floor(height / step + 0.5) * step)
-end
-
-----------------------------------------------------------------------------------------------------------------
--- Gaps in the banks
-
--- The stretches of one side of a zone (side = -1 or 1) with no gap in its bank, as { from z, to z }. Gaps
--- (Shared/Runway.wallGaps) look out over the valley below; a low railing across each one keeps everyone on the runway,
--- and an egg steered into it bounces off, as off a bank.
-local function stretchesOf(zoneId: number, side: number): { { number } }
-	local startZ = Runway.zoneStartZ(zoneId)
-	local list = {}
-	local from = startZ
-	for _, gap in Runway.wallGaps(zoneId) do
-		if gap.side == side then
-			table.insert(list, { from, gap.startZ })
-			from = gap.endZ
-		end
-	end
-	table.insert(list, { from, startZ + Runway.zoneLength(zoneId) })
-	return list
-end
-
--- The gaps on one side of a zone, as { from z, to z }.
-local function gapsOf(zoneId: number, side: number): { { number } }
-	local list = {}
-	for _, gap in Runway.wallGaps(zoneId) do
-		if gap.side == side then
-			table.insert(list, { gap.startZ, gap.endZ })
-		end
-	end
-	return list
-end
-
--- Splits each stretch into pieces no longer than `size`: { centre z, length }.
-local function piecesOf(stretches: { { number } }, size: number): { { number } }
-	local pieces = {}
-	for _, stretch in stretches do
-		local z = stretch[1]
-		while z < stretch[2] - 0.01 do
-			local length = math.min(size, stretch[2] - z)
-			table.insert(pieces, { z + length / 2, length })
-			z += length
-		end
-	end
-	return pieces
-end
+-- Studded plastic: the top face only, or every face but the bottom.
+local STUDDED = { material = M.Plastic, studs = true }
+local STUDDED_ALL = { material = M.Plastic, studs = true, studSides = true }
 
 ----------------------------------------------------------------------------------------------------------------
 -- Ground
 
--- The checkered ground reaches one tile further than the runway is wide (half a tile past each edge, under the
--- banks), so no gap shows where a bend moves the banks across a row of tiles.
-
+-- Each row of the checkerboard is one slab of the zone's first colour, reaching one tile further than the runway is
+-- wide (half a tile past each edge, under the banks, so no gap shows where a bend moves the banks across a row),
+-- with thin squares of its second colour laid on every other tile. Each row is centred on the runway where it is,
+-- so the checks follow the bends. Where a row reaches a gap in the banks it stops at the runway's edge on that side,
+-- and so does its square there: nothing juts out over the drop to stand on (decided 25 Nov 2026: no railings).
 local function buildGround(folder: Instance, zoneId: number, palette: Palette, nextPalette: Palette?, random: Random)
 	local ground = Instance.new("Folder")
 	ground.Name = "Ground"
@@ -520,60 +291,77 @@ local function buildGround(folder: Instance, zoneId: number, palette: Palette, n
 	local rows = Runway.zoneLength(zoneId) // TILE
 	local width = Runway.zoneWidth(zoneId)
 	local columns = width // TILE + 1
+	local gaps = { [-1] = Along.gaps(zoneId, -1), [1] = Along.gaps(zoneId, 1) }
+	-- Whether the stretch from z0 to z1 reaches a gap on one side.
+	local function atGap(side: number, z0: number, z1: number): boolean
+		for _, gap in gaps[side] do
+			if gap[1] < z1 and gap[2] > z0 then
+				return true
+			end
+		end
+		return false
+	end
 	for row = 0, rows - 1 do
 		-- The last few rows blend into the next zone's colours.
 		local blend = if nextPalette then math.clamp((row - (rows - 5)) / 5, 0, 1) else 0
-		local z = startZ + TILE * (row + 0.5)
-		-- Each row of tiles is centred on the runway where it is, so the checks follow the bends.
-		local middle = Runway.centerX(z)
-		for col = 0, columns - 1 do
-			local tone = palette.ground[(row + col) % 2 + 1]
+		local function tone(index: number): Rgb
+			local rgb = palette.ground[index]
 			if nextPalette and blend > 0 then
-				tone = Build.mix(tone, nextPalette.ground[(row + col) % 2 + 1], blend)
+				rgb = Build.mix(rgb, nextPalette.ground[index], blend)
 			end
-			block(
-				ground,
-				Vector3.new(TILE, SLAB, TILE),
-				CFrame.new(middle + TILE * (col - (columns - 1) / 2), Runway.BASE_Y - SLAB / 2, z),
-				vary(random, tone, 0.015),
-				{
-					material = if blend > 0.5 and nextPalette
-						then nextPalette.groundMaterial
-						else palette.groundMaterial,
-				}
-			)
+			return vary(random, rgb, 0.012)
+		end
+		local z = startZ + TILE * (row + 0.5)
+		local frame = CFrame.new(Runway.centerX(z), Runway.BASE_Y, z)
+		-- How far the row reaches past the edge on each side: half a tile, or nothing at a gap.
+		local past = {
+			[-1] = if atGap(-1, z - TILE / 2, z + TILE / 2) then 0 else TILE / 2,
+			[1] = if atGap(1, z - TILE / 2, z + TILE / 2) then 0 else TILE / 2,
+		}
+		block(
+			ground,
+			Vector3.new(width + past[-1] + past[1], SLAB, TILE),
+			frame * CFrame.new((past[1] - past[-1]) / 2, -SLAB / 2, 0),
+			tone(1),
+			STUDDED
+		).Name =
+			"Row"
+		for col = 0, columns - 1 do
+			if (row + col) % 2 == 1 then
+				local x = TILE * (col - (columns - 1) / 2)
+				local size = TILE
+				-- The square on the edge, at a gap, stops at the edge.
+				local side = if col == 0 then -1 elseif col == columns - 1 then 1 else 0
+				if side ~= 0 and past[side] == 0 then
+					size = TILE / 2
+					x -= side * TILE / 4
+				end
+				block(
+					ground,
+					Vector3.new(size, 0.1, TILE),
+					frame * CFrame.new(x, 0.05, 0),
+					tone(2),
+					{ material = M.Plastic, studs = true, collide = false }
+				).Name =
+					"Square"
+			end
 		end
 	end
 
-	-- A kerb along each edge, all the way down.
+	-- A kerb along each edge, beside the banks (none across the gaps, which drop away from the edge).
 	for _, side in { -1, 1 } do
-		for _, piece in piecesOf({ { startZ, startZ + Runway.zoneLength(zoneId) } }, LONG_SEGMENT) do
+		for _, piece in piecesOf(Along.stretches(zoneId, side), LONG_SEGMENT) do
 			local z, length = piece[1], piece[2]
 			block(
 				ground,
 				Vector3.new(2.4, 1, segmentLength(z, length, 2)),
 				edgeFrame(zoneId, z, side) * CFrame.new(side * 1, 0.5, 0),
 				palette.kerb,
-				{ material = M.Concrete }
+				STUDDED
 			).Name = if side
 					> 0
 				then "KerbLeft"
 				else "KerbRight"
-		end
-	end
-
-	-- The volcano's ground glows through cracks.
-	if palette.lava then
-		for _ = 1, math.round(40 * Runway.zoneLength(zoneId) / 600) do
-			local z = startZ + random() * Runway.zoneLength(zoneId)
-			block(
-				ground,
-				Vector3.new(between(random, 3, 9), 0.1, 0.35),
-				CFrame.new(Runway.worldX((random() - 0.5) * (width - 6), z), Runway.BASE_Y + 0.03, z)
-					* CFrame.Angles(0, random() * math.pi, 0),
-				{ 255, 110, 30 },
-				{ material = M.Neon, collide = false }
-			)
 		end
 	end
 end
@@ -581,19 +369,147 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Banks
 
--- How thick the grass (or sand, snow, rock) on top of each step is, how far it hangs out over the face towards the
--- runway, and how far below the runway each step is buried so no gap shows at its foot.
-local CAP = 2
+-- How far the grass (or snow, sand, rock) on top of each step hangs out over its face, and how far below the runway
+-- each step is buried so no gap shows at its foot.
 local OVERHANG = 0.8
 local BURY = 6
+-- How high the invisible wall along the banks reaches: well above where a leap can carry anyone.
+local EDGE_WALL_HEIGHT = 70
+-- Near a gate no step stands taller than this, so the gate's sign (GATE_HEIGHT, 10 studs tall) passes clear over
+-- the banks: within GATE_CLEAR_START studs after the zone's start and GATE_CLEAR_END before its end (where the next
+-- zone's wider gate stands).
+local GATE_CLEAR_TOP = 110
+local GATE_CLEAR_START = 48
+local GATE_CLEAR_END = 32
+-- About how tall each block of a cliff face beside the runway is.
+local FACE_BLOCK = 18
 
 -- A ledge along the bank where a prop can stand: `from` to `to` studs out from the runway's edge, at height `y`
 -- (world), at `z`, on step `step` (1 is nearest the runway).
-type Top = { from: number, to: number, y: number, z: number, step: number }
+type Top = ZoneDressing.Top
 
--- One step of a bank: a block of stone from `inner` to `inner + width` studs out from the edge, up to `top` above the
--- runway, with a cap of the zone's top material hanging a little over its face. Returns the stone.
-local function buildStep(
+-- One step of a bank: `inner` to `inner + width` studs out from the runway's edge, its top `top` studs above the
+-- runway.
+type Tier = ZoneDressing.Tier
+-- A stretch of bank with one shape: its steps, from the runway out.
+type Section = ZoneDressing.Section
+
+-- A height rounded to whole steps of `step` studs, for a blocky look.
+local function steps(height: number, step: number): number
+	return math.max(step, math.floor(height / step + 0.5) * step)
+end
+
+-- The shape of one section of bank: four or five steps climbing away from the runway, big and towering like the
+-- owner's references (decided 24 Nov 2026: taller, with more layers and varying heights). Nearly half are terraces of
+-- tall steps; some are one great cliff with lower steps behind it; the rest a lower wall in front of a towering
+-- cliff; and in a third of them one step further back leaps up higher still. `scale` makes the zone's cliffs taller
+-- or lower; `maxTop`, if given, is as tall as any step may stand (the Ocean's, under its water).
+local function profile(random: Random, scale: number, nearGate: boolean, maxTop: number?): { Tier }
+	local count = if random() < 0.55 then 4 else 5
+	local roll = random()
+	local first
+	local rises = {}
+	if roll < 0.45 then
+		first = between(random, 44, 58)
+		for index = 2, count do
+			rises[index] = between(random, 14, 26)
+		end
+	elseif roll < 0.75 then
+		first = between(random, 62, 78)
+		for index = 2, count do
+			rises[index] = between(random, 8, 18)
+		end
+	else
+		first = between(random, 34, 44)
+		rises[2] = between(random, 34, 50)
+		for index = 3, count do
+			rises[index] = between(random, 12, 24)
+		end
+	end
+	if random() < 0.35 then
+		local index = 2 + math.floor(random() * (count - 1))
+		rises[index] += between(random, 12, 24)
+	end
+	local tops = { steps(first * scale, 2) }
+	for index = 2, count do
+		tops[index] = tops[index - 1] + steps(rises[index] * scale, 2)
+	end
+	-- Near a gate (or under the Ocean's water) the back step comes down, and every step in front of it stands lower
+	-- still.
+	local cap = if nearGate then GATE_CLEAR_TOP else (maxTop or math.huge)
+	tops[count] = math.min(tops[count], cap)
+	for index = count - 1, 1, -1 do
+		tops[index] = math.min(tops[index], tops[index + 1] - 6)
+	end
+	local tiers: { Tier } = {}
+	local inner = 2
+	for index = 1, count do
+		local width = if index == 1
+			then steps(between(random, 10, 22), 2)
+			elseif index == count then steps(between(random, 30, 46), 2)
+			else steps(between(random, 10, 20), 2)
+		table.insert(tiers, { inner = inner, width = width, top = tops[index] })
+		inner += width
+	end
+	return tiers
+end
+
+-- How much one block of a step stands above or below the rest of its step, now and then, for a broken, blocky
+-- skyline: the front step's blocks only ever rise.
+local BUMPS = { -4, 0, 0, 0, 4 }
+local FRONT_BUMPS = { 0, 0, 0, 0, 0, 0, 4, 4, 8 }
+
+-- Cuts one side's banks (between its gaps) into sections of 48 to 112 studs, each with a shape of its own.
+local function sectionsOf(zoneId: number, side: number, palette: Palette, random: Random): { Section }
+	local startZ = Runway.zoneStartZ(zoneId)
+	local endZ = startZ + Runway.zoneLength(zoneId)
+	local list: { Section } = {}
+	for _, stretch in Along.stretches(zoneId, side) do
+		local z = stretch[1]
+		while z < stretch[2] - 0.01 do
+			local to = math.min(z + steps(between(random, 48, 112), SEGMENT), stretch[2])
+			if stretch[2] - to < SEGMENT * 2 then
+				to = stretch[2]
+			end
+			local nearGate = z < startZ + GATE_CLEAR_START or to > endZ - GATE_CLEAR_END
+			table.insert(list, {
+				from = z,
+				to = to,
+				tiers = profile(random, palette.wallScale, nearGate, palette.maxTop),
+				river = random() < 0.45,
+			})
+			z = to
+		end
+	end
+	return list
+end
+
+-- A block of cliff from `inner` to `inner + width` studs out from the edge, from `bottom` to `top` studs above the
+-- runway.
+local function cliffBlock(
+	folder: Instance,
+	frame: CFrame,
+	side: number,
+	length: number,
+	inner: number,
+	width: number,
+	bottom: number,
+	top: number,
+	rgb: Rgb
+): BasePart
+	local part = block(
+		folder,
+		Vector3.new(width, top - bottom, length),
+		frame * CFrame.new(side * (inner + width / 2), (top + bottom) / 2, 0),
+		rgb,
+		STUDDED_ALL
+	)
+	part.Name = "Cliff"
+	return part
+end
+
+-- The grass (or snow, sand, rock) on top of a step, hanging a little over its face towards the runway.
+local function capBlock(
 	folder: Instance,
 	frame: CFrame,
 	side: number,
@@ -601,238 +517,343 @@ local function buildStep(
 	inner: number,
 	width: number,
 	top: number,
-	face: Build.Rgb,
 	palette: Palette,
 	random: Random
 ): BasePart
-	local x = side * (inner + width / 2)
-	local stone = block(
+	local thickness = palette.cap or 2
+	local part = block(
 		folder,
-		Vector3.new(width, top - CAP + BURY, length),
-		frame * CFrame.new(x, (top - CAP - BURY) / 2, 0),
-		face,
-		{ material = palette.cliffMaterial }
+		Vector3.new(width + OVERHANG, thickness, length + 0.2),
+		frame * CFrame.new(side * (inner + width / 2) - side * OVERHANG / 2, top - thickness / 2, 0),
+		vary(random, palette.top, 0.025),
+		STUDDED
 	)
-	block(
-		folder,
-		Vector3.new(width + OVERHANG, CAP, length + 0.2),
-		frame * CFrame.new(x - side * OVERHANG / 2, top - CAP / 2, 0),
-		vary(random, palette.top, 0.03),
-		{ material = palette.topMaterial }
-	)
-	return stone
+	part.Name = "Cap"
+	return part
 end
 
--- Tall stepped cliffs up one side of the runway (side = -1 or 1), like a canyon: three steps of stone, each capped
--- with the zone's grass (or sand, snow, rock), now and then hanging down the face. They follow the runway's bends and
--- stop at the gaps. Returns the steps' tops, for the props.
-local function buildCliffs(folder: Instance, zoneId: number, palette: Palette, side: number, random: Random): { Top }
-	local phase = random() * 10
-	local tops: { Top } = {}
-	-- Each step's width and height at `z`, rising and falling a little along the runway. The wall beside the runway
-	-- stands 46 to 54 studs high, towering over anyone riding even the biggest egg; the step behind it climbs 28 to 36
-	-- studs more, and the back step 38 to 50 more again.
-	local function layoutAt(z: number)
-		local w1 = 12 + 4 * wave(z, phase + 3)
-		local w2 = 14 + 4 * wave(z, phase + 5)
-		local h1 = steps(50 + 4 * wave(z, phase), 2)
-		local h2 = h1 + steps(32 + 4 * wave(z, phase + 1), 2)
-		local h3 = h2 + steps(44 + 6 * wave(z, phase + 2), 2)
-		return {
-			{ inner = 2, width = w1, top = h1 },
-			{ inner = 2 + w1, width = w2, top = h2 },
-			{ inner = 2 + w1 + w2, width = 34, top = h3 },
-		}
+-- Something showing in a cliff face: a lump of earth or rock, or a fossil bone.
+local function inlay(
+	folder: Instance,
+	frame: CFrame,
+	side: number,
+	length: number,
+	top: number,
+	palette: Palette,
+	random: Random
+)
+	local spec = palette.inlays
+	if spec == nil or random() > spec.chance then
+		return
 	end
-	-- The back step, out of reach, in long segments.
-	for _, piece in piecesOf(stretchesOf(zoneId, side), LONG_SEGMENT) do
-		local z, length = piece[1], piece[2]
-		local spec = layoutAt(z)[3]
-		local segment = segmentLength(z, length, spec.inner + spec.width)
-		local face = vary(random, shade(palette.cliff, -0.07), 0.04)
-		buildStep(
+	local color = Build.pick(random, spec.colors)
+	local along = (random() - 0.5) * (length - 6)
+	local y = between(random, 3, math.max(4, top - 6))
+	local face = frame * CFrame.new(side * 1.85, y, along)
+	if spec.bones then
+		-- A long bone with a knob at each end, lying in the rock.
+		local long = between(random, 8, 14)
+		local turn = CFrame.Angles((random() - 0.5) * 1.2, 0, 0)
+		block(folder, Vector3.new(0.6, 1.6, long), face * turn, color, { collide = false })
+		for _, endAt in { -1, 1 } do
+			block(
+				folder,
+				Vector3.new(0.7, 2.8, 2.4),
+				face * turn * CFrame.new(0, 0, endAt * long / 2),
+				shade(color, -0.04),
+				{ collide = false }
+			)
+		end
+	else
+		block(
 			folder,
-			edgeFrame(zoneId, z, side),
-			side,
-			segment,
-			spec.inner,
-			spec.width,
-			spec.top,
+			Vector3.new(0.6, between(random, 3, 6), between(random, 4, 9)),
 			face,
-			palette,
-			random
+			color,
+			{ material = M.Plastic, studSides = true, collide = false }
 		)
-		table.insert(tops, {
-			from = spec.inner,
-			to = spec.inner + spec.width,
-			y = Runway.BASE_Y + spec.top,
-			z = z,
-			step = 3,
-		})
 	end
-	-- The two steps beside the runway.
-	for index, piece in piecesOf(stretchesOf(zoneId, side), SEGMENT) do
-		local z, length = piece[1], piece[2]
-		local frame = edgeFrame(zoneId, z, side)
-		local layout = layoutAt(z)
-		local h1 = layout[1].top
-		for step = 1, 2 do
-			local spec = layout[step]
+end
+
+-- Lava pouring down a cliff face from its top to the runway's kerb, stepping out a little as it falls, glowing.
+local function lavaFall(folder: Instance, frame: CFrame, side: number, inner: number, top: number, random: Random)
+	local along = (random() - 0.5) * 6
+	local width = between(random, 3, 5)
+	local y = top
+	local out = inner - 0.3
+	while y > 0.5 do
+		local drop = math.min(y, between(random, 7, 13))
+		block(
+			folder,
+			Vector3.new(0.6, drop + 0.2, width),
+			frame * CFrame.new(side * out, y - drop / 2, along),
+			if random() < 0.5 then { 255, 132, 32 } else { 255, 170, 52 },
+			{ material = M.Neon, collide = false }
+		).Name =
+			"LavaFall"
+		y -= drop
+		along += (random() - 0.5) * 2
+		out -= 0.15
+	end
+	-- A glowing pool where it lands, on the kerb.
+	block(
+		folder,
+		Vector3.new(2.6, 0.3, width + 2),
+		frame * CFrame.new(side * 1, 1.05, along),
+		{ 255, 150, 40 },
+		{ material = M.Neon, collide = false }
+	)
+end
+
+-- Grass hanging down a step's face from its top, `drop` studs at most.
+local function hangingTuft(
+	folder: Instance,
+	frame: CFrame,
+	side: number,
+	inner: number,
+	top: number,
+	drop: number,
+	length: number,
+	palette: Palette,
+	random: Random
+)
+	local thickness = palette.cap or 2
+	local fall = math.min(between(random, 3, 10), drop)
+	if fall <= 1 then
+		return
+	end
+	local width = between(random, 3, math.min(7, length - 1))
+	block(
+		folder,
+		Vector3.new(0.6, fall, width),
+		frame
+			* CFrame.new(
+				side * (inner - OVERHANG + 0.2),
+				top - thickness - fall / 2 + 0.2,
+				(random() - 0.5) * (length - width)
+			),
+		shade(palette.top, -0.1),
+		{ material = M.Plastic, collide = false }
+	).Name =
+		"Hanging"
+end
+
+-- Long vines trailing down a step's face from its top, a leaf every couple of studs.
+local function faceVine(
+	folder: Instance,
+	frame: CFrame,
+	side: number,
+	inner: number,
+	top: number,
+	drop: number,
+	length: number,
+	palette: Palette,
+	random: Random
+)
+	local fall = between(random, 0.35, 0.85) * (drop - 2)
+	if fall < 2 then
+		return
+	end
+	local along = (random() - 0.5) * (length - 1)
+	local start = frame * CFrame.new(side * (inner - OVERHANG + 0.1), top - (palette.cap or 2), along)
+	block(
+		folder,
+		Vector3.new(0.9, fall, 0.9),
+		start * CFrame.new(0, -fall / 2, 0),
+		vary(random, { 46, 112, 48 }, 0.08),
+		{ collide = false }
+	).Name =
+		"Vine"
+	local y = -1.5
+	while y > -fall + 0.5 do
+		block(
+			folder,
+			Vector3.new(0.6, 1.8, 1.6),
+			start * CFrame.new(-side * 0.2, y, 0) * CFrame.Angles(0.4, 0, 0),
+			vary(random, { 58, 146, 58 }, 0.1),
+			{ collide = false }
+		)
+		y -= between(random, 2, 3.2)
+	end
+end
+
+-- The banks up one side of the runway (side = -1 or 1), section by section: four or five steps of studded blocks
+-- checkered in the zone's two colours (the face beside the runway built of big blocks stacked one above another, so it
+-- is checkered up and along), each capped with the zone's grass (or snow, sand, rock), each block now and then a step
+-- higher or lower than its neighbours. Returns the steps' tops, for the props.
+local function buildBanks(
+	folder: Instance,
+	zoneId: number,
+	palette: Palette,
+	side: number,
+	sections: { Section },
+	random: Random
+): { Top }
+	local tops: { Top } = {}
+	local blockIndex = 0
+	local backColumn = 0
+	local thickness = palette.cap or 2
+	for _, section in sections do
+		local tiers = section.tiers
+		local count = #tiers
+		-- The back step, out of reach, in long segments.
+		for _, piece in piecesOf({ { section.from, section.to } }, LONG_SEGMENT) do
+			backColumn += 1
+			local z, length = piece[1], piece[2]
+			local spec = tiers[count]
+			local top = math.max(spec.top + Build.pick(random, BUMPS), tiers[count - 1].top + 8)
 			local segment = segmentLength(z, length, spec.inner + spec.width)
-			local face = vary(random, shade(palette.cliff, -0.035 * (step - 1)), 0.04)
-			if palette.bands and step == 1 then
-				-- Sandstone stripes across the first step, a few studs each.
-				local y = -BURY
-				local band = index % #palette.bands
-				local x = side * (spec.inner + spec.width / 2)
-				while y < spec.top - CAP - 0.5 do
-					local left = spec.top - CAP - y
-					local height = 5 + (band % 2) * 2
-					if left - height < 3 then
-						-- The last stripe under the cap takes up what is left, rather than leave a thin sliver.
-						height = left
-					end
-					block(
-						folder,
-						Vector3.new(spec.width, height, segment),
-						frame * CFrame.new(x, y + height / 2, 0),
-						palette.bands[band % #palette.bands + 1],
-						{ material = palette.cliffMaterial }
-					)
-					y += height
-					band += 1
-				end
-				block(
-					folder,
-					Vector3.new(spec.width + OVERHANG, CAP, segment + 0.2),
-					frame * CFrame.new(x - side * OVERHANG / 2, spec.top - CAP / 2, 0),
-					vary(random, palette.top, 0.03),
-					{ material = palette.topMaterial }
-				)
-			else
-				buildStep(folder, frame, side, segment, spec.inner, spec.width, spec.top, face, palette, random)
-			end
+			local frame = edgeFrame(zoneId, z, side)
+			cliffBlock(
+				folder,
+				frame,
+				side,
+				segment,
+				spec.inner,
+				spec.width,
+				-BURY,
+				top - thickness,
+				vary(random, palette.cliff[(backColumn + count) % 2 + 1], 0.02)
+			)
+			capBlock(folder, frame, side, segment, spec.inner, spec.width, top, palette, random)
+			table.insert(
+				tops,
+				{ from = spec.inner, to = spec.inner + spec.width, y = Runway.BASE_Y + top, z = z, step = 3 }
+			)
+		end
+		-- The steps in front of it, in short segments.
+		for _, piece in piecesOf({ { section.from, section.to } }, SEGMENT) do
+			blockIndex += 1
+			local z, length = piece[1], piece[2]
+			local frame = edgeFrame(zoneId, z, side)
+			local front = tiers[1].top + Build.pick(random, FRONT_BUMPS)
+			local riverWidth = if palette.lava and section.river then math.min(5, tiers[1].width - 4) else 0
 
-			-- Now and then the grass hangs down the face towards the runway.
-			if not palette.lava and random() < 0.3 then
-				local drop =
-					math.min(between(random, 2, 6), spec.top - (if step == 1 then 0 else layout[step - 1].top) - 3)
-				if drop > 1 then
-					local width = between(random, 2, math.min(5, length - 1))
-					block(
-						folder,
-						Vector3.new(0.6, drop, width),
-						frame
-							* CFrame.new(
-								side * (spec.inner - OVERHANG + 0.2),
-								spec.top - CAP - drop / 2 + 0.2,
-								(random() - 0.5) * (length - width)
-							),
-						shade(palette.top, -0.12),
-						{ material = palette.topMaterial, collide = false }
-					).Name =
-						"Hanging"
-				end
-			end
-
-			if palette.vines then
-				-- Long vines trailing down the face, a leaf every couple of studs.
-				local below = if step == 1 then 0 else layout[step - 1].top
-				for _ = 1, 2 do
-					if random() < 0.55 then
-						local drop = between(random, 0.35, 0.85) * (spec.top - below - 2)
-						local along = (random() - 0.5) * (length - 1)
-						local top = frame * CFrame.new(side * (spec.inner - OVERHANG + 0.1), spec.top - CAP, along)
-						block(
-							folder,
-							Vector3.new(0.4, drop, 0.4),
-							top * CFrame.new(0, -drop / 2, 0),
-							vary(random, { 46, 112, 48 }, 0.08),
-							{ material = M.Grass, collide = false }
-						).Name =
-							"Vine"
-						local y = -1.5
-						while y > -drop + 0.5 do
-							block(
-								folder,
-								Vector3.new(0.3, 0.9, 0.8),
-								top * CFrame.new(-side * 0.2, y, 0) * CFrame.Angles(0.4, 0, 0),
-								vary(random, { 58, 146, 58 }, 0.1),
-								{ material = M.Grass, collide = false }
-							)
-							y -= between(random, 2, 3.2)
-						end
-					end
-				end
-			end
-
-			if palette.lava and step == 1 then
-				-- A lava river along the top of the first step, set into the rock.
-				block(
+			-- The front step: big blocks stacked one above another, about FACE_BLOCK studs tall each, checkered up
+			-- and along like the references' cliffs.
+			local spec = tiers[1]
+			local segment = segmentLength(z, length, spec.inner + spec.width)
+			local rows = math.max(2, math.round((front - thickness) / FACE_BLOCK))
+			local bottom = -BURY
+			for row = 1, rows do
+				local rowTop = if row == rows then front - thickness else steps((front - thickness) * row / rows, 2)
+				cliffBlock(
 					folder,
-					Vector3.new(4, 0.4, segment),
-					frame * CFrame.new(side * (spec.inner + spec.width * 0.62), spec.top - 0.1, 0),
-					{ 255, 110, 26 },
-					{ material = M.Neon, collide = false }
+					frame,
+					side,
+					segment,
+					spec.inner,
+					spec.width,
+					bottom,
+					rowTop,
+					palette.cliff[(blockIndex + row) % 2 + 1]
 				)
-			elseif palette.lava and step == 2 and random() < 0.3 then
-				-- Lava pouring down the face of the second step into the river below.
-				block(
-					folder,
-					Vector3.new(0.6, spec.top - h1, between(random, 3, 6)),
-					frame * CFrame.new(side * (spec.inner - 0.25), (spec.top + h1) / 2, 0),
-					{ 255, 130, 30 },
-					{ material = M.Neon, collide = false }
-				)
+				bottom = rowTop
 			end
+			capBlock(folder, frame, side, segment, spec.inner, spec.width, front, palette, random)
+			inlay(folder, frame, side, length, front - thickness, palette, random)
 			table.insert(tops, {
-				from = spec.inner + (if palette.lava and step == 1 then spec.width * 0.62 + 3 else 0),
-				to = spec.inner + spec.width,
-				y = Runway.BASE_Y + spec.top,
+				from = spec.inner,
+				to = spec.inner + (if riverWidth > 0 then spec.width * 0.6 - riverWidth / 2 - 1 else spec.width),
+				y = Runway.BASE_Y + front,
 				z = z,
-				step = step,
+				step = 1,
 			})
+
+			-- What hangs down the front face, or pours down it.
+			if palette.hanging and random() < 0.22 then
+				hangingTuft(folder, frame, side, spec.inner, front, front - 3, length, palette, random)
+			end
+			if palette.vines and random() < 0.4 then
+				faceVine(folder, frame, side, spec.inner, front, front, length, palette, random)
+			end
+			if palette.lava then
+				if random() < 0.1 then
+					lavaFall(folder, frame, side, spec.inner, front - thickness, random)
+				end
+				if riverWidth > 0 then
+					-- A lava river along the top of the front step, set into the rock.
+					block(
+						folder,
+						Vector3.new(riverWidth, 0.4, segment),
+						frame * CFrame.new(side * (spec.inner + spec.width * 0.6), front + 0.1, 0),
+						{ 255, 112, 28 },
+						{ material = M.Neon, collide = false }
+					).Name =
+						"LavaRiver"
+				end
+			end
+
+			-- The steps between it and the back step, each set back behind the one before, a little higher or lower
+			-- block by block (but always above the one in front).
+			local below = front
+			for index = 2, count - 1 do
+				local layer = tiers[index]
+				local top = math.max(layer.top + Build.pick(random, BUMPS), below + 4)
+				local segmentHere = segmentLength(z, length, layer.inner + layer.width)
+				cliffBlock(
+					folder,
+					frame,
+					side,
+					segmentHere,
+					layer.inner,
+					layer.width,
+					-BURY,
+					top - thickness,
+					-- The other colour from the block in front of it, below where it shows above it.
+					palette.cliff[(blockIndex + rows + index - 1) % 2 + 1]
+				)
+				capBlock(folder, frame, side, segmentHere, layer.inner, layer.width, top, palette, random)
+				if palette.hanging and random() < 0.16 then
+					hangingTuft(folder, frame, side, layer.inner, top, top - below - 3, length, palette, random)
+				end
+				if palette.vines and random() < 0.25 then
+					faceVine(folder, frame, side, layer.inner, top, top - below, length, palette, random)
+				end
+				table.insert(tops, {
+					from = layer.inner,
+					to = layer.inner + layer.width,
+					y = Runway.BASE_Y + top,
+					z = z,
+					step = 2,
+				})
+				below = top
+			end
 		end
 	end
 	return tops
 end
 
--- The low railing across a gap in the banks (wooden posts and two rails), and an invisible wall above it, so
--- nobody leaves the runway there; the view opens out over the valley below.
-local function buildRailing(folder: Instance, zoneId: number, palette: Palette, side: number, from: number, to: number)
-	local wood = shade(palette.kerb, -0.1)
-	for _, piece in piecesOf({ { from, to } }, LONG_SEGMENT) do
+-- An invisible wall along the edge of the runway beside the banks ("EdgeWall", far above where a leap can carry
+-- anyone), so no leap lands on them. The gaps are open (decided 25 Nov 2026: the railings and the invisible walls
+-- across them are gone, so anyone can fall off).
+local function buildEdgeWalls(folder: Instance, zoneId: number, side: number)
+	for _, piece in piecesOf(Along.stretches(zoneId, side), LONG_SEGMENT) do
 		local z, length = piece[1], piece[2]
-		local frame = edgeFrame(zoneId, z, side)
-		local segment = segmentLength(z, length, 2)
-		for _, height in { 1.6, 3 } do
-			block(
-				folder,
-				Vector3.new(0.5, 0.5, segment),
-				frame * CFrame.new(side * 1.2, height, 0),
-				palette.kerb,
-				{ material = M.Wood, collide = false }
-			).Name =
-				"Rail"
-		end
 		block(
 			folder,
-			Vector3.new(0.9, 3.8, 0.9),
-			frame * CFrame.new(side * 1.2, 1.9, -length / 2 + 0.6),
-			wood,
-			{ material = M.Wood }
+			Vector3.new(1, EDGE_WALL_HEIGHT, segmentLength(z, length, 2)),
+			edgeFrame(zoneId, z, side) * CFrame.new(side * 1.2, EDGE_WALL_HEIGHT / 2, 0),
+			{ 255, 255, 255 },
+			{ transparency = 1 }
 		).Name =
-			"Post"
-		block(folder, Vector3.new(1, 30, segment), frame * CFrame.new(side * 1.2, 15, 0), { 255, 255, 255 }, {
-			transparency = 1,
-		}).Name =
-			"GapWall"
+			"EdgeWall"
 	end
 end
 
--- What lies beyond a gap: a grassy ledge at the runway's height, then big steps down into a valley, so the gap
--- looks out over open country. Returns the ledges, for the props.
-local function buildVista(
+-- What lies beyond a gap (decided 25 Nov 2026: no railing; anyone who goes over falls to their death): a sheer cliff
+-- straight down from the runway's edge into a deep chasm, its floor stepping down away from the runway, far deeper
+-- than anyone can fall and live (Tuning.FALL_KILL_DEPTH below the runway), and a rock wall closing it off under the
+-- banks at each end. Returns the chasm's floors, for the props.
+local CHASM = {
+	{ inner = 0, width = 40, top = -84 },
+	{ inner = 40, width = 50, top = -100 },
+	{ inner = 90, width = 70, top = -116 },
+}
+local CHASM_BOTTOM = -150
+-- How far under the runway the cliff below its edge reaches in.
+local CHASM_LIP = 8
+local function buildChasm(
 	folder: Instance,
 	zoneId: number,
 	palette: Palette,
@@ -842,50 +863,72 @@ local function buildVista(
 	random: Random
 ): { Top }
 	local tops: { Top } = {}
-	local layout = {
-		{ inner = 2, width = 8, top = 0 },
-		{ inner = 10, width = 18, top = -8 },
-		{ inner = 28, width = 22, top = -18 },
-		{ inner = 50, width = 90, top = -30 },
-	}
-	-- A little past the gap at each end, under the banks beside it, so its sides are closed.
-	for _, piece in piecesOf({ { from - 4, to + 4 } }, LONG_SEGMENT) do
+	local thickness = palette.cap or 2
+	for _, piece in piecesOf({ { from, to } }, LONG_SEGMENT) do
 		local z, length = piece[1], piece[2]
 		local frame = edgeFrame(zoneId, z, side)
-		for step, spec in layout do
+		-- The cliff under the runway's edge, straight down to the floor of the chasm.
+		cliffBlock(
+			folder,
+			frame,
+			side,
+			segmentLength(z, length, 0),
+			-CHASM_LIP,
+			CHASM_LIP,
+			CHASM_BOTTOM,
+			-SLAB,
+			shade(palette.cliff[1], -0.12)
+		).Name =
+			"ChasmFace"
+		for step, spec in CHASM do
 			local segment = segmentLength(z, length, spec.inner + spec.width)
-			local bottom = -40
-			local x = side * (spec.inner + spec.width / 2)
-			block(
+			cliffBlock(
 				folder,
-				Vector3.new(spec.width, spec.top - CAP - bottom, segment),
-				frame * CFrame.new(x, (spec.top - CAP + bottom) / 2, 0),
-				vary(random, shade(palette.cliff, -0.06 * step), 0.03),
-				{ material = palette.cliffMaterial }
+				frame,
+				side,
+				segment,
+				spec.inner,
+				spec.width,
+				CHASM_BOTTOM,
+				spec.top - thickness,
+				shade(palette.cliff[step % 2 + 1], -0.1 - 0.05 * step)
 			)
-			block(
-				folder,
-				Vector3.new(spec.width + OVERHANG, CAP, segment + 0.2),
-				frame * CFrame.new(x - side * OVERHANG / 2, spec.top - CAP / 2, 0),
-				shade(palette.top, -0.03 * step),
-				{ material = palette.topMaterial }
-			)
-			if z > from and z < to and step > 1 then
-				table.insert(tops, {
-					from = spec.inner,
-					to = spec.inner + spec.width,
-					y = Runway.BASE_Y + spec.top,
-					z = z,
-					step = math.min(step - 1, 3),
-				})
-			end
+			capBlock(folder, frame, side, segment, spec.inner, spec.width, spec.top, palette, random).Name =
+				"ChasmFloor"
+			table.insert(tops, {
+				from = spec.inner,
+				to = spec.inner + spec.width,
+				y = Runway.BASE_Y + spec.top,
+				z = z,
+				step = step,
+			})
 		end
+	end
+	-- A rock wall across each end, under the bank beside the gap.
+	local reach = CHASM[#CHASM].inner + CHASM[#CHASM].width
+	for _, ends in { { from, -1 }, { to, 1 } } do
+		cliffBlock(
+			folder,
+			edgeFrame(zoneId, ends[1], side) * CFrame.new(0, 0, ends[2] * 6),
+			side,
+			12,
+			-CHASM_LIP,
+			reach + CHASM_LIP,
+			CHASM_BOTTOM,
+			-BURY,
+			shade(palette.cliff[2], -0.15)
+		).Name =
+			"ChasmEnd"
 	end
 	return tops
 end
 
--- A boardwalk's edges: posts and ropes (open at the gaps), and an invisible wall the whole way so nobody walks off
--- into the sea, over a reef that follows the boardwalk's bends.
+-- Shelved (decided 23 Nov 2026: the Ocean is underwater now, like the owner's reference): the Ocean's old
+-- boardwalk's edges, for a palette with `sea`. Posts and ropes (open at the gaps), and an invisible wall the whole way
+-- so nobody walks off into the sea, over a reef that follows the boardwalk's bends.
+local RAILING_HEIGHT = 7
+local ROPE_HEIGHTS = { 2.4, 4.2, 6 }
+local SEA_WALL_HEIGHT = 40
 local function buildSea(folder: Instance, zoneId: number, palette: Palette, side: number, random: Random): { Top }
 	local startZ = Runway.zoneStartZ(zoneId)
 	local length = Runway.zoneLength(zoneId)
@@ -901,7 +944,7 @@ local function buildSea(folder: Instance, zoneId: number, palette: Palette, side
 			folder,
 			Vector3.new(outer, 4, segment),
 			frame * CFrame.new(side * outer / 2, seabedY - 2 - Runway.BASE_Y, 0),
-			palette.cliff,
+			palette.cliff[1],
 			{ material = M.Sand }
 		)
 		block(
@@ -930,7 +973,7 @@ local function buildSea(folder: Instance, zoneId: number, palette: Palette, side
 		})
 	end
 	-- Posts with ropes between them, open where the bank has a gap.
-	for _, piece in piecesOf(stretchesOf(zoneId, side), SEGMENT) do
+	for _, piece in piecesOf(Along.stretches(zoneId, side), SEGMENT) do
 		local z, span = piece[1], piece[2]
 		local frame = edgeFrame(zoneId, z, side)
 		for _, height in ROPE_HEIGHTS do
@@ -953,7 +996,7 @@ local function buildSea(folder: Instance, zoneId: number, palette: Palette, side
 	-- A lighthouse on a rock off one side.
 	if side > 0 then
 		local z = startZ + length / 2 + 90
-		buildProp(
+		Props.build(
 			folder,
 			"Lighthouse",
 			edgeFrame(zoneId, z, side) * CFrame.new(side * 90, seabedY - Runway.BASE_Y, 0),
@@ -977,6 +1020,10 @@ local function buildSea(folder: Instance, zoneId: number, palette: Palette, side
 	return tops
 end
 
+-- How much bigger the props on the banks are than their palettes say, to suit the towering cliffs (decided 24 Nov
+-- 2026: the zones should look "big", like the references).
+local PROP_SCALE = 1.6
+
 local function dressBanks(
 	folder: Instance,
 	zoneId: number,
@@ -989,18 +1036,18 @@ local function dressBanks(
 	props.Name = "Props"
 	props.Parent = folder
 	-- How likely each step is to get a prop.
-	local chance = { 0.45, 0.32, 0.2 }
+	local chance = { 0.4, 0.32, 0.22 }
 	local density = palette.density or 1
 	for _, top in tops do
 		if random() < math.min(0.95, chance[top.step] * density) then
-			local prop = pickProp(random, palette.props)
-			local size = (prop.size or 3) * between(random, 0.85, 1.2)
+			local prop = Props.pick(random, palette.props)
+			local size = (prop.size or 3) * PROP_SCALE * math.sqrt(palette.wallScale) * between(random, 0.8, 1.3)
 			local margin = math.min(size + 1, (top.to - top.from) / 2)
 			local out = between(random, top.from + margin, top.to - margin)
 			local z = top.z + (random() - 0.5) * 6
 			local turn = CFrame.Angles(0, (random() - 0.5) * 0.8, 0)
 			local base = edgeFrame(zoneId, z, side) * CFrame.new(side * out, top.y - Runway.BASE_Y, 0) * turn
-			buildProp(props, prop.kind, base, size, random)
+			Props.build(props, prop.kind, base, size, random)
 		end
 	end
 end
@@ -1017,7 +1064,7 @@ local function buildBackdrop(folder: Instance, zoneId: number, palette: Palette,
 		local z = startZ + random() * 60
 		while z < startZ + Runway.zoneLength(zoneId) do
 			local width = between(random, 70, 140)
-			local x = Runway.centerX(z) + side * (between(random, 210, 330) + spreadOf(zoneId))
+			local x = Runway.centerX(z) + side * (between(random, 230, 350) + spreadOf(zoneId))
 			local y = Runway.BASE_Y - 10
 			local layers = if palette.mesas then 2 else 4
 			local size = width
@@ -1034,7 +1081,7 @@ local function buildBackdrop(folder: Instance, zoneId: number, palette: Palette,
 					Vector3.new(size, height, size * between(random, 0.7, 1)),
 					CFrame.new(x, y + height / 2, z) * CFrame.Angles(0, (random() - 0.5) * 0.3, 0),
 					color,
-					{ material = if palette.backdropTop and layer == layers then M.Snow else palette.cliffMaterial }
+					STUDDED
 				)
 				y += height
 				size *= if palette.mesas then 0.85 else 0.66
@@ -1107,15 +1154,16 @@ local function staminaRange(zone): (number, number)
 	return low, high
 end
 
--- High enough that the arch stands well clear of the banks either side of it (their first step is up to 54 studs).
-local GATE_HEIGHT = 66
+-- High enough that the arch stands well clear of the banks either side of it (near a gate no step stands taller than
+-- GATE_CLEAR_TOP).
+local GATE_HEIGHT = 120
 
 local function buildGate(folder: Instance, zoneId: number)
 	local zone = Zones.List[zoneId]
 	local accent = zone.accent
 	local startZ = Runway.zoneStartZ(zoneId)
-	local edge = edgeOf(zoneId)
 	local width = Runway.zoneWidth(zoneId)
+	local edge = width / 2 + 1
 	for _, side in { -1, 1 } do
 		local post = block(
 			folder,
@@ -1165,7 +1213,7 @@ Scenery.PALETTES = PALETTES
 
 -- Builds one scenery prop (a tree, bush, rock, flowers...) standing at `base`, about `size` studs across. Any kind
 -- from the zones' palettes, or any runway obstacle.
-Scenery.buildProp = buildProp
+Scenery.buildProp = Props.build
 
 function Scenery.buildZone(map: Instance, zoneId: number)
 	local zone = Zones.List[zoneId]
@@ -1181,20 +1229,24 @@ function Scenery.buildZone(map: Instance, zoneId: number)
 	local banks = Instance.new("Folder")
 	banks.Name = "Banks"
 	banks.Parent = folder
+	local sections: { [number]: { Section } } = {}
 	for _, side in { -1, 1 } do
-		local tops = if palette.sea
-			then buildSea(banks, zoneId, palette, side, random)
-			else buildCliffs(banks, zoneId, palette, side, random)
-		if not palette.sea then
-			for _, gap in gapsOf(zoneId, side) do
-				buildRailing(banks, zoneId, palette, side, gap[1], gap[2])
-				for _, top in buildVista(banks, zoneId, palette, side, gap[1], gap[2], random) do
+		local tops
+		if palette.sea then
+			tops = buildSea(banks, zoneId, palette, side, random)
+		else
+			sections[side] = sectionsOf(zoneId, side, palette, random)
+			tops = buildBanks(banks, zoneId, palette, side, sections[side], random)
+			buildEdgeWalls(banks, zoneId, side)
+			for _, gap in Along.gaps(zoneId, side) do
+				for _, top in buildChasm(banks, zoneId, palette, side, gap[1], gap[2], random) do
 					table.insert(tops, top)
 				end
 			end
 		end
 		dressBanks(banks, zoneId, palette, tops, side, random)
 	end
+	ZoneDressing.dress(folder, zoneId, palette, sections, random)
 	buildBackdrop(folder, zoneId, palette, random)
 	return folder
 end

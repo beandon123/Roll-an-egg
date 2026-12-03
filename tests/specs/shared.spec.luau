@@ -13,6 +13,7 @@ return function(harness)
 	local RiderPose = harness.load("src/shared/RiderPose")
 	local Runway = harness.load("src/shared/Runway")
 	local StaminaMath = harness.load("src/shared/StaminaMath")
+	local ZoneMoods = harness.load("src/shared/ZoneMoods")
 
 	describe("CycleClock", function()
 		it("runs 5-minute cycles: open for 4 minutes 50 seconds, then a 10-second closure", function()
@@ -74,6 +75,37 @@ return function(harness)
 			expect.equal(CycleClock.daylight(start + 300), 1)
 		end)
 
+		it("moves the sun on in small steps, and straight to midnight as the runway closes", function()
+			-- Decided 30 Nov 2026: every move of the sun makes each device work its light and shadows out again.
+			local start = 300 * 12
+			local step = 0.05
+			expect.equal(CycleClock.sunTime(start, step), CycleClock.MORNING)
+			local moves = 0
+			local last = CycleClock.sunTime(start, step)
+			for tenth = 1, CycleClock.CLOSE_AT * 10 - 1 do
+				local time = start + tenth / 10
+				local sun = CycleClock.sunTime(time, step)
+				-- Never ahead of the true time of day, and never more than a step behind it.
+				local hours = CycleClock.clockTime(time)
+				expect.truthy(sun <= hours + 1e-9 and sun > hours - step - 1e-9, `the sun at {tenth / 10}s`)
+				if sun ~= last then
+					expect.near(sun - last, step, 1e-9, "one step at a time")
+					moves += 1
+				end
+				last = sun
+			end
+			-- About one move every two seconds of the day, not one a frame.
+			local expected = (CycleClock.AFTERNOON - CycleClock.MORNING) / step
+			expect.truthy(moves >= expected - 1 and moves <= expected, `{moves} moves`)
+			-- The moon is up the moment the runway closes (the light still dims over the second: daylight).
+			for _, into in { 0, 0.3, 1, 9.9 } do
+				expect.equal(CycleClock.sunTime(start + CycleClock.CLOSE_AT + into, step), CycleClock.MIDNIGHT)
+			end
+			expect.equal(CycleClock.sunTime(start + 300, step), CycleClock.MORNING)
+			-- With no step, it is the time of day itself.
+			expect.equal(CycleClock.sunTime(start + 100, 0), CycleClock.clockTime(start + 100))
+		end)
+
 		it("raises the night wall across the runway for the 10-second night, counting down to day", function()
 			local start = 300 * 12
 			-- Nowhere to be seen all day.
@@ -121,24 +153,56 @@ return function(harness)
 			end
 		end)
 
-		it("schedules each event once an hour, 30 minutes apart", function()
+		it("takes turns between the Titan Egg and Magma Rain, each once an hour, 30 minutes apart", function()
 			expect.equal(CycleClock.EVENT_PERIOD * CycleClock.CYCLE_LENGTH, 3600)
-			expect.equal((CycleClock.AVALANCHE_CYCLE - CycleClock.TITAN_CYCLE) * CycleClock.CYCLE_LENGTH, 1800)
-			local titans, avalanches = 0, 0
+			expect.equal((CycleClock.MAGMA_CYCLE - CycleClock.TITAN_CYCLE) * CycleClock.CYCLE_LENGTH, 1800)
+			local titans, rains = 0, 0
 			for index = 0, 23 do
 				local event = CycleClock.eventForCycle(index)
 				if event == "Titan" then
 					titans += 1
-				elseif event == "Avalanche" then
-					avalanches += 1
+				elseif event == "MagmaRain" then
+					rains += 1
+				else
+					expect.equal(event, nil, "no other event")
 				end
 			end
 			-- 24 cycles x 5 minutes = 2 hours.
 			expect.equal(titans, 2)
-			expect.equal(avalanches, 2)
+			expect.equal(rains, 2)
 			expect.equal(CycleClock.eventForCycle(12), "Titan")
-			expect.equal(CycleClock.eventForCycle(18), "Avalanche")
+			expect.equal(CycleClock.eventForCycle(18), "MagmaRain")
 			expect.equal(CycleClock.eventForCycle(15), nil)
+		end)
+
+		it("lists the events on, one or both at once", function()
+			expect.equal(CycleClock.eventsValue({}), nil)
+			expect.equal(CycleClock.eventsValue({ MagmaRain = true }), "MagmaRain")
+			expect.equal(CycleClock.eventsValue({ MagmaRain = true, Titan = true }), "Titan,MagmaRain")
+			local both = CycleClock.eventsOn("Titan,MagmaRain")
+			expect.truthy(both.Titan and both.MagmaRain)
+			expect.truthy(CycleClock.eventsOn("MagmaRain").MagmaRain)
+			expect.falsy(CycleClock.eventsOn("MagmaRain").Titan)
+			expect.equal(next(CycleClock.eventsOn(nil)), nil)
+			expect.equal(next(CycleClock.eventsOn("Avalanche")), nil, "no such event")
+		end)
+
+		it("counts down to the next event, which begins at the start of its cycle", function()
+			local period = CycleClock.EVENT_PERIOD * CycleClock.CYCLE_LENGTH
+			-- An hour's worth of cycles from a Titan cycle.
+			local start = 1000 * period
+			local event, seconds = CycleClock.nextEvent(start + 10)
+			expect.equal(event, "MagmaRain", "during the Titan Egg, Magma Rain is next")
+			expect.near(seconds, 1800 - 10)
+			event, seconds = CycleClock.nextEvent(start + 1799)
+			expect.equal(event, "MagmaRain")
+			expect.near(seconds, 1)
+			event, seconds = CycleClock.nextEvent(start + 1800)
+			expect.equal(event, "Titan", "once Magma Rain begins, the Titan Egg is next")
+			expect.near(seconds, 1800)
+			event, seconds = CycleClock.nextEvent(start + period - 5)
+			expect.equal(event, "Titan")
+			expect.near(seconds, 5)
 		end)
 
 		it("can be moved ahead, for every device at once", function()
@@ -178,7 +242,7 @@ return function(harness)
 		end)
 
 		it("gets wider zone by zone, then keeps the last zone's width through its endless repeats", function()
-			expect.equal(Runway.START_WIDTH, 120)
+			expect.equal(Runway.START_WIDTH, 140)
 			expect.equal(Runway.widthAt(-10), Runway.START_WIDTH, "where it leaves the hub")
 			expect.equal(Runway.widthAt(0), Runway.START_WIDTH)
 			for zoneId = 2, Runway.ZONE_COUNT do
@@ -192,12 +256,12 @@ return function(harness)
 				)
 				expect.equal(Runway.zoneWidth(zoneId) % 20, 0, "a whole number of ground tiles")
 			end
-			-- 20 studs wider for the first few zones, then a quarter wider each zone (to whole ground tiles).
+			-- The widths the owner chose (23 Nov 2026): the Ocean, the fifth zone, about as wide as their reference.
 			local widths = {}
 			for zoneId = 1, Runway.ZONE_COUNT do
 				widths[zoneId] = Runway.zoneWidth(zoneId)
 			end
-			expect.equal(table.concat(widths, ","), "120,140,160,200,260,320,400")
+			expect.equal(table.concat(widths, ","), "140,180,200,260,320,400,500")
 			expect.equal(Runway.zoneWidth(Runway.ZONE_COUNT), Runway.MAX_WIDTH)
 			-- The last zone's copies, and everywhere an egg can be carried back to, are as wide as it.
 			for _, z in { Runway.FINAL_ZONE_START, Runway.LENGTH, Runway.LOOP_START, Runway.LOOP_END, 1e6 } do
@@ -219,7 +283,19 @@ return function(harness)
 			-- The last zone never ends.
 			expect.equal(Runway.zoneAt(Runway.LENGTH), 7)
 			expect.equal(Runway.zoneAt(50000), 7)
-			expect.equal(Runway.zoneStartZ(3), 1960)
+			expect.equal(Runway.zoneStartZ(3), 2800)
+		end)
+
+		it("makes each zone as long as the owner asked, the last one looping", function()
+			-- Decided 25 Nov 2026: "zone 1 800 studs, zone 2 ... 2000 studs, every zone after should be this many
+			-- studs; 2200, 2400, 2600, 2800, and prehistoric loops" (3,000 for the Prehistoric zone carries the pattern
+			-- on, proposed).
+			expect.equal(table.concat(Runway.ZONE_LENGTHS, ","), "800,2000,2200,2400,2600,2800,3000")
+			expect.equal(Runway.LENGTH, 15800)
+			expect.equal(Runway.LOOP_LENGTH, 3000)
+			for zoneId = 1, Runway.ZONE_COUNT do
+				expect.equal(Runway.zoneLength(zoneId) % 20, 0, "a whole number of ground tiles")
+			end
 		end)
 
 		it("loops the last zone: anything reaching the end of the loop is carried back one loop", function()
@@ -263,7 +339,7 @@ return function(harness)
 			"fades the last zone's riderless eggs a quarter of the way into its first copy, before the loop ends",
 			function()
 				-- A quarter of the way into the Desert.
-				expect.equal(Runway.fadeZ(1), 800 + 1160 / 4)
+				expect.equal(Runway.fadeZ(1), 800 + 2000 / 4)
 				local last = Runway.fadeZ(Runway.ZONE_COUNT)
 				expect.equal(last, Runway.LENGTH + Runway.zoneLength(Runway.ZONE_COUNT) / 4)
 				expect.truthy(last < Runway.LOOP_END)
@@ -310,6 +386,119 @@ return function(harness)
 
 		it("turns one full circle per circumference rolled", function()
 			expect.near(EggMotion.rollAngle(2 * math.pi * 3, 3), 2 * math.pi)
+		end)
+
+		it("flickers an egg for its last few seconds before it disappears, faster and faster", function()
+			local Tuning = harness.load("src/shared/Config/Tuning")
+			local window = Tuning.EGG_FLICKER_TIME
+			expect.falsy(EggMotion.flickerOut(window + 5), "steady until then")
+			expect.falsy(EggMotion.flickerOut(window), "steady until then")
+			expect.falsy(EggMotion.flickerOut(window - 0.01), "starts shown")
+			expect.falsy(EggMotion.flickerOut(0 / 0), "steady without a time")
+			-- How many times it blinks out as its time left runs down from `from` to `to`.
+			local function blinksBetween(from: number, to: number): number
+				local count, was = 0, EggMotion.flickerOut(from)
+				for step = 1, math.round((from - to) * 1000) do
+					local out = EggMotion.flickerOut(from - step / 1000)
+					if out and not was then
+						count += 1
+					end
+					was = out
+				end
+				return count
+			end
+			local average = (Tuning.EGG_FLICKER_START_RATE + Tuning.EGG_FLICKER_END_RATE) / 2
+			expect.near(blinksBetween(window, 0), average * window, 1, "blinks through the window")
+			expect.truthy(blinksBetween(1, 0) > blinksBetween(window, window - 1), "faster near the end")
+			-- Still there when its time is up (the server's word that it has gone is on its way): it keeps flickering.
+			expect.near(blinksBetween(0, -1), Tuning.EGG_FLICKER_END_RATE, 1, "keeps flickering")
+		end)
+	end)
+
+	describe("LeftPet", function()
+		local LeftPet = harness.load("src/shared/LeftPet")
+		local Tuning = harness.load("src/shared/Config/Tuning")
+		local run, fade = Tuning.PET_LEFT_RUN, Tuning.PET_LEFT_FADE
+
+		it("runs a left pet on at full speed, then slows it evenly to a stop as it fades away", function()
+			expect.equal(LeftPet.lifetime(), run + fade)
+			expect.equal(LeftPet.distance(40, 0), 0)
+			expect.near(LeftPet.distance(40, run), 40 * run, 1e-9, "full speed")
+			expect.near(LeftPet.distance(40, run + fade), 40 * (run + fade / 2), 1e-9, "slowing evenly to a stop")
+			expect.near(LeftPet.distance(40, run + fade + 5), LeftPet.distance(40, run + fade), 1e-9, "then stopped")
+			local early = LeftPet.distance(40, run + 0.1) - LeftPet.distance(40, run)
+			local late = LeftPet.distance(40, run + fade) - LeftPet.distance(40, run + fade - 0.1)
+			expect.truthy(late < early, "slower and slower")
+			expect.equal(LeftPet.distance(0, 1), 0, "left standing still, it stays")
+
+			expect.equal(LeftPet.fade(0), 0)
+			expect.equal(LeftPet.fade(run), 0, "not fading while it runs")
+			expect.near(LeftPet.fade(run + fade / 2), 0.5)
+			expect.equal(LeftPet.fade(run + fade), 1, "gone as it stops")
+			expect.truthy(LeftPet.running(40, run - 0.1))
+			expect.falsy(LeftPet.running(40, run), "slowing down now")
+			expect.falsy(LeftPet.running(0, 0.5), "never ran")
+		end)
+
+		it("runs a pet left going down the runway on down it, and anywhere else straight on", function()
+			-- Down the runway, 30 studs across from its middle: it stays 30 studs across, turning with the bends.
+			local start = { x = Runway.worldX(30, 300), y = 20, z = 300, dirX = 0, dirZ = 1, speed = 50 }
+			expect.truthy(LeftPet.followsRunway(start))
+			local x, y, z, turn = LeftPet.position(start, 1)
+			expect.near(z, 350)
+			expect.near(Runway.lateralOf(x, z), 30, 1e-6, "as far across")
+			expect.near(y, 20)
+			expect.near(turn, Runway.heading(350) - Runway.heading(300))
+
+			-- At the hub, going sideways: straight on.
+			local hub = { x = 10, y = 15, z = -80, dirX = 1, dirZ = 0, speed = 20 }
+			expect.falsy(LeftPet.followsRunway(hub))
+			x, y, z, turn = LeftPet.position(hub, 1)
+			expect.near(x, 30)
+			expect.near(z, -80)
+			expect.equal(turn, 0)
+			-- On the runway but heading back up it: straight on too.
+			expect.falsy(LeftPet.followsRunway({ x = 0, y = 20, z = 300, dirX = 0, dirZ = -1, speed = 20 }))
+		end)
+
+		it("walks a pet left at the hub home: to just outside its pen's gate, then in through it", function()
+			local Plots = harness.load("src/shared/Plots")
+			local speed = Tuning.PET_HOME_SPEED
+			-- In the plaza, 30 studs out from plot 2's gate and 20 along the fence.
+			local x, z = Plots.point(2, -30, 20)
+			local way = LeftPet.wayHome(2, x, z)
+			expect.equal(#way, 2)
+			local inward, along = Plots.toLocal(2, way[1][1], way[1][2])
+			expect.near(inward, -8, 1e-6, "just outside the gate")
+			expect.near(along, 0, 1e-6)
+			inward, along = Plots.toLocal(2, way[2][1], way[2][2])
+			expect.near(inward, 12, 1e-6, "in through it")
+			expect.near(along, 0, 1e-6)
+			-- From inside its own pen, straight to the spot inside the gate.
+			local penX, penZ = Plots.point(2, 40, 10)
+			expect.equal(#LeftPet.wayHome(2, penX, penZ), 1)
+
+			local first = math.sqrt(22 ^ 2 + 20 ^ 2)
+			local length = first + 20
+			expect.near(LeftPet.homeTime(2, x, z), length / speed)
+			expect.near(LeftPet.homeLifetime(2, x, z), length / speed + fade)
+
+			-- Partway along the first stretch: walking, facing along it, not fading.
+			local hx, hz, dirX, dirZ, walking, faded = LeftPet.walkHome(2, x, z, 0.5)
+			expect.truthy(walking)
+			expect.equal(faded, 0)
+			expect.near(math.sqrt((hx - x) ^ 2 + (hz - z) ^ 2), speed * 0.5, 1e-6, "walked its speed")
+			expect.near(dirX, (way[1][1] - x) / first, 1e-6)
+			expect.near(dirZ, (way[1][2] - z) / first, 1e-6)
+			-- Home: standing just inside the gate, facing into the pen, fading.
+			local frame = Plots.frame(2)
+			hx, hz, dirX, dirZ, walking, faded = LeftPet.walkHome(2, x, z, length / speed + fade / 2)
+			expect.falsy(walking)
+			expect.near(faded, 0.5)
+			expect.near(hx, way[2][1], 1e-6)
+			expect.near(hz, way[2][2], 1e-6)
+			expect.near(dirX, frame.inX, 1e-6)
+			expect.near(dirZ, frame.inZ, 1e-6)
 		end)
 	end)
 
@@ -553,18 +742,126 @@ return function(harness)
 		end)
 	end)
 
+	describe("EggSpec rare eggs", function()
+		local Tuning = harness.load("src/shared/Config/Tuning")
+		local AdminTools = harness.load("src/shared/Config/AdminTools")
+		local Shop = harness.load("src/shared/Config/Shop")
+
+		-- How many of a rare rarity turn up on the whole runway in a cycle, on average: at sunrise, then by day.
+		local function sunrisePerCycle(rarity, luck)
+			return EggSpec.rareZoneCount(rarity) * EggSpec.sunriseRareChance(rarity, luck)
+		end
+		local function daytimePerCycle(rarity, luck)
+			return EggSpec.rareZoneCount(rarity) * EggSpec.daytimeRareRolls() * EggSpec.daytimeRareChance(rarity, luck)
+		end
+		local function perCycle(rarity, luck)
+			return sunrisePerCycle(rarity, luck) + daytimePerCycle(rarity, luck)
+		end
+
+		it("uses the decided chances", function()
+			-- At sunrise, per zone (decided 22 Nov 2026).
+			expect.equal(Tuning.RARE_EGGS.Secret.sunrise, 0.15)
+			expect.equal(Tuning.RARE_EGGS.Eternal.sunrise, 0.05)
+			expect.equal(Tuning.RARE_EGGS.Divine.sunrise, 0.015)
+			-- By day, somewhere on the runway: a Secret every 2-3 cycles, an Eternal every 8-12, a Divine every 35-40.
+			local function within(value, low, high, what)
+				expect.truthy(value >= low and value <= high, `{what}: {value}`)
+			end
+			within(Tuning.RARE_EGGS.Secret.dayEvery, 2, 3, "Secret")
+			within(Tuning.RARE_EGGS.Eternal.dayEvery, 8, 12, "Eternal")
+			within(Tuning.RARE_EGGS.Divine.dayEvery, 35, 40, "Divine")
+			expect.equal(Tuning.RARE_ROLL_INTERVAL, 10)
+		end)
+
+		it("lists the rare rarities in the game, and the zones that have each", function()
+			-- Divine is a rarity (the Fortress Golem), but waits in the config until a zone has a Divine egg.
+			expect.equal(table.concat(EggSpec.rareRarities(), ","), "Secret,Eternal")
+			expect.equal(EggSpec.rareZoneCount("Secret"), 5)
+			expect.equal(EggSpec.rareZoneCount("Eternal"), 3)
+			expect.equal(EggSpec.rareZoneCount("Divine"), 0)
+			expect.falsy(EggSpec.hasRare(1, "Secret"), "the Forest has no Secret")
+			expect.truthy(EggSpec.hasRare(3, "Secret"), "the Snow has the Yeti")
+			expect.falsy(EggSpec.hasRare(3, "Eternal"))
+			expect.falsy(EggSpec.hasRare(3, "Mythic"), "Mythic is an ordinary rarity")
+			expect.equal(EggSpec.daytimeRareChance("Divine"), 0)
+		end)
+
+		it("shares the daytime chance out so the runway gets one every `dayEvery` cycles", function()
+			for _, rarity in EggSpec.rareRarities() do
+				local info = Tuning.RARE_EGGS[rarity]
+				expect.near(daytimePerCycle(rarity, 1), 1 / info.dayEvery, 1e-9, rarity)
+				-- A very small chance on each roll.
+				expect.truthy(EggSpec.daytimeRareChance(rarity) < 0.005, rarity)
+			end
+			-- About 1 in 340 for a Secret, 1 in 810 for an Eternal, in each zone that has one.
+			expect.near(1 / EggSpec.daytimeRareChance("Secret"), 337.5, 1e-6)
+			expect.near(1 / EggSpec.daytimeRareChance("Eternal"), 810, 1e-6)
+		end)
+
+		it("makes rare eggs rarer by day than at sunrise", function()
+			for _, rarity in EggSpec.rareRarities() do
+				expect.truthy(daytimePerCycle(rarity, 1) < sunrisePerCycle(rarity, 1), rarity)
+			end
+		end)
+
+		it("raises both chances with server luck, by less for Divines", function()
+			expect.equal(EggSpec.rareLuck("Secret", 2), 2)
+			expect.equal(EggSpec.rareLuck("Secret", 4), 4)
+			expect.equal(EggSpec.rareLuck("Eternal", 4), 4)
+			-- Decided 22 Nov 2026: for Divines, x2 luck counts as x1.5 and x4 as x2.5.
+			expect.equal(EggSpec.rareLuck("Divine", 2), 1.5)
+			expect.equal(EggSpec.rareLuck("Divine", 4), 2.5)
+			expect.equal(EggSpec.rareLuck("Divine", 1), 1)
+			expect.equal(EggSpec.rareLuck("Mythic", 4), 1, "not a rare rarity")
+			expect.equal(EggSpec.rareLuck("Secret", 0.5), 1)
+			expect.equal(EggSpec.rareLuck("Secret", 0 / 0), 1)
+			expect.equal(EggSpec.rareLuck("Secret"), 1)
+			expect.near(EggSpec.sunriseRareChance("Secret", 2), 0.3, 1e-9)
+			expect.near(EggSpec.sunriseRareChance("Eternal", 4), 0.2, 1e-9)
+			expect.near(EggSpec.daytimeRareChance("Secret", 4), 4 * EggSpec.daytimeRareChance("Secret"), 1e-12)
+			expect.equal(EggSpec.sunriseRareChance("Mythic", 4), 0)
+		end)
+
+		it("keeps each rare rarity rarer, even at the strongest luck, than the one before it at normal luck", function()
+			local strongest = 1
+			for _, multiplier in AdminTools.LUCK_MULTIPLIERS do
+				strongest = math.max(strongest, multiplier)
+			end
+			for _, product in Shop.Products do
+				if product.grant.kind == "Luck" then
+					strongest = math.max(strongest, product.grant.multiplier)
+				end
+			end
+			expect.equal(strongest, 4)
+			local rare = EggSpec.rareRarities()
+			for index = 2, #rare do
+				local lucky, before = perCycle(rare[index], strongest), perCycle(rare[index - 1], 1)
+				expect.truthy(lucky < before, `{rare[index]} at x{strongest} ({lucky}) vs {rare[index - 1]} ({before})`)
+			end
+			-- Today: about 1.15 Secrets a cycle on the runway at normal luck, 1 Eternal a cycle at x4.
+			expect.near(perCycle("Secret", 1), 1.15, 1e-9)
+			expect.near(perCycle("Eternal", 4), 1, 1e-9)
+		end)
+	end)
+
 	describe("Runway wall gaps", function()
 		it("puts fairly large gaps in both banks of every zone, clear of the zone's start and end", function()
 			for zoneId = 1, Runway.ZONE_COUNT do
 				local startZ = Runway.zoneStartZ(zoneId)
 				local sides = {}
+				local wide = { [1] = 0, [-1] = 0 }
 				local lastEnd = { [1] = -math.huge, [-1] = -math.huge }
 				for _, gap in Runway.wallGaps(zoneId) do
 					expect.truthy(gap.side == 1 or gap.side == -1, "side")
 					sides[gap.side] = true
 					local length = gap.endZ - gap.startZ
 					expect.truthy(length >= Runway.GAP_MIN_LENGTH - 1e-9, "gap of " .. length)
-					expect.truthy(length <= Runway.GAP_MAX_LENGTH + 1e-9, "gap of " .. length)
+					-- An ordinary gap, or one of the very wide ones (decided 25 Nov 2026: "at least 3-4x larger").
+					if length > Runway.GAP_MAX_LENGTH + 1e-9 then
+						wide[gap.side] += 1
+						expect.truthy(length >= Runway.WIDE_GAP_MIN_LENGTH - 1e-9, "gap of " .. length)
+						expect.truthy(length <= Runway.WIDE_GAP_MAX_LENGTH + 1e-9, "gap of " .. length)
+					end
 					expect.truthy(
 						gap.startZ >= startZ + Runway.GAPLESS_START,
 						"clear of the gate and where eggs appear"
@@ -577,7 +874,12 @@ return function(harness)
 					lastEnd[gap.side] = gap.endZ
 				end
 				expect.truthy(sides[1] and sides[-1], "zone " .. zoneId .. " has gaps on both sides")
+				expect.truthy(wide[1] >= 1 and wide[-1] >= 1, `zone {zoneId} has a very wide gap on each side`)
 			end
+			-- The wide ones are 3 to 5 times an ordinary gap.
+			local ordinary = (Runway.GAP_MIN_LENGTH + Runway.GAP_MAX_LENGTH) / 2
+			expect.truthy(Runway.WIDE_GAP_MIN_LENGTH >= 3 * ordinary, "at least 3 times")
+			expect.truthy(Runway.WIDE_GAP_MAX_LENGTH >= 4 * ordinary, "up to 4 times or more")
 		end)
 
 		it("does not repeat the same pattern in neighbouring zones", function()
@@ -610,6 +912,19 @@ return function(harness)
 			-- The gate's stretch has no gaps.
 			expect.equal(Runway.wallAt(1, Runway.zoneStartZ(3) + 10, 3), true)
 			expect.equal(Runway.wallAt(-1, Runway.zoneStartZ(3) + 10, 3), true)
+		end)
+
+		it("says where the edge drops away at a gap, where an egg pressed against it goes over", function()
+			-- Decided 25 Nov 2026: no railings across the gaps.
+			local gap = Runway.wallGaps(2)[1]
+			expect.equal(Runway.overGap(gap.side, (gap.startZ + gap.endZ) / 2), true)
+			expect.equal(Runway.overGap(-gap.side, Runway.zoneStartZ(2) + 10), false, "the gate's stretch")
+			expect.equal(Runway.overGap(gap.side, gap.startZ - 5), false, "beside the bank")
+			expect.equal(Runway.overGap(gap.side, gap.startZ - 5, 6), true, "give or take")
+			-- The endless last zone's copies have its gaps.
+			local last = Runway.wallGaps(Runway.ZONE_COUNT)[1]
+			local middle = (last.startZ + last.endZ) / 2
+			expect.equal(Runway.overGap(last.side, middle + Runway.LOOP_LENGTH), true)
 		end)
 	end)
 
@@ -794,6 +1109,84 @@ return function(harness)
 			local x, _, z = JumpAim.pull(jumper(0, 18, 100), drifting, 9, 70)
 			expect.near(x, 10, 1e-9)
 			expect.near(z, 27, 1e-9)
+		end)
+	end)
+	describe("ZoneMoods", function()
+		it("puts the camera under the sea between the Ocean's walls of water, and nowhere else", function()
+			local fromZ, toZ = ZoneMoods.waterSpan()
+			expect.equal(fromZ, Runway.zoneStartZ(5) + ZoneMoods.WATER_INSET)
+			expect.equal(toZ, Runway.zoneStartZ(6) - ZoneMoods.WATER_INSET)
+			local middle = (fromZ + toZ) / 2
+			local x = Runway.centerX(middle)
+			local mood, weight = ZoneMoods.at(x, Runway.BASE_Y + 12, middle)
+			expect.equal(mood, ZoneMoods.UNDERWATER)
+			expect.equal(weight, 1)
+			-- Passing through a wall of water changes the light within a few studs.
+			expect.equal(select(2, ZoneMoods.at(x, Runway.BASE_Y + 12, fromZ - ZoneMoods.WATER_BLEND)), 0)
+			expect.equal(select(2, ZoneMoods.at(x, Runway.BASE_Y + 12, fromZ + ZoneMoods.WATER_BLEND)), 1)
+			expect.equal(select(2, ZoneMoods.at(x, Runway.BASE_Y + 12, toZ + ZoneMoods.WATER_BLEND)) > 0, false)
+			-- Above the surface (an admin flying), it is not.
+			expect.equal(ZoneMoods.at(x, Runway.BASE_Y + ZoneMoods.WATER_TOP + 10, middle), nil)
+			-- In the water or out of it, for showing the water's light from the side it is seen from: in once more
+			-- than halfway through a wall of water.
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + 12, middle), true)
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + 12, fromZ - 10), false)
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + 12, fromZ + 1), true)
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + 12, fromZ - 1), false)
+			expect.equal(ZoneMoods.inWater(x, Runway.BASE_Y + ZoneMoods.WATER_TOP + 10, middle), false)
+			expect.equal(ZoneMoods.inWater(Runway.centerX(500), Runway.BASE_Y + 12, 500), false)
+			-- The sea is deep blue and close.
+			expect.truthy(ZoneMoods.UNDERWATER.fog[3] > ZoneMoods.UNDERWATER.fog[1] * 2, "blue")
+			expect.truthy(ZoneMoods.UNDERWATER.fogEnd < ZoneMoods.FOG_END / 2, "close")
+		end)
+
+		it("hangs a warm haze over the Volcano, thickening over its first stretch", function()
+			local startZ = Runway.zoneStartZ(6)
+			local middle = startZ + Runway.zoneLength(6) / 2
+			local mood, weight = ZoneMoods.at(Runway.centerX(middle), Runway.BASE_Y + 10, middle)
+			expect.equal(mood, ZoneMoods.HAZE)
+			expect.equal(weight, 1)
+			local _, early = ZoneMoods.at(0, Runway.BASE_Y + 10, startZ + ZoneMoods.ZONE_BLEND / 2)
+			expect.truthy(early > 0 and early < 1, "fading in")
+		end)
+
+		it("turns the light down a little through the Snow, so all that white is not blinding", function()
+			local middle = Runway.zoneStartZ(3) + Runway.zoneLength(3) / 2
+			local mood, weight = ZoneMoods.at(Runway.centerX(middle), Runway.BASE_Y + 10, middle)
+			expect.equal(mood, ZoneMoods.SNOW)
+			expect.equal(weight, 1)
+			expect.truthy(ZoneMoods.SNOW.exposure < 0, "darker")
+			expect.equal(ZoneMoods.UNDERWATER.exposure, 0)
+		end)
+
+		it("leaves the hub and the other zones in the plain day and night", function()
+			for _, z in { -200, 10, Runway.zoneStartZ(2) + 100, Runway.zoneStartZ(4) + 300, Runway.zoneStartZ(7) + 300 } do
+				local mood, weight = ZoneMoods.at(Runway.centerX(z), Runway.BASE_Y + 10, z)
+				expect.equal(mood, nil, `at {z}`)
+				expect.equal(weight, 0)
+			end
+		end)
+
+		it("keeps the hub's fog light and closes it in out on the runway", function()
+			-- Decided 26 Nov 2026: the owner found the fog "has either been reduced or isnt active anymore". The hub
+			-- stays crisp (decided 23 Nov 2026), and the runway fades ahead into a haze.
+			local hubStart, hubEnd = ZoneMoods.baseFog(-100)
+			expect.equal(hubStart, ZoneMoods.FOG_START)
+			expect.equal(hubEnd, ZoneMoods.FOG_END)
+			local start, finish = ZoneMoods.baseFog(Runway.zoneStartZ(2))
+			expect.equal(start, ZoneMoods.RUNWAY_FOG_START)
+			expect.equal(finish, ZoneMoods.RUNWAY_FOG_END)
+			expect.truthy(finish < hubEnd / 2, "much closer on the runway")
+			-- Thick before the edge of what a device loads (its streaming radius, 1024 studs), so the runway fades
+			-- away rather than stopping short.
+			expect.truthy(finish < 1024, "gone before the map stops loading")
+			-- Changing smoothly from one to the other just past the start.
+			local _, between = ZoneMoods.baseFog(ZoneMoods.RUNWAY_FOG_BLEND / 2)
+			expect.truthy(between < hubEnd and between > finish, "in between")
+			-- The Snow and the Volcano are no clearer than the rest of the runway.
+			for _, mood in { ZoneMoods.SNOW, ZoneMoods.HAZE } do
+				expect.truthy(mood.fogEnd <= finish, `{mood.name} at least as thick`)
+			end
 		end)
 	end)
 end

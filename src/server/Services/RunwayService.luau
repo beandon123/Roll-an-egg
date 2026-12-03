@@ -14,10 +14,12 @@ local AdminTools = require(Shared.Config.AdminTools)
 local CycleClock = require(Shared.CycleClock)
 local EggModels = require(Shared.EggModels)
 local Net = require(Shared.Net)
+local Obstacles = require(Shared.Obstacles)
 local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
 local StaminaMath = require(Shared.StaminaMath)
 local Tuning = require(Shared.Config.Tuning)
+local Weight = require(Shared.Weight)
 local Zones = require(Shared.Config.Zones)
 
 local DataService = require(script.Parent.DataService)
@@ -33,15 +35,24 @@ local MIN_LATERAL_INTERVAL = 1 / 30
 local RunwayService = {}
 
 local rng = Random.new()
-local sim = RunwaySim.new(function()
-	return rng:NextNumber()
-end)
+-- Every egg is rolled a weight as it drops (Shared/Weight): 100 kg to 49,999,999 kg, most of them 10K to 1M kg.
+local sim = RunwaySim.new(
+	function()
+		return rng:NextNumber()
+	end,
+	nil,
+	function()
+		return Weight.rollEgg(rng:NextNumber())
+	end
+)
 
 -- Players whose data has loaded, by UserId (the rules know riders only by that number).
 local playersByUserId: { [number]: Player } = {}
 local lastLateralAt: { [Player]: number } = {}
 -- When each player was first seen on the runway on foot, without an egg under them (see checkLeaps).
 local offEggSince: { [Player]: number } = {}
+-- Told when the Titan Egg event's egg lands or is won (EventService puts it on everyone's screen).
+local titanListener: ((stage: string, info: { [string]: any }) -> ())? = nil
 -- Players who missed their leap and are being offered a revive (Logic/Revives), by UserId.
 local reviveOffers: Revives.Offers = {}
 
@@ -157,11 +168,17 @@ local function dispatch(events)
 		elseif kind == "LineupRolled" then
 			announceLineup(event.eggs)
 		elseif kind == "ObstacleHit" then
-			Net.EggLateral:FireAllClients(event.id, event.lateral)
 			local player = playersByUserId[event.rider]
 			if player then
-				Net.ObstacleHit:FireClient(player, event.obstacle, event.tier, event.lateral)
+				Net.ObstacleHit:FireClient(player, event.obstacle, event.tier)
 			end
+		elseif kind == "PetHit" then
+			local player = playersByUserId[event.rider]
+			if player then
+				Net.PetHit:FireClient(player, event.obstacle, event.tier)
+			end
+		elseif kind == "ObstacleKnocked" then
+			Net.ObstacleKnocked:FireAllClients(event.obstacle, event.time)
 		elseif kind == "EdgeHit" then
 			Net.EggLateral:FireAllClients(event.id, event.lateral)
 			local player = playersByUserId[event.rider]
@@ -204,6 +221,32 @@ local function dispatch(events)
 			if player then
 				MountService.Buck(player)
 			end
+		elseif kind == "PetKnocked" then
+			-- A Titan egg or a meteor knocked them off their pet.
+			local player = playersByUserId[event.rider]
+			if player then
+				MountService.KnockOff(player, event.by)
+			end
+		elseif kind == "MeteorFalling" then
+			Net.MeteorFalling:FireAllClients(event.meteor)
+		elseif kind == "EggMutated" then
+			Net.EggMutated:FireAllClients(event.id, event.variant)
+		elseif kind == "TitanLanded" then
+			if titanListener then
+				titanListener("Landed", event)
+			end
+		elseif kind == "TitanClaimed" then
+			if titanListener then
+				local player = playersByUserId[event.rider]
+				titanListener("Claimed", {
+					titanId = event.titanId,
+					zone = event.zone,
+					rarity = event.rarity,
+					kind = event.kind,
+					kg = event.kg,
+					winner = if player then player.DisplayName else "Someone",
+				})
+			end
 		elseif kind == "StaminaChanged" then
 			local player = playersByUserId[event.rider]
 			if player then
@@ -216,7 +259,7 @@ local function dispatch(events)
 			-- Into the inventory now; the rider keeps rolling on the egg until they get off.
 			local player = playersByUserId[event.rider]
 			if player then
-				InventoryService.AddEgg(player, event.zone, event.rarity, event.kind)
+				InventoryService.AddEgg(player, event.zone, event.rarity, event.kind, nil, event.kg, event.variant)
 			end
 			Net.EggClaimed:FireAllClients(event.id, event.rider, event.rarity, event.kind)
 		end
@@ -249,9 +292,11 @@ local function onRequestMount(player: Player, eggId: unknown)
 	z = Runway.nearestImage(z, root.Position.Z)
 	local offset = root.Position - Vector3.new(x, y, z)
 	local across = Vector3.new(offset.X, 0, offset.Z).Magnitude
+	-- A Titan egg stands far taller than a leap: it can be got onto from low down its side.
+	local below = if egg.spec.titan then egg.spec.radius + Tuning.MOUNT_TOLERANCE else Tuning.MOUNT_TOLERANCE
 	local inReach = across <= egg.spec.halfLength + Tuning.MOUNT_TOLERANCE
 		and offset.Y <= egg.spec.radius + Tuning.MOUNT_TOLERANCE
-		and offset.Y >= -Tuning.MOUNT_TOLERANCE
+		and offset.Y >= -below
 
 	sim:requestMount(player.UserId, eggId, time, inReach)
 end
@@ -260,11 +305,79 @@ local function onRequestDismount(player: Player)
 	sim:requestDismount(player.UserId, now())
 end
 
+-- Where the player's pet is, as the server sees it, if they are riding one over the runway (RunwaySim.PetSpot). All
+-- of it is worked out here from the server's own copy of the pet; nothing comes from the player.
+local function petSpot(player: Player): RunwaySim.PetSpot?
+	local petRoot = MountService.GetPetRoot(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if petRoot == nil or humanoid == nil or humanoid.Health <= 0 then
+		return nil
+	end
+	local cframe = petRoot.CFrame
+	local position = cframe.Position
+	if position.Z < 0 then
+		return nil
+	end
+	local look = cframe.LookVector
+	local size = petRoot.Size
+	local reachX, reachZ = Obstacles.petReach(size.X, size.Z, look.X, look.Z)
+	return {
+		lateral = Runway.lateralOf(position.X, position.Z),
+		z = position.Z,
+		reachX = reachX,
+		reachZ = reachZ,
+		speed = humanoid.WalkSpeed,
+		-- How big it is drawn (its weight sets that): it tramples obstacles around its size or smaller.
+		bulk = Obstacles.petBulk(size.X, size.Y, size.Z),
+	}
+end
+
+-- The player's device saw their egg, or the pet they ride, run into an obstacle.
 local function onReportHit(player: Player, obstacleId: unknown)
 	if typeof(obstacleId) ~= "number" or obstacleId ~= obstacleId then
 		return
 	end
-	sim:reportHit(player.UserId, obstacleId, now())
+	if RunwayService.IsRiding(player) then
+		sim:reportHit(player.UserId, obstacleId, now())
+		return
+	end
+	local spot = petSpot(player)
+	if spot then
+		sim:reportPetHit(player.UserId, obstacleId, spot, now())
+	end
+end
+
+-- Where every player is, for Magma Rain's meteors to fall near them (RunwaySim.setWatchers): at their egg while they
+-- ride one (their character is held on it on their own device, not here), else where their character is.
+local function watchers(time: number): { RunwaySim.Watcher }
+	local list = {}
+	for userId, player in playersByUserId do
+		local rider = sim:getRider(userId)
+		local egg = if rider and rider.eggId then sim:getEgg(rider.eggId) else nil
+		if egg then
+			local x, _, z = sim:eggCenter(egg, time)
+			table.insert(list, { id = userId, lateral = Runway.lateralOf(x, z), z = z })
+		else
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				local position = root.Position
+				table.insert(list, { id = userId, lateral = Runway.lateralOf(position.X, position.Z), z = position.Z })
+			end
+		end
+	end
+	return list
+end
+
+-- The server's own check on everyone riding a pet down the runway.
+local function checkPets(time: number)
+	for _, player in playersByUserId do
+		local spot = petSpot(player)
+		if spot then
+			sim:checkPet(player.UserId, spot, time)
+		end
+	end
 end
 
 local function onReportEdge(player: Player)
@@ -288,8 +401,9 @@ local function onRideLateral(player: Player, x: unknown)
 	end
 end
 
--- Whether the player's character is alive, over the runway (not the hub) and not riding an egg: someone who could
--- have missed their leap.
+-- Whether the player's character is alive, over the runway (not the hub), or fallen off its side into the chasm at a
+-- gap (up to Tuning.FALL_OFF_REACH studs past the edge), and not riding an egg: someone who could have missed their
+-- leap or fallen off.
 local function isLeaping(player: Player): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -299,12 +413,12 @@ local function isLeaping(player: Player): boolean
 	end
 	local position = root.Position
 	return position.Z >= 0
-		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + 4
+		and math.abs(Runway.lateralOf(position.X, position.Z)) <= Runway.halfWidthAt(position.Z) + Tuning.FALL_OFF_REACH
 		and not RunwayService.IsRiding(player)
 end
 
--- The player's device saw them miss their leap: offer them a revive if they have one (their device holds them where
--- they fell meanwhile). Without one, they go back to the hub as usual.
+-- The player's device saw them miss their leap, or fall off the edge: offer them a revive if they have one (their
+-- device holds them where they fell meanwhile). Without one, they go back to the hub as usual.
 local function onMissedLeap(player: Player)
 	local data = DataService.GetData(player)
 	if data == nil or not isLeaping(player) then
@@ -345,6 +459,10 @@ local function onGetSnapshot(player: Player)
 	local data = DataService.GetData(player)
 	return {
 		eggs = sim:snapshot(),
+		-- Obstacles someone ran into that are not back yet: { obstacle = original id, time }.
+		knocked = sim:knockedObstacles(time),
+		-- Magma Rain's meteors still falling: { id, lateral, z, landAt, radius }.
+		meteors = sim:meteorsFalling(),
 		stamina = if rider
 			then {
 				value = rider.staminaValue,
@@ -403,10 +521,10 @@ local function onPlayerRemoving(player: Player)
 	end
 end
 
--- Players never walk on the runway: once past the start zone they must be on an egg, or leaping to one. Nor do
--- pets: a player who rides one onto the runway is taken off it (their device has already started their leap).
--- Each player's own device kills them the moment they touch the runway (see the client's RideController); this is
--- the server's backstop, in case that does not happen. Only an admin flying (the admin panel) is spared.
+-- Players never walk on the runway: once past the start zone they must be on an egg, on their pet (pets carry their
+-- riders down the runway: MountService), or leaping to an egg. Each player's own device kills them the moment they
+-- touch the runway on foot (see the client's RideController); this is the server's backstop, in case that does not
+-- happen. Only an admin flying (the admin panel) is spared.
 local function checkLeaps(time: number)
 	-- Players offered a revive who let it run out go back to the hub.
 	for _, userId in Revives.expire(reviveOffers, time) do
@@ -432,10 +550,8 @@ local function checkLeaps(time: number)
 			and root.Position.Z >= 0
 			and math.abs(Runway.lateralOf(root.Position.X, root.Position.Z)) <= Runway.halfWidthAt(root.Position.Z)
 			and not (rider and rider.eggId ~= nil)
+			and not MountService.IsMounted(player)
 			and player:GetAttribute(AdminTools.FLYING) ~= true
-		if onFoot and MountService.IsMounted(player) then
-			MountService.GetOff(player)
-		end
 		if not onFoot then
 			offEggSince[player] = nil
 		else
@@ -480,9 +596,16 @@ end
 
 -- Drops an egg of a chosen rarity in a zone, if that rarity can drop there. Returns whether it did.
 -- `kind` picks one particular egg of the zone (its rarity then comes from the zone's lineup). `placement`
--- ({ z, lateral }) drops it somewhere on the runway other than the zone's chute.
-function RunwayService.DropEgg(zoneId: number, rarity: string?, kind: string?, placement: RunwaySim.Placement?): boolean
-	return sim:spawnEgg(zoneId, now(), rarity, kind, placement) ~= nil
+-- ({ z, lateral }) drops it somewhere on the runway other than the zone's chute. `kg` gives it that weight instead of a
+-- rolled one.
+function RunwayService.DropEgg(
+	zoneId: number,
+	rarity: string?,
+	kind: string?,
+	placement: RunwaySim.Placement?,
+	kg: number?
+): boolean
+	return sim:spawnEgg(zoneId, now(), rarity, kind, placement, kg) ~= nil
 end
 
 -- Removes every egg nobody is riding, as a closure does. Returns how many went.
@@ -500,9 +623,31 @@ function RunwayService.Dismount(player: Player)
 	sim:requestDismount(player.UserId, now())
 end
 
--- How many eggs drop, as a multiple of the usual rate (2 during an Egg Avalanche).
-function RunwayService.SetEggRate(multiplier: number)
-	sim:setEggRate(multiplier, now())
+-- Lands a Titan egg of the Titan Egg event (one more, if some are on already): `kind` (one of the zone's eggs of
+-- `rarity`), weighing `kg`, lands at the start of zone `zoneId` now (RunwaySim.startTitan). Returns whether it landed.
+function RunwayService.StartTitan(zoneId: number, rarity: string, kind: string, kg: number): boolean
+	return sim:startTitan(zoneId, rarity, kind, kg, now()) ~= nil
+end
+
+-- Ends the Titan Egg event: its eggs land no more (and go now, unless someone is riding one).
+function RunwayService.StopTitan()
+	sim:stopTitan()
+end
+
+-- The Titan Egg event's eggs still to be won ({ titanId, zone, rarity, kind, kg, ... }), oldest first.
+function RunwayService.GetTitans(): { RunwaySim.Titan }
+	return sim:getTitans()
+end
+
+-- Starts or stops Magma Rain's meteors.
+function RunwayService.SetMagmaRain(on: boolean)
+	sim:setMagmaRain(on, now())
+end
+
+-- `listener(stage, info)` is told when the Titan Egg event's egg lands ("Landed": { id, zone, rarity, kind, kg,
+-- first }) or is won ("Claimed": { zone, rarity, kind, kg, winner }).
+function RunwayService.OnTitan(listener: (stage: string, info: { [string]: any }) -> ())
+	titanListener = listener
 end
 
 -- The zone a player's character is standing in (1 when they are at the hub).
@@ -533,9 +678,10 @@ function RunwayService.Init()
 	DataService.OnLoaded(onDataLoaded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 
-	-- Riding a pet costs stamina, and a player too tired cannot get on.
-	MountService.OnRidingChanged(function(player, onPet)
-		return sim:setOnPet(player.UserId, onPet, now())
+	-- Riding a pet costs stamina (more for rarer and heavier pets), and a player too tired cannot get on. A pet heavy
+	-- enough tramples obstacles.
+	MountService.OnRidingChanged(function(player, onPet, drain)
+		return sim:setOnPet(player.UserId, onPet, now(), drain)
 	end)
 end
 
@@ -543,7 +689,11 @@ function RunwayService.Start()
 	RunService.Heartbeat:Connect(function()
 		local time = now()
 		sim:setPhase(CycleClock.getState(time).phase)
+		if sim:isMagmaRain() then
+			sim:setWatchers(watchers(time))
+		end
 		sim:step(time)
+		checkPets(time)
 		dispatch(sim:takeEvents())
 		updateFocusParts(time)
 		checkLeaps(time)

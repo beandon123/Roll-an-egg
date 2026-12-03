@@ -9,11 +9,14 @@
 --     trails   the Trails stall's panel open, a few trails owned (trails-end: scrolled to the last trails)
 --     sell     the Sell stall's panel open
 --     shop     the shop open
---     eggs     the Eggs panel open
 --     secret   the shiny lines across the top when Secret and Eternal eggs spawn, a toast below them
 --     stick    the training stick's upgrade panel (from the sign beside the stick), the stick at its third tier
 --     training rolling on the training stick: its card, a 2x boost running and a "2x" bubble to tap
 --     welcome  the Welcome Back popup with a player's offline earnings
+--     pets     the Pets panel open, with pets of every kind of mutation and size, the Sabertooth Cat ridden
+--     growing  the Growing Eggs panel open (the Eggs tab), some eggs ready and some growing, one more to put down
+--     titan    the Titan Egg event just begun: its splash, and the event timer showing the time it has left
+--     magma    Magma Rain just begun: its splash and timer, and a line warning of the next event
 -- The page draws a 1280 x 720 screen; add #w=844&h=390 to the address for a phone held sideways.
 --
 -- It runs the game's own client scripts in the Studio stand-in (tests/studio), then turns the HUD's GUI objects into
@@ -85,12 +88,10 @@ elseif scene == "sell" then
 	UiState.openPanel:set("Sell")
 elseif scene == "shop" then
 	UiState.openPanel:set("Shop")
-elseif scene == "eggs" then
-	UiState.actions.openPanel("Eggs")
 elseif scene == "secret" then
-	UiState.showAnnouncement("Secret egg has spawned in Volcano!", 60)
-	UiState.showAnnouncement("Eternal egg has spawned in Prehistoric!", 60)
-	UiState.showAnnouncement("Secret egg has spawned in Ocean!", 60)
+	UiState.showAnnouncement("Secret spawned in Volcano!", 60)
+	UiState.showAnnouncement("Eternal spawned in Prehistoric!", 60)
+	UiState.showAnnouncement("Secret spawned in Ocean!", 60)
 	UiState.showToast("Runway closes in 30s!", roblox.Color3.fromRGB(255, 170, 70), 60)
 elseif scene == "revive" then
 	-- Missed the leap with two revives left.
@@ -110,6 +111,79 @@ elseif scene == "training" then
 elseif scene == "welcome" then
 	-- Back after three hours: the first hour counts.
 	session:fromServer("OfflineEarnings", { amount = 153.5e9, away = 3 * 3600 + 720 })
+elseif scene == "pets" or scene == "growing" then
+	-- A pen at level 9 (18 pets, 10 eggs) with a mix of pets and eggs.
+	local function pet(uid, kind, egg, zone, rarity, variant, kg, inPen)
+		return {
+			uid = uid,
+			kind = kind,
+			egg = egg,
+			zone = zone,
+			rarity = rarity,
+			variant = variant,
+			kg = kg,
+			inPen = inPen,
+			hatchedAt = 0,
+		}
+	end
+	local function growing(uid, kind, zone, rarity, secondsIn)
+		return {
+			uid = uid,
+			kind = kind,
+			zone = zone,
+			rarity = rarity,
+			kg = 50000,
+			placedAt = session.clock - secondsIn,
+			bonus = 0,
+			inward = 20,
+			along = 0,
+		}
+	end
+	session:fromServer("InventoryChanged", {
+		-- One egg not yet put down (in the Roblox inventory), so the last row offers to put it down.
+		eggs = { { uid = "e1", kind = "Leafy", zone = 1, rarity = "Common", kg = 50000 } },
+		hatching = {
+			growing("h1", "Toadstool", 1, "Rare", 600),
+			growing("h2", "Yeti", 3, "Secret", 1e6),
+			growing("h3", "Kraken", 5, "Secret", 4 * 3600 - 62),
+			growing("h4", "LunarDragon", 7, "Eternal", 6 * 3600 - 278),
+			growing("h5", "Bear", 1, "Epic", 300),
+			growing("h6", "Scarab", 2, "Mythic", 1800),
+		},
+		pets = {
+			pet("p1", "LunarDragon", "LunarDragon", 7, "Eternal", "Rainbow", 3_000_000, true),
+			pet("p2", "LunarDragon", "LunarDragon", 7, "Eternal", "Diamond", 2_000_000, true),
+			pet("p3", "MantisEmpress", "Mantis", 4, "Secret", "Molten", 25_000_000, true),
+			pet("p4", "Kraken", "Kraken", 5, "Secret", "Gold", 1_500_000, true),
+			pet("p5", "SabertoothCat", "Sabertooth", 3, "Legendary", "Normal", 200_000, true),
+			pet("p6", "Bear", "Bear", 1, "Epic", "Normal", 40_000, false),
+			pet("p7", "Fox", "Foxtail", 1, "Uncommon", "Gold", 800, false),
+			pet("p8", "Squirrel", "Leafy", 1, "Common", "Normal", 30_000, false),
+		},
+		penLevel = 9,
+		eggCapacity = 10,
+		petCapacity = 18,
+		dollars = 75400,
+		income = 1240,
+		mount = "p5",
+	})
+	UiState.actions.openPanel(if scene == "growing" then "Growing" else "Pets")
+elseif scene == "titan" then
+	-- The Titan Egg event has just begun in the Jungle (Ui/EventBanner).
+	local workspace = session:service("Workspace")
+	workspace:SetAttribute("ServerEvent", "Titan")
+	workspace:SetAttribute("TitanZones", "4")
+	session:fromServer("EventNotice", "Titan", "Landed", {
+		zone = 4,
+		rarity = "Legendary",
+		kind = "Hercules",
+		kg = 72_400_000,
+	})
+elseif scene == "magma" then
+	-- Magma Rain has just begun, with a line a minute before the Titan Egg (in a real game they are 30 minutes apart).
+	session:service("Workspace"):SetAttribute("ServerEvent", "MagmaRain")
+	session:fromServer("EventNotice", "MagmaRain", "Started", { seconds = 290 })
+	UiState.showAnnouncement("A TITAN EGG lands in 60s!", 60)
 end
 -- Long enough for the panels' springs to settle.
 session:renderFrame(1 / 30, 90)
@@ -125,6 +199,15 @@ if scene == "secret" then
 	-- Settled in, with the glint part way across: the lines time themselves by the real clock, so pick the moment.
 	local first = UiState.Fusion.peek(UiState.announcements)[1]
 	UiState.announceClock:set(first.shownAt + 2 * 1.4 + 0.4)
+end
+if scene == "titan" or scene == "magma" then
+	-- The splash settled in (it times itself by the real clock).
+	local EventBanner = session:require(session:service("StarterPlayer").StarterPlayerScripts.Client.Ui.EventBanner)
+	local splash = UiState.Fusion.peek(EventBanner.splash)
+	if splash then
+		EventBanner.splash:set(table.clone(splash))
+		EventBanner.clock:set(splash.shownAt + 1.5)
+	end
 end
 if scene == "trails-end" then
 	-- Scrolled along to the fanciest trails.

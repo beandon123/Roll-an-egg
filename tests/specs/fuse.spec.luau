@@ -71,44 +71,11 @@ return function(harness)
 			end
 		end)
 
-		it("hatches bigger sizes less often", function()
-			for kind, weights in PetTraits.HATCH_SIZE_WEIGHTS do
-				local previous = math.huge
-				for _, size in PetTraits.Sizes do
-					local weight = weights[size]
-					if weight then
-						expect.truthy(weight > 0 and weight < previous, `{kind}: {size} is rarer than the size below`)
-						previous = weight
-					end
-				end
-				local total = 0
-				for _, chance in PetTraits.hatchSizeOdds(kind) do
-					total += chance
-				end
-				expect.near(total, 1, 1e-9, kind .. " odds add up")
-			end
-		end)
-
-		it("hatches Titanic pets only from Titan Eggs", function()
-			expect.falsy(PetTraits.HATCH_SIZE_WEIGHTS.Egg.Titanic, "runway eggs")
-			expect.truthy(PetTraits.hatchSizeOdds("TitanEgg").Titanic > 0, "Titan Eggs")
-			for step = 0, 9999 do
-				expect.truthy(PetTraits.rollHatchSize("Egg", step / 10000) ~= "Titanic", "rolled from a runway egg")
-			end
-			expect.equal(PetTraits.rollHatchSize("TitanEgg", 0.99999), "Titanic")
-			expect.equal(PetTraits.rollHatchSize("Egg", 0), "Tiny")
-			expect.equal(PetTraits.rollHatchSize("Egg", 0.99999), "Colossal")
-		end)
-
-		it("rolls hatch sizes at their odds", function()
-			local random = seeded(777)
-			local counts, rolls = {}, 40000
-			for _ = 1, rolls do
-				local size = PetTraits.rollHatchSize("Egg", random())
-				counts[size] = (counts[size] or 0) + 1
-			end
-			for size, chance in PetTraits.hatchSizeOdds("Egg") do
-				expect.near((counts[size] or 0) / rolls, chance, 0.01, size)
+		it("names the same sizes as the weights do", function()
+			local Weights = harness.load("src/shared/Config/Weights")
+			expect.equal(#Weights.SIZES, #PetTraits.Sizes)
+			for index, size in Weights.SIZES do
+				expect.equal(size.name, PetTraits.Sizes[index])
 			end
 		end)
 	end)

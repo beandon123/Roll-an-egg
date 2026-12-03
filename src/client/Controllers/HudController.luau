@@ -89,6 +89,9 @@ local function update()
 	if #UiState.Fusion.peek(UiState.announcements) > 0 then
 		UiState.announceClock:set(os.clock())
 	end
+
+	-- The tab buttons' pictures bob and sway by this one (Ui/IconButton).
+	UiState.hudClock:set(os.clock())
 end
 
 function HudController.Start()

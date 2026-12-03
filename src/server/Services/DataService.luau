@@ -33,11 +33,11 @@ local TEMPLATE = {
 	-- The latest Robux purchase IDs already granted, oldest first, so a purchase is never granted twice.
 	PurchaseIds = {},
 	-- The shapes of these are in Logic/Hatchery, which also brings older saves up to date (migrate).
-	-- Eggs in the inventory: { uid, zone, rarity, kind, claimedAt }.
+	-- Eggs in the inventory: { uid, zone, rarity, kind, kg, claimedAt } (kg: its weight, Shared/Weight).
 	Eggs = {},
-	-- Eggs hatching in the pen: { uid, zone, rarity, kind, placedAt, bonus, inward, along }.
+	-- Eggs hatching in the pen: { uid, zone, rarity, kind, kg, placedAt, bonus, inward, along }.
 	Hatching = {},
-	-- Hatched pets: { uid, kind, egg, zone, rarity, variant, inPen, hatchedAt }.
+	-- Hatched pets: { uid, kind, egg, zone, rarity, variant, kg, inPen, hatchedAt }.
 	Pets = {},
 	-- How big the pen is (Shared/Plots; the green button at its front, or the shop, buys the next level), and the
 	-- pet the player rides (its uid, or "").
@@ -48,6 +48,10 @@ local TEMPLATE = {
 		Owned = {},
 		Equipped = "",
 	},
+	-- Zone saddles won in the Index (Config/Saddles): zone key -> true. The one picked to ride with ("" for none)
+	-- boosts Max Stamina by its rarity.
+	Saddles = {},
+	SaddleEquipped = "",
 	-- The training stick in front of the pen (Config/Sticks): its tier, and the Max Stamina rolling on it has added
 	-- (before multipliers, like MaxStaminaBonus).
 	StickLevel = 1,
@@ -59,6 +63,8 @@ local TEMPLATE = {
 	PackStamina = 1,
 	-- Every pet and variant the player has ever had ("Fox/Gold" -> true), for the Top Collectors board.
 	Discovered = {},
+	-- The Index rewards claimed (Shared/Collection): "pet:Fox", "page:Zone1" -> true.
+	IndexClaimed = {},
 	-- Offline earnings (Logic/Offline): when the player was last in a server (server time; 0 = never), and their
 	-- latest earnings from time away: what they earned, how much has been paid, and how long they were away.
 	LastSeen = 0,

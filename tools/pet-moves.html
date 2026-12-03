@@ -1,0 +1,1119 @@
+<title>Pet Moves</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #eef2f7;
+    --panel: #ffffff;
+    --ink: #17202e;
+    --muted: #586477;
+    --line: #d3dbe6;
+    --accent: #2f6fdb;
+    --flag: #d9480f;
+    --display: "Fredoka", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10151f; --panel: #182030; --ink: #e8eef7; --muted: #98a5b9; --line: #283346; --accent: #7fb0ff; --flag: #ff8a50;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10151f; --panel: #182030; --ink: #e8eef7; --muted: #98a5b9; --line: #283346; --accent: #7fb0ff; --flag: #ff8a50;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); }
+  main {
+    max-width: 1180px; margin: 0 auto; padding-block: 18px 40px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  h1 { font-family: var(--display); font-weight: 700; font-size: 28px; margin: 0 0 4px; text-wrap: balance; }
+  h2 { font-family: var(--display); font-weight: 600; font-size: 19px; margin: 22px 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 14px; max-width: 78ch; line-height: 1.5; text-wrap: pretty; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; }
+  .row .label { color: var(--muted); font-size: 13px; margin-right: 2px; letter-spacing: .03em; min-width: 46px; }
+  .spacer { flex: 1; }
+  button.chip {
+    font: 600 13px var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 999px; padding: 7px 12px; cursor: pointer; min-height: 34px; display: inline-flex; align-items: center; gap: 6px;
+  }
+  button.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.chip:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.chip .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+  button.chip .flagmark { color: var(--flag); font-size: 12px; }
+  button.chip[aria-pressed="true"] .flagmark { color: #fff; }
+  button.tab { font-family: var(--display); font-size: 15px; }
+  .stage {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: max(300px, 62vh); border-radius: 14px; overflow: hidden;
+    background: #9ccbf2; border: 1px solid var(--line); margin-top: 12px;
+  }
+  .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .tag {
+    position: absolute; transform: translate(-50%, -100%); text-align: center; white-space: nowrap;
+    font-family: var(--display); font-weight: 700; line-height: 1.05; color: #fff;
+    text-shadow: 0 0 2px #000, 0 2px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 3px 6px rgba(0,0,0,.45);
+  }
+  .tag.cell { transform: none; text-align: left; }
+  .tag .rarity { font-size: 11px; }
+  .tag .name { font-size: 13px; }
+  .tag .kind { font-size: 11px; color: #ffe08a; }
+  .card {
+    position: absolute; left: 12px; top: 12px; max-width: min(360px, calc(100% - 24px)); pointer-events: none;
+    background: rgba(12, 18, 28, .62); color: #fff; border-radius: 12px; padding: 9px 12px; backdrop-filter: blur(4px);
+  }
+  .card .name { font-family: var(--display); font-weight: 700; font-size: 20px; line-height: 1.1; }
+  .card .rarity { font-family: var(--display); font-weight: 600; font-size: 14px; }
+  .card .move { font-size: 13px; margin-top: 3px; color: #e7eefa; }
+  .card .flagged { font-size: 12px; margin-top: 4px; color: #ffb38a; font-weight: 600; }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font: 600 16px var(--body); text-shadow: 0 1px 3px #000; pointer-events: none; }
+  .scrub { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 200px; }
+  .scrub input { flex: 1; accent-color: var(--accent); }
+  .scrub output { font: 500 12px var(--body); color: var(--muted); min-width: 92px; font-variant-numeric: tabular-nums; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 12px; }
+  .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .fact b { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+  .fact span { font-weight: 600; }
+  .flagbox { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 12px; }
+  .flagbox textarea {
+    width: 100%; min-height: 54px; resize: vertical; margin-top: 8px; font: 14px var(--body); color: var(--ink);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+  }
+  .flaglist { margin: 6px 0 0; padding-left: 20px; line-height: 1.5; }
+  .flaglist li button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
+  kbd { font: 600 12px var(--body); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--panel); }
+  @media (max-width: 640px) { .stage { aspect-ratio: 4 / 5; } h1 { font-size: 22px; } }
+</style>
+<main>
+  <h1>Pet moves</h1>
+  <p class="lede">Every pet's moving animation, played straight from the game's own animation code. Pick a zone, then
+    a pet (or click one in the grid). <b>Ridden</b> is the move a pet plays when someone rides it and moves; <b>In the
+    pen</b> is how it walks about its pen. Drag the view to turn it; scroll over it to zoom.</p>
+
+  <div class="row" id="tabs" role="group" aria-label="Zone"><span class="label">Zone</span></div>
+  <div class="row" role="group" aria-label="Which move">
+    <span class="label">Move</span>
+    <button class="chip" id="mode-ridden" aria-pressed="true">Ridden (flat out)</button>
+    <button class="chip" id="mode-pen" aria-pressed="false">In the pen</button>
+    <span class="spacer"></span>
+    <button class="chip" id="rider" aria-pressed="true">Show rider</button>
+  </div>
+
+  <div class="row" id="pets" role="group" aria-label="Pet"><span class="label">Pet</span></div>
+
+  <div class="stage" id="stage">
+    <canvas id="canvas" aria-label="3D view of the pets moving"></canvas>
+    <div class="labels" id="labels"></div>
+    <div class="card" id="card" hidden></div>
+    <div class="loading" id="loading">Loading the pets…</div>
+  </div>
+
+  <div class="row" role="group" aria-label="Playback">
+    <button class="chip" id="prev" title="Left arrow">← Previous pet</button>
+    <button class="chip" id="play" aria-pressed="false" title="Space">Pause</button>
+    <button class="chip" id="next" title="Right arrow">Next pet →</button>
+    <span class="label">Speed</span>
+    <button class="chip" data-speed="0.1">0.1×</button>
+    <button class="chip" data-speed="0.25">¼×</button>
+    <button class="chip" data-speed="0.5">½×</button>
+    <button class="chip" data-speed="1" aria-pressed="true">1×</button>
+    <div class="scrub" id="scrub" hidden>
+      <button class="chip" id="back" title="One frame back ( , )" aria-label="One frame back">◀</button>
+      <input type="range" id="scrubber" min="0" max="1" step="1" value="0" aria-label="Point in the loop">
+      <button class="chip" id="fwd" title="One frame on ( . )" aria-label="One frame on">▶</button>
+      <output id="clock">0.00 s</output>
+    </div>
+  </div>
+  <div class="row" role="group" aria-label="View">
+    <span class="label">View</span>
+    <button class="chip" data-view="side">Side</button>
+    <button class="chip" data-view="angle">Angle</button>
+    <button class="chip" data-view="front">Front</button>
+    <button class="chip" data-view="back">Behind</button>
+    <button class="chip" data-view="above">Above</button>
+  </div>
+
+  <div class="facts" id="facts"></div>
+
+  <div class="flagbox" id="flagbox" hidden>
+    <div class="row" style="margin:0">
+      <button class="chip" id="flag" aria-pressed="false">⚑ Needs changing</button>
+      <span class="hint">Mark the pets whose moves you want changed, with a note on what looks wrong.</span>
+    </div>
+    <textarea id="note" placeholder="What should change? (e.g. legs move too slowly, wings clip the body)" aria-label="Note on this pet's move"></textarea>
+  </div>
+
+  <h2>Pets marked for changes</h2>
+  <div class="flagbox" style="margin-top:0">
+    <div id="flaglist" class="hint">None yet. Pick a pet and press “⚑ Needs changing”.</div>
+    <div class="row">
+      <button class="chip" id="copy">Copy the list</button>
+      <span class="hint" id="copied" aria-live="polite"></span>
+    </div>
+  </div>
+  <p class="hint">Keys: <kbd>←</kbd> <kbd>→</kbd> previous and next pet, <kbd>Space</kbd> pause, <kbd>,</kbd> <kbd>.</kbd>
+    one frame back or on (paused). Colours and lighting are close to Roblox's but not the same; judge colours in Studio.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+(function () {
+  // Written into the page by tools/pet-moves.luau: each group (a zone, the Golem Egg, the shelved pets) and its pets'
+  // names. Each group's pets, with their baked moves, are in <group id>.json beside the page.
+  const GROUPS = /*PET_GROUPS*/null;
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const params = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+
+  // ------------------------------------------------------------------ state
+  const state = {
+    group: params.get("group") || GROUPS[0].id,
+    pet: params.get("pet") || null,
+    mode: params.get("mode") === "pen" ? "pen" : "ridden",
+    rider: params.get("rider") !== "0",
+    playing: !params.has("t"),
+    speed: 1,
+    time: Number(params.get("t") || 0),
+  };
+  const view = { yaw: 0, pitch: 0, zoom: 1 };
+  const cache = new Map();
+  let groupData = null;
+
+  function saveAddress() {
+    const p = new URLSearchParams();
+    p.set("group", state.group);
+    if (state.pet) p.set("pet", state.pet);
+    if (state.mode === "pen") p.set("mode", "pen");
+    if (!state.rider) p.set("rider", "0");
+    history.replaceState(null, "", "?" + p.toString());
+  }
+
+  // ------------------------------------------------------------------ flags (kept in this browser only)
+  const FLAG_KEY = "rollAnEgg.petMoves.flags";
+  let flags = {};
+  try { flags = JSON.parse(localStorage.getItem(FLAG_KEY) || "{}") || {}; } catch (e) { flags = {}; }
+  function saveFlags() { try { localStorage.setItem(FLAG_KEY, JSON.stringify(flags)); } catch (e) { /* private window */ } }
+
+  // ------------------------------------------------------------------ geometry and materials
+  const BOX = new THREE.BoxGeometry(1, 1, 1);
+  const WEDGE = (() => {
+    const p = [[-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[-0.5,-0.5,0.5],[0.5,-0.5,0.5],[-0.5,0.5,0.5],[0.5,0.5,0.5]];
+    const faces = [[0,1,3],[0,3,2],[2,3,5],[2,5,4],[0,4,5],[0,5,1],[0,2,4],[1,5,3]];
+    const verts = [];
+    for (const f of faces) for (const i of f) verts.push(...p[i]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    g.computeVertexNormals();
+    return g;
+  })();
+  const BALL = new THREE.SphereGeometry(0.5, 20, 14);
+  const ROT = new THREE.Matrix4();
+  const BLOOM_LAYER = 1;
+  const materials = new Map();
+  function materialFor(hex, kind, transparency) {
+    const key = hex + kind + transparency;
+    if (materials.has(key)) return materials.get(key);
+    const color = new THREE.Color(hex);
+    const see = transparency > 0;
+    let m;
+    if (kind === "Neon") {
+      // Roblox draws Neon at full brightness, a little whiter than its colour, with a glow round it.
+      m = new THREE.MeshBasicMaterial({ color: color.clone().lerp(new THREE.Color("#ffffff"), 0.18), transparent: see, opacity: 1 - transparency });
+      m.userData.neon = true;
+    } else if (kind === "Glass" || kind === "Ice" || kind === "ForceField") {
+      m = new THREE.MeshPhongMaterial({ color, shininess: 90, specular: 0x5a5a5a, transparent: see, opacity: 1 - transparency });
+    } else if (kind === "Metal" || kind === "DiamondPlate" || kind === "CorrodedMetal" || kind === "Foil") {
+      m = new THREE.MeshPhongMaterial({ color, shininess: 50, specular: 0x4a4a4a, transparent: see, opacity: 1 - transparency });
+    } else {
+      m = new THREE.MeshPhongMaterial({ color, shininess: 10, specular: 0x141414, transparent: see, opacity: 1 - transparency });
+    }
+    materials.set(key, m);
+    return m;
+  }
+
+  function glowTexture() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.35, "rgba(255,255,255,0.5)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+  function sparkTexture() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d");
+    g.translate(32, 32);
+    const grad = g.createRadialGradient(0, 0, 0, 0, 0, 30);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    for (let i = 0; i < 4; i++) {
+      g.beginPath(); g.moveTo(0, -30); g.lineTo(4, 0); g.lineTo(0, 30); g.lineTo(-4, 0); g.closePath(); g.fill();
+      g.rotate(Math.PI / 4);
+    }
+    return new THREE.CanvasTexture(c);
+  }
+  const GLOW = glowTexture();
+  const SPARK = sparkTexture();
+
+  // ------------------------------------------------------------------ pets
+  function buildPet(pet) {
+    const root = new THREE.Group();
+    const inner = new THREE.Group();
+    root.add(inner);
+    const groups = {};
+    const base = new Map();
+    for (const limb of arr(pet.limbs)) {
+      const g = new THREE.Group();
+      const [px, py, pz] = limb.pivot;
+      for (const b of arr(limb.boxes)) {
+        const [x, y, z, sx, sy, sz, hex, kind, tr, shape, rot] = b;
+        if (tr >= 1) continue;
+        const geometry = shape === "Wedge" ? WEDGE : shape === "Ball" ? BALL : BOX;
+        const mat = materialFor(hex, kind, tr);
+        const mesh = new THREE.Mesh(geometry, mat);
+        mesh.position.set(x - px, y - py, z - pz);
+        mesh.scale.set(sx, sy, sz);
+        if (rot) {
+          ROT.set(rot[0], rot[1], rot[2], 0, rot[3], rot[4], rot[5], 0, rot[6], rot[7], rot[8], 0, 0, 0, 0, 1);
+          mesh.quaternion.setFromRotationMatrix(ROT);
+        }
+        mesh.castShadow = !(tr > 0.3);
+        mesh.receiveShadow = true;
+        if (mat.userData.neon) mesh.layers.enable(BLOOM_LAYER);
+        g.add(mesh);
+      }
+      groups[limb.name] = g;
+    }
+    const fires = [];
+    for (const fire of arr(pet.fires)) {
+      const g = groups[fire.limb];
+      if (!g) continue;
+      const limb = pet.limbs.find((l) => l.name === fire.limb);
+      const count = 40;
+      const seeds = [];
+      for (let i = 0; i < count; i++) seeds.push({ h: Math.random(), a: Math.random() * 6.283, r: Math.random(), s: 0.7 + Math.random() * 0.6 });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+      const points = new THREE.Points(geo, new THREE.PointsMaterial({
+        size: fire.size * 1.1, map: GLOW, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      points.position.set(fire.position[0] - limb.pivot[0], fire.position[1] - limb.pivot[1], fire.position[2] - limb.pivot[2]);
+      points.userData = { seeds, size: fire.size, from: new THREE.Color(fire.color), to: new THREE.Color(fire.secondary) };
+      points.layers.enable(BLOOM_LAYER);
+      g.add(points);
+      fires.push(points);
+    }
+    for (const limb of arr(pet.limbs)) {
+      const g = groups[limb.name];
+      const parent = limb.parent && groups[limb.parent];
+      if (parent) {
+        const pp = pet.limbs.find((l) => l.name === limb.parent).pivot;
+        g.position.set(limb.pivot[0] - pp[0], limb.pivot[1] - pp[1], limb.pivot[2] - pp[2]);
+        parent.add(g);
+      } else {
+        g.position.set(limb.pivot[0], limb.pivot[1], limb.pivot[2]);
+        inner.add(g);
+      }
+      base.set(g, g.position.clone());
+    }
+    // Voxels to studs, standing on the ground (floating pets raised by their hover).
+    inner.scale.setScalar(pet.scale);
+    inner.position.y = (pet.hover || 0) * pet.scale;
+    const effects = [];
+    if (pet.particles) effects.push(makeParticles(pet, root));
+    if (pet.aura) effects.push(makeAura(pet, root));
+    const rider = buildRider(pet, groups);
+    root.userData = { pet, groups, base, fires, effects, inner, rider, tracks: null, tracksMode: null };
+    for (const f of fires) updateFire(f, 0.5);
+    return root;
+  }
+
+  function updateFire(points, time) {
+    const { seeds, size, from, to } = points.userData;
+    const pos = points.geometry.attributes.position.array;
+    const col = points.geometry.attributes.color.array;
+    const c = new THREE.Color();
+    seeds.forEach((s, i) => {
+      const h = (s.h + time * 0.9 * s.s) % 1;
+      const spread = size * 0.32 * (1 - h) * s.r;
+      pos[i * 3] = Math.cos(s.a + h * 2) * spread;
+      pos[i * 3 + 1] = h * size * 1.3;
+      pos[i * 3 + 2] = Math.sin(s.a + h * 2) * spread;
+      c.copy(from).lerp(to, Math.min(1, h * 1.4)).multiplyScalar(Math.max(0, 1 - h * h));
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    });
+    points.geometry.attributes.position.needsUpdate = true;
+    points.geometry.attributes.color.needsUpdate = true;
+  }
+
+  // Sparkles, embers, bubbles or snow round the pet (ModelEffects in the game).
+  function makeParticles(pet, root) {
+    const info = pet.particles;
+    const w = pet.size[0] * pet.scale, h = pet.size[1] * pet.scale, d = pet.size[2] * pet.scale;
+    const count = 60;
+    const seeds = [];
+    for (let i = 0; i < count; i++) seeds.push({ x: Math.random() - 0.5, y: Math.random(), z: Math.random() - 0.5, s: 0.5 + Math.random(), p: Math.random() });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    const mat = new THREE.PointsMaterial({
+      color: new THREE.Color(info.color), size: Math.max(0.5, pet.scale * 1.6), map: info.style === "Sparkles" ? SPARK : GLOW,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.layers.enable(BLOOM_LAYER);
+    root.add(points);
+    const cy = (pet.center[1] + (pet.hover || 0)) * pet.scale;
+    return { update(t) {
+      const pos = geo.attributes.position.array;
+      seeds.forEach((s, i) => {
+        const k = (s.p + t * 0.35 * s.s) % 1;
+        const y = info.style === "Snow" ? (1 - k) * h * 1.2 : info.style === "Sparkles" ? s.y * h : k * h * 1.3;
+        pos[i * 3] = s.x * w * 1.25 + pet.center[0] * pet.scale;
+        pos[i * 3 + 1] = y + (info.style === "Sparkles" ? cy - h / 2 : 0);
+        pos[i * 3 + 2] = s.z * d * 1.15 + pet.center[2] * pet.scale;
+      });
+      geo.attributes.position.needsUpdate = true;
+      mat.opacity = 0.9;
+      mat.size = Math.max(0.5, pet.scale * 1.6) * (0.75 + 0.25 * Math.sin(t * 6));
+    } };
+  }
+
+  // The swirl of light round a rare pet's feet.
+  function makeAura(pet, root) {
+    const color = new THREE.Color((pet.aura && pet.aura.color) || "#5ff6ff");
+    const radius = Math.max(pet.size[0], pet.size[2]) * pet.scale * 0.36;
+    const g = new THREE.Group();
+    g.position.set(pet.center[0] * pet.scale, 0, pet.center[2] * pet.scale);
+    root.add(g);
+    const count = 90;
+    const seeds = [];
+    for (let i = 0; i < count; i++) seeds.push({ a: Math.random() * 6.283, r: 0.35 + Math.random() * 0.75, p: Math.random(), s: 0.6 + Math.random() * 0.8 });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    const mat = new THREE.PointsMaterial({ color, size: radius * 0.22, map: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85 });
+    const points = new THREE.Points(geo, mat);
+    points.layers.enable(BLOOM_LAYER);
+    g.add(points);
+    const ringMat = new THREE.MeshBasicMaterial({ color, map: GLOW, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+    const ring = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2.6, radius * 2.6), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    ring.layers.enable(BLOOM_LAYER);
+    g.add(ring);
+    return { update(t) {
+      const pos = geo.attributes.position.array;
+      seeds.forEach((s, i) => {
+        const k = (s.p + t * 0.5 * s.s) % 1;
+        const a = s.a + t * 2.2 * s.s;
+        const r = radius * s.r * (1 - k * 0.5);
+        pos[i * 3] = Math.cos(a) * r;
+        pos[i * 3 + 1] = k * radius * 1.4;
+        pos[i * 3 + 2] = Math.sin(a) * r;
+      });
+      geo.attributes.position.needsUpdate = true;
+    } };
+  }
+
+  // A blocky player, 5 studs tall, standing beside a pet for scale.
+  const SKIN = new THREE.MeshPhongMaterial({ color: 0xf2c894, shininess: 8 });
+  const SHIRT = new THREE.MeshPhongMaterial({ color: 0x3a7bd5, shininess: 8 });
+  const PANTS = new THREE.MeshPhongMaterial({ color: 0x2b2f3a, shininess: 8 });
+  function block(parent, mat, x, y, z, sx, sy, sz, rx) {
+    const m = new THREE.Mesh(BOX, mat);
+    m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+    if (rx) m.rotation.x = rx;
+    m.castShadow = true; m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+  function buildPlayer() {
+    const g = new THREE.Group();
+    block(g, PANTS, -0.5, 1, 0, 0.95, 2, 1);
+    block(g, PANTS, 0.5, 1, 0, 0.95, 2, 1);
+    block(g, SHIRT, 0, 3, 0, 2, 2, 1);
+    block(g, SHIRT, -1.5, 3, 0, 0.95, 2, 1);
+    block(g, SHIRT, 1.5, 3, 0, 0.95, 2, 1);
+    block(g, SKIN, 0, 4.6, 0, 1.15, 1.2, 1.15);
+    return g;
+  }
+
+  // A rough stand-in for a rider in the saddle (Shared/PetRig.addSaddle), on the limb they sit on, so they move with
+  // it as the game moves riders (PetAnimationController). Sizes in studs; the pet faces +z here.
+  const LEATHER = new THREE.MeshPhongMaterial({ color: 0x603a22, shininess: 20 });
+  const CUSHION = new THREE.MeshPhongMaterial({ color: 0x80502e, shininess: 20 });
+  function buildRider(pet, groups) {
+    const limb = arr(pet.limbs).find((l) => l.name === pet.seatLimb) || arr(pet.limbs)[0];
+    if (!limb || !pet.seat) return null;
+    const holder = new THREE.Group();
+    holder.position.set(pet.seat[0] - limb.pivot[0], pet.seat[1] - limb.pivot[1], pet.seat[2] - limb.pivot[2]);
+    holder.scale.setScalar(1 / pet.scale);
+    groups[limb.name].add(holder);
+    const rarity = new THREE.MeshPhongMaterial({ color: new THREE.Color(pet.rarityColor), shininess: 10 });
+    const gold = new THREE.MeshPhongMaterial({ color: 0xffc846, shininess: 40 });
+    block(holder, gold, 0, -0.02, 0, 3.1, 0.12, 3.5);
+    block(holder, rarity, 0, 0.06, 0, 2.9, 0.2, 3.3);
+    for (const side of [1, -1]) {
+      const drape = block(holder, rarity, 1.45 * side, -0.32, 0, 0.18, 0.85, 3.1);
+      drape.rotation.z = -0.45 * side;
+    }
+    block(holder, LEATHER, 0, 0.3, 0, 2.0, 0.34, 2.3);
+    block(holder, CUSHION, 0, 0.5, -0.05, 1.7, 0.1, 1.8);
+    block(holder, LEATHER, 0, 0.68, -1.05, 2.0, 0.8, 0.42, -0.25);
+    block(holder, LEATHER, 0, 0.6, 1.1, 0.9, 0.6, 0.5);
+    // The rider, astride, facing forward (+z), hands on the horn.
+    const body = new THREE.Group();
+    body.position.set(0, 0.6, 0);
+    holder.add(body);
+    for (const side of [1, -1]) {
+      block(body, PANTS, 0.6 * side, 0.45, 0.45, 0.95, 0.9, 1.7);
+      const shin = block(body, PANTS, 1.0 * side, -0.35, 1.0, 0.9, 1.9, 0.9);
+      shin.rotation.z = 0.25 * side;
+      const arm = block(body, SHIRT, 1.45 * side, 1.85, 0.45, 0.9, 1.9, 0.9);
+      arm.rotation.x = 0.75;
+    }
+    block(body, SHIRT, 0, 1.95, 0, 2, 2, 1);
+    block(body, SKIN, 0, 3.55, 0, 1.15, 1.2, 1.15);
+    return holder;
+  }
+
+  // ------------------------------------------------------------------ the baked moves
+  // Each move is a loop of poses that tools/pet-moves.luau got from Shared/PetAnimations, `fps` a second, in
+  // thousandths; between two of them the pose is eased along a smooth curve (Catmull-Rom), so slow motion stays smooth.
+  const CHANNELS = { rx: 0, ry: 1, rz: 2, px: 3, py: 4, pz: 5 };
+  function prepare(model, mode) {
+    const ud = model.userData;
+    if (ud.tracksMode === mode) return;
+    const move = ud.pet.moves[mode];
+    ud.move = move;
+    ud.tracks = arr(move.tracks).map(([limb, channel, values]) => ({ g: ud.groups[limb], c: CHANNELS[channel], v: values })).filter((t) => t.g);
+    ud.tracksMode = mode;
+  }
+  function animatePet(model, t) {
+    const ud = model.userData;
+    const { groups, base, move } = ud;
+    for (const g of Object.values(groups)) { g.position.copy(base.get(g)); g.rotation.set(0, 0, 0); }
+    const n = move.frames;
+    let f = (t * move.fps) % n;
+    if (f < 0) f += n;
+    const i1 = Math.floor(f), u = f - i1;
+    const i0 = (i1 - 1 + n) % n, i2 = (i1 + 1) % n, i3 = (i1 + 2) % n;
+    const u2 = u * u, u3 = u2 * u;
+    for (const tr of ud.tracks) {
+      const v = tr.v;
+      const p0 = v[i0], p1 = v[i1], p2 = v[i2], p3 = v[i3];
+      const value = 0.0005 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+      const g = tr.g;
+      switch (tr.c) {
+        case 0: g.rotation.x += value; break;
+        case 1: g.rotation.y += value; break;
+        case 2: g.rotation.z += value; break;
+        case 3: g.position.x += value; break;
+        case 4: g.position.y += value; break;
+        case 5: g.position.z += value; break;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ stage
+  const canvas = $("canvas");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const SKY = new THREE.Color(0x9ccbf2), HAZE = new THREE.Color(0xc9e3f7);
+  scene.background = SKY.clone();
+  scene.fog = new THREE.Fog(HAZE.getHex(), 300, 1100);
+  // Lit about as Roblox lights an outdoor place: tops near their own colour in the sun, sides darker. (Brighter
+  // lights wash pale colours out to white.)
+  const hemi = new THREE.HemisphereLight(0xeef5ff, 0x76866a, 0.62);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff4e6, 0.62);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0006;
+  scene.add(sun);
+  scene.add(sun.target);
+  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.16);
+  fill.position.set(60, 30, -50);
+  scene.add(fill);
+
+  function studTexture() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "#4b9a40"; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = "rgba(0,0,0,0.07)"; g.fillRect(0, 0, 64, 2); g.fillRect(0, 0, 2, 64);
+    g.fillStyle = "rgba(255,255,255,0.06)"; g.beginPath(); g.arc(32, 32, 12, 0, 6.283); g.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(500, 500);
+    t.anisotropy = 8;
+    return t;
+  }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshLambertMaterial({ map: studTexture() }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 3000);
+
+  // Selective bloom: only Neon, flames and particles glow (the three.js selective-bloom recipe). The last pass also
+  // rolls off the brightest light softly instead of clipping it to white.
+  const renderScene = new THREE.RenderPass(scene, camera);
+  const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 1.2, 0.55, 0);
+  const bloomComposer = new THREE.EffectComposer(renderer);
+  bloomComposer.renderToScreen = false;
+  bloomComposer.addPass(renderScene);
+  bloomComposer.addPass(bloomPass);
+  const mixPass = new THREE.ShaderPass(new THREE.ShaderMaterial({
+    uniforms: { baseTexture: { value: null }, bloomTexture: { value: bloomComposer.renderTarget2.texture } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: [
+      "uniform sampler2D baseTexture; uniform sampler2D bloomTexture; varying vec2 vUv;",
+      "vec3 roll(vec3 c) { vec3 k = 0.82 + 0.18 * (1.0 - exp(-(c - 0.82) / 0.18)); return mix(c, k, step(0.82, c)); }",
+      "void main() { vec4 b = texture2D(baseTexture, vUv) + texture2D(bloomTexture, vUv); gl_FragColor = vec4(roll(b.rgb), 1.0); }",
+    ].join("\n"),
+    defines: {},
+  }), "baseTexture");
+  mixPass.needsSwap = true;
+  const finalComposer = new THREE.EffectComposer(renderer);
+  finalComposer.addPass(renderScene);
+  finalComposer.addPass(mixPass);
+  const bloomLayer = new THREE.Layers();
+  bloomLayer.set(BLOOM_LAYER);
+  const DARK = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  const DARK_POINTS = new THREE.PointsMaterial({ color: 0x000000, size: 0 });
+  const saved = {};
+  function darken(obj) {
+    if ((obj.isMesh || obj.isPoints) && !bloomLayer.test(obj.layers)) {
+      saved[obj.uuid] = obj.material;
+      obj.material = obj.isPoints ? DARK_POINTS : DARK;
+    }
+  }
+  function restore(obj) {
+    if (saved[obj.uuid]) { obj.material = saved[obj.uuid]; delete saved[obj.uuid]; }
+  }
+
+  // ------------------------------------------------------------------ layout
+  let shown = [];
+  let player = null;
+  const labelsEl = $("labels");
+
+  function clearStage() {
+    for (const s of shown) scene.remove(s.root);
+    if (player) scene.remove(player);
+    shown = [];
+    player = null;
+    labelsEl.innerHTML = "";
+  }
+
+  function petOf(kind) { return groupData && groupData.pets.find((p) => p.kind === kind); }
+
+  function addLabel(pet) {
+    const el = document.createElement("div");
+    el.className = "tag cell";
+    el.innerHTML = '<div class="rarity"></div><div class="name"></div><div class="kind"></div>';
+    el.querySelector(".rarity").textContent = pet.rarity;
+    el.querySelector(".rarity").style.color = pet.rarity === "Secret" ? "#e8e2ff" : pet.rarityColor;
+    el.querySelector(".name").textContent = (flags[pet.kind] ? "⚑ " : "") + pet.name;
+    el.querySelector(".kind").textContent = pet.moves[state.mode].kind;
+    labelsEl.append(el);
+    return el;
+  }
+
+  const VIEWS = {
+    side: { yaw: -Math.PI / 2, pitch: 0.1 },
+    angle: { yaw: -0.95, pitch: 0.2 },
+    front: { yaw: 0, pitch: 0.12 },
+    back: { yaw: Math.PI, pitch: 0.16 },
+    above: { yaw: -0.8, pitch: 1.05 },
+  };
+  // Views are for a pet facing +z, as every pet stands here.
+  function setView(name) {
+    const v = VIEWS[name];
+    view.yaw = v.yaw; view.pitch = v.pitch; view.zoom = 1;
+    document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === name)));
+  }
+
+  // Close up: one pet, facing +z, its middle over the origin, with a player beside it for scale. Otherwise every pet
+  // of the group, each in its own cell of a grid with its own camera (all turning together), drawn one at a time.
+  function layout() {
+    clearStage();
+    if (!groupData) return;
+    const single = state.pet && petOf(state.pet);
+    for (const pet of single ? [single] : groupData.pets) {
+      const root = buildPet(pet);
+      root.position.set(-pet.center[0] * pet.scale, 0, -pet.center[2] * pet.scale);
+      scene.add(root);
+      shown.push({ root, pet, label: single ? null : addLabel(pet), offset: single ? 0 : Math.random() * 30, fit: null });
+    }
+    player = buildPlayer();
+    scene.add(player);
+    for (const s of shown) prepare(s.root, state.mode);
+    applyRider();
+    buildPetButtons();
+    buildFacts();
+    buildFlagBox();
+    saveAddress();
+  }
+
+  // The rider shows on ridden pets (if wanted); each pet's camera then fits it all through its move.
+  function applyRider() {
+    const on = state.rider && state.mode === "ridden";
+    for (const s of shown) {
+      if (s.root.userData.rider) s.root.userData.rider.visible = on;
+      s.root.visible = true;
+      s.fit = fitOf(s.root);
+    }
+  }
+
+  // What a pet's camera keeps in view: the corners of the box it stays inside through its move (glows left out,
+  // sampled 12 times through the loop), their middle, and how big it is.
+  const partBox = new THREE.Box3();
+  function fitOf(obj) {
+    const box = new THREE.Box3();
+    const move = obj.userData.move;
+    for (let k = 0; k < 12; k++) {
+      if (move) animatePet(obj, (k / 12) * move.length);
+      boxOf(obj, box);
+    }
+    if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, 2, 0), new THREE.Vector3(4, 4, 4));
+    const points = [];
+    for (let i = 0; i < 8; i++) {
+      points.push(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+    }
+    return { points, center: box.getCenter(new THREE.Vector3()), radius: box.getSize(new THREE.Vector3()).length() / 2 };
+  }
+  function boxOf(obj, box) {
+    obj.updateMatrixWorld(true);
+    obj.traverseVisible((o) => {
+      if (!o.isMesh || (o.material && o.material.blending === THREE.AdditiveBlending)) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      partBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+      box.union(partBox);
+    });
+  }
+
+  // ------------------------------------------------------------------ controls
+  function buildTabs() {
+    const bar = $("tabs");
+    bar.querySelectorAll("button").forEach((b) => b.remove());
+    for (const g of GROUPS) {
+      const b = document.createElement("button");
+      b.className = "chip tab";
+      b.textContent = g.name;
+      b.setAttribute("aria-pressed", String(g.id === state.group));
+      b.onclick = () => openGroup(g.id, null);
+      bar.append(b);
+    }
+  }
+
+  function buildPetButtons() {
+    const bar = $("pets");
+    bar.querySelectorAll("button").forEach((b) => b.remove());
+    const all = document.createElement("button");
+    all.className = "chip"; all.textContent = "All of them";
+    all.setAttribute("aria-pressed", String(!state.pet));
+    all.onclick = () => openPet(null);
+    bar.append(all);
+    for (const pet of groupData.pets) {
+      const b = document.createElement("button");
+      b.className = "chip";
+      const dot = document.createElement("span");
+      dot.className = "dot"; dot.style.background = pet.rarityColor;
+      b.append(dot, document.createTextNode(pet.name));
+      if (flags[pet.kind]) { const f = document.createElement("span"); f.className = "flagmark"; f.textContent = "⚑"; b.append(f); }
+      b.title = pet.name + " (" + pet.rarity + "): " + pet.moves[state.mode].label;
+      b.setAttribute("aria-pressed", String(state.pet === pet.kind));
+      b.onclick = () => openPet(pet.kind);
+      bar.append(b);
+    }
+  }
+
+  function buildFacts() {
+    const facts = $("facts");
+    facts.innerHTML = "";
+    const add = (k, v) => { const f = document.createElement("div"); f.className = "fact"; f.innerHTML = "<b></b><span></span>"; f.querySelector("b").textContent = k; f.querySelector("span").textContent = v; facts.append(f); };
+    const card = $("card");
+    const pet = state.pet && petOf(state.pet);
+    $("scrub").hidden = !pet;
+    if (pet) {
+      const move = pet.moves[state.mode];
+      card.hidden = false;
+      card.innerHTML = '<div class="name"></div><div class="rarity"></div><div class="move"></div>';
+      card.querySelector(".name").textContent = pet.name;
+      card.querySelector(".rarity").textContent = pet.rarity + (pet.shelved ? " · shelved" : "");
+      card.querySelector(".rarity").style.color = pet.rarity === "Secret" ? "#e8e2ff" : pet.rarityColor;
+      card.querySelector(".move").textContent = (state.mode === "ridden" ? "Ridden: " : "In the pen: ") + move.label;
+      if (flags[pet.kind]) { const f = document.createElement("div"); f.className = "flagged"; f.textContent = "⚑ Marked for changes"; card.append(f); }
+      add("Moving like", move.label);
+      add("Move in the game", move.move + " (" + pet.skeleton + " moves)");
+      const other = pet.moves[state.mode === "ridden" ? "pen" : "ridden"];
+      add(state.mode === "ridden" ? "In the pen" : "Ridden", other.label + " (" + other.move + ")");
+      add("Loop shown", move.length.toFixed(2) + " s");
+      if (pet.rideSpeed) add("Ridden speed", pet.rideSpeed + " studs/s");
+      add("Size", (pet.size[2] * pet.scale).toFixed(1) + " long, " + (pet.size[1] * pet.scale).toFixed(1) + " tall (studs)");
+      $("scrubber").max = String(move.frames - 1);
+    } else {
+      card.hidden = true;
+      for (const pet of groupData.pets) {
+        add(pet.name, pet.moves[state.mode].label + " (" + pet.moves[state.mode].move + ")");
+      }
+    }
+  }
+
+  function buildFlagBox() {
+    const pet = state.pet && petOf(state.pet);
+    $("flagbox").hidden = !pet;
+    if (pet) {
+      const f = flags[pet.kind];
+      $("flag").setAttribute("aria-pressed", String(!!f));
+      $("note").value = f ? f.note || "" : "";
+      $("note").disabled = !f;
+    }
+    buildFlagList();
+  }
+
+  function buildFlagList() {
+    const list = $("flaglist");
+    const entries = Object.entries(flags);
+    if (!entries.length) { list.textContent = "None yet. Pick a pet and press “⚑ Needs changing”."; return; }
+    list.innerHTML = "";
+    const ul = document.createElement("ul");
+    ul.className = "flaglist";
+    for (const [kind, f] of entries) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.textContent = f.name;
+      b.onclick = () => openGroup(f.group, kind);
+      li.append(b, document.createTextNode(" (" + f.groupName + ", " + (f.mode === "pen" ? "in the pen" : "ridden") + ")" + (f.note ? ": " + f.note : "")));
+      ul.append(li);
+    }
+    list.append(ul);
+  }
+
+  $("flag").onclick = () => {
+    const pet = state.pet && petOf(state.pet);
+    if (!pet) return;
+    if (flags[pet.kind]) delete flags[pet.kind];
+    else flags[pet.kind] = { name: pet.name, group: state.group, groupName: groupData.name, mode: state.mode, note: "" };
+    saveFlags();
+    buildPetButtons(); buildFacts(); buildFlagBox();
+    if (flags[pet.kind]) $("note").focus();
+  };
+  $("note").addEventListener("input", () => {
+    const f = state.pet && flags[state.pet];
+    if (!f) return;
+    f.note = $("note").value.trim();
+    f.mode = state.mode;
+    saveFlags();
+    buildFlagList();
+  });
+  $("copy").onclick = async () => {
+    const entries = Object.values(flags);
+    const text = entries.length
+      ? "Pet moves to change:\n" + entries.map((f) => "- " + f.name + " (" + f.groupName + ", " + (f.mode === "pen" ? "in the pen" : "ridden") + ")" + (f.note ? ": " + f.note : "")).join("\n")
+      : "No pets marked yet.";
+    try { await navigator.clipboard.writeText(text); $("copied").textContent = "Copied. Paste it into the chat with Claude."; }
+    catch (e) { $("copied").textContent = "Couldn't copy here: select the list above and copy it instead."; }
+  };
+
+  function setMode(mode) {
+    state.mode = mode;
+    $("mode-ridden").setAttribute("aria-pressed", String(mode === "ridden"));
+    $("mode-pen").setAttribute("aria-pressed", String(mode === "pen"));
+    for (const s of shown) {
+      prepare(s.root, mode);
+      if (s.label) s.label.querySelector(".kind").textContent = s.pet.moves[mode].kind;
+    }
+    applyRider();
+    if (groupData) { buildPetButtons(); buildFacts(); saveAddress(); }
+  }
+  $("mode-ridden").onclick = () => setMode("ridden");
+  $("mode-pen").onclick = () => setMode("pen");
+  $("rider").onclick = () => {
+    state.rider = !state.rider;
+    $("rider").setAttribute("aria-pressed", String(state.rider));
+    applyRider();
+    saveAddress();
+  };
+
+  function setPlaying(on) {
+    state.playing = on;
+    $("play").textContent = on ? "Pause" : "Play";
+    $("play").setAttribute("aria-pressed", String(!on));
+  }
+  $("play").onclick = () => setPlaying(!state.playing);
+  document.querySelectorAll("[data-speed]").forEach((b) => {
+    b.onclick = () => {
+      state.speed = Number(b.dataset.speed);
+      document.querySelectorAll("[data-speed]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    };
+  });
+  function step(frames) {
+    const pet = state.pet && petOf(state.pet);
+    const fps = pet ? pet.moves[state.mode].fps : 30;
+    setPlaying(false);
+    state.time = Math.round(state.time * fps + frames) / fps;
+  }
+  $("back").onclick = () => step(-1);
+  $("fwd").onclick = () => step(1);
+  $("scrubber").addEventListener("input", () => {
+    const pet = state.pet && petOf(state.pet);
+    if (!pet) return;
+    setPlaying(false);
+    state.time = Number($("scrubber").value) / pet.moves[state.mode].fps;
+  });
+  document.querySelectorAll("[data-view]").forEach((b) => { b.onclick = () => setView(b.dataset.view); });
+
+  // Every pet in order, zone after zone, for Previous and Next.
+  const ORDER = [];
+  for (const g of GROUPS) for (const p of g.pets) ORDER.push({ group: g.id, kind: p.kind });
+  function move(by) {
+    let i = ORDER.findIndex((o) => o.group === state.group && o.kind === state.pet);
+    if (i < 0) i = by > 0 ? ORDER.findIndex((o) => o.group === state.group) - 1 : ORDER.findIndex((o) => o.group === state.group);
+    const next = ORDER[(i + by + ORDER.length) % ORDER.length];
+    openGroup(next.group, next.kind);
+  }
+  $("prev").onclick = () => move(-1);
+  $("next").onclick = () => move(1);
+
+  // Space pauses, even with a button focused (which Space would otherwise press again).
+  document.addEventListener("keyup", (e) => { if (e.key === " " && e.target && e.target.tagName === "BUTTON") e.preventDefault(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT")) return;
+    if (e.key === "ArrowRight") { move(1); e.preventDefault(); }
+    else if (e.key === "ArrowLeft") { move(-1); e.preventDefault(); }
+    else if (e.key === " ") { setPlaying(!state.playing); e.preventDefault(); }
+    else if (e.key === ",") step(-1);
+    else if (e.key === ".") step(1);
+  });
+
+  async function loadGroup(id) {
+    if (cache.has(id)) return cache.get(id);
+    const data = await fetch(id + ".json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    cache.set(id, data);
+    return data;
+  }
+
+  let opening = 0;
+  async function openGroup(id, kind) {
+    const ticket = ++opening;
+    state.group = id;
+    buildTabs();
+    $("loading").hidden = false;
+    $("loading").textContent = "Loading the pets…";
+    try {
+      const data = await loadGroup(id);
+      if (ticket !== opening) return;
+      groupData = data;
+    } catch (e) {
+      $("loading").textContent = "Couldn't load this zone's pets (" + id + ".json). Is the page being served by lune run tools/pet-moves?";
+      return;
+    }
+    $("loading").hidden = true;
+    openPet(kind && petOf(kind) ? kind : null);
+  }
+
+  // Opens one pet close up (seen at an angle), or the whole row (nil; seen from the side). A view in the address
+  // (`view=`, or `yaw=`, `pitch=` and `zoom=`) is used once, for pictures.
+  function openPet(kind) {
+    state.pet = kind;
+    setView(params.get("view") && VIEWS[params.get("view")] ? params.get("view") : kind ? "angle" : "side");
+    params.delete("view");
+    if (params.has("yaw")) { view.yaw = Number(params.get("yaw")); params.delete("yaw"); }
+    if (params.has("pitch")) { view.pitch = Number(params.get("pitch")); params.delete("pitch"); }
+    if (params.has("zoom")) { view.zoom = Number(params.get("zoom")); params.delete("zoom"); }
+    layout();
+  }
+
+  // ------------------------------------------------------------------ input: orbit, zoom, click a pet
+  let dragging = false, lastX = 0, lastY = 0, moved = 0;
+  canvas.addEventListener("pointerdown", (e) => { dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    view.yaw -= dx * 0.008;
+    view.pitch = Math.min(1.35, Math.max(-0.05, view.pitch + dy * 0.006));
+    lastX = e.clientX; lastY = e.clientY;
+    if (moved > 4) document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    dragging = false;
+    if (moved > 4 || state.pet) return;
+    // A click (not a drag) on a pet's cell opens it close up.
+    const rect = canvas.getBoundingClientRect();
+    const cell = cells(rect.width, rect.height).find((c) => e.clientX - rect.left >= c.x && e.clientX - rect.left < c.x + c.w && e.clientY - rect.top >= c.y && e.clientY - rect.top < c.y + c.h);
+    if (cell && shown[cell.index]) openPet(shown[cell.index].pet.kind);
+  });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); view.zoom = Math.min(4, Math.max(0.25, view.zoom * (1 + e.deltaY * 0.001))); }, { passive: false });
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    bloomComposer.setSize(w, h);
+    finalComposer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", resize);
+
+  // ------------------------------------------------------------------ drawing
+  const dir = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), rel = new THREE.Vector3(), look = new THREE.Vector3();
+  let last = performance.now();
+  let lastFrameShown = -1;
+  // The grid's cells, left to right and top to bottom, in CSS pixels: as near square as the group's pets allow.
+  const GRID_LINE = 0x2a3a4e;
+  function cells(width, height) {
+    const n = shown.length;
+    let best = null;
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      const w = width / cols, h = height / rows;
+      // Square-ish cells, and no more empty cells than needed.
+      const score = Math.abs(Math.log(w / h / 1.1)) + (cols * rows - n) * 0.3;
+      if (!best || score < best.score) best = { cols, rows, w, h, score };
+    }
+    const list = [];
+    for (let i = 0; i < n; i++) {
+      const col = i % best.cols, row = Math.floor(i / best.cols);
+      list.push({ index: i, x: Math.round(col * best.w), y: Math.round(row * best.h), w: Math.round(best.w), h: Math.round(best.h) });
+    }
+    return list;
+  }
+
+  // Points the camera at a pet, just far enough back to fit it, from the view's direction, and the sun at it.
+  function aim(s, aspect, across) {
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.88;
+    const tanH = tanV * aspect * across;
+    const cp = Math.cos(view.pitch);
+    dir.set(Math.sin(view.yaw) * cp, Math.sin(view.pitch), Math.cos(view.yaw) * cp);
+    right.set(Math.cos(view.yaw), 0, -Math.sin(view.yaw));
+    up.crossVectors(dir, right);
+    const fit = s.fit;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of fit.points) {
+      rel.subVectors(p, fit.center);
+      const x = rel.dot(right), y = rel.dot(up);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    look.copy(fit.center).addScaledVector(right, (x0 + x1) / 2).addScaledVector(up, (y0 + y1) / 2);
+    let dist = 6;
+    for (const p of fit.points) {
+      rel.subVectors(p, look);
+      dist = Math.max(dist, Math.abs(rel.dot(right)) / tanH + rel.dot(dir), Math.abs(rel.dot(up)) / tanV + rel.dot(dir));
+    }
+    dist *= view.zoom;
+    camera.position.copy(look).addScaledVector(dir, dist);
+    camera.position.y = Math.max(0.6, camera.position.y);
+    camera.lookAt(look);
+    scene.fog.near = dist * 1.6;
+    scene.fog.far = dist * 6;
+    const r = Math.max(14, fit.radius * 1.5);
+    sun.position.set(fit.center.x - r * 0.45, fit.center.y + r * 1.3, fit.center.z + r * 0.75);
+    sun.target.position.copy(fit.center);
+    const sc = sun.shadow.camera;
+    if (sc.right !== r) {
+      sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.near = 1; sc.far = r * 5;
+      sc.updateProjectionMatrix();
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (state.playing) state.time += dt * state.speed;
+    const t = state.time;
+    for (const s of shown) {
+      animatePet(s.root, t + s.offset);
+      for (const f of arr(s.root.userData.fires)) updateFire(f, now / 1000);
+      for (const e of s.root.userData.effects) e.update(now / 1000);
+    }
+    if (state.pet && shown[0]) {
+      const move = shown[0].root.userData.move;
+      let f = Math.floor(((t * move.fps) % move.frames + move.frames) % move.frames + 1e-6);
+      if (f !== lastFrameShown) {
+        lastFrameShown = f;
+        $("scrubber").value = String(f);
+        $("clock").textContent = (f / move.fps).toFixed(2) + " / " + move.length.toFixed(2) + " s";
+      }
+    }
+    const rect = canvas.getBoundingClientRect();
+    if (state.pet) {
+      // Close up, with glowing Neon: the player stands beside the pet, to the left as seen from the camera.
+      const s = shown[0];
+      if (s) {
+        aim(s, rect.width / rect.height, 0.8);
+        const p = s.pet;
+        const reach = Math.max(p.size[0], p.size[2]) * p.scale * 0.5 + 4;
+        player.position.set(-Math.cos(view.yaw) * reach, 0, Math.sin(view.yaw) * reach);
+        player.rotation.y = view.yaw;
+        player.visible = true;
+        renderer.setViewport(0, 0, rect.width, rect.height);
+        scene.background = null;
+        renderer.setClearColor(0x000000, 1);
+        scene.fog.color.set(0x000000);
+        scene.traverse(darken);
+        bloomComposer.render();
+        scene.traverse(restore);
+        scene.background = SKY;
+        scene.fog.color.copy(HAZE);
+        finalComposer.render();
+      }
+    } else {
+      // The grid: each pet drawn alone in its own cell (Neon bright but without its glow).
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, rect.width, rect.height);
+      renderer.setClearColor(GRID_LINE, 1);
+      renderer.clear();
+      renderer.setScissorTest(true);
+      const list = cells(rect.width, rect.height);
+      for (const c of list) {
+        const s = shown[c.index];
+        for (const o of shown) o.root.visible = o === s;
+        aim(s, c.w / c.h, 0.95);
+        player.visible = false;
+        const y = rect.height - c.y - c.h;
+        renderer.setViewport(c.x + 1, y + 1, c.w - 2, c.h - 2);
+        renderer.setScissor(c.x + 1, y + 1, c.w - 2, c.h - 2);
+        renderer.render(scene, camera);
+        if (s.label) { s.label.style.left = (c.x + 9) + "px"; s.label.style.top = (c.y + 7) + "px"; }
+      }
+      renderer.setScissorTest(false);
+      for (const o of shown) o.root.visible = true;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ------------------------------------------------------------------ start
+  $("rider").setAttribute("aria-pressed", String(state.rider));
+  setMode(state.mode);
+  setPlaying(state.playing);
+  resize();
+  if (!GROUPS.find((g) => g.id === state.group)) state.group = GROUPS[0].id;
+  openGroup(state.group, state.pet);
+  requestAnimationFrame(frame);
+})();
+</script>

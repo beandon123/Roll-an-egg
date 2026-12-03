@@ -121,6 +121,8 @@ fakeEvent("ProximityPrompt", "Triggered")
 fakeEvent("ProximityPromptService", "PromptTriggered")
 fakeEvent("GuiObject", "InputBegan")
 fakeEvent("GuiObject", "InputEnded")
+fakeEvent("GuiObject", "MouseEnter")
+fakeEvent("GuiObject", "MouseLeave")
 fakeEvent("UserInputService", "InputChanged")
 fakeEvent("UserInputService", "InputEnded")
 fakeEvent("MarketplaceService", "PromptGamePassPurchaseFinished")
@@ -810,8 +812,9 @@ function Studio.open(placePath: string, options: { isServer: boolean, isStudio: 
 		game = roblox.deserializePlace(fs.readFile(placePath)),
 		isServer = options.isServer,
 		isStudio = if options.isStudio == nil then true else options.isStudio,
-		-- The shared server clock, in seconds. Starts 5 seconds into a (5-minute) runway cycle, well before it closes.
-		clock = 300 * 600 + 5,
+		-- The shared server clock, in seconds. Starts 5 seconds into a (5-minute) runway cycle, well before it closes, in a
+		-- cycle with no server event (cycle 0 of every 12 is the Titan Egg's, 6 Magma Rain's: Shared/CycleClock).
+		clock = 300 * 601 + 5,
 		signals = {},
 		values = {},
 		messages = {},

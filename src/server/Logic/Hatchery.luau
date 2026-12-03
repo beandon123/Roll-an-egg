@@ -1,7 +1,8 @@
 --!strict
 -- The rules for a player's eggs, pen and pets, working on their saved data:
 --     Eggs      eggs claimed on the runway, waiting in the inventory
---     Hatching  eggs put down in the player's pen, hatching on a timer (Shared/HatchMath)
+--     Hatching  eggs put down in the player's pen, growing on a timer (Shared/HatchMath); once grown they wait,
+--               ready, until the player opens them (decided: hatching is manual)
 --     Pets      what has hatched: each Normal or a mutation (Gold, Diamond, Rainbow), in the pen or not
 --     PenLevel  how big the pen is: how many eggs can hatch at once and how many pets it holds (Shared/Plots)
 --     Dollars   earned by pets in the pen and by selling pets; spent on a bigger pen (Shared/PetWorth)
@@ -16,11 +17,24 @@ local EggSpec = require(Shared.EggSpec)
 local HatchMath = require(Shared.HatchMath)
 local PetWorth = require(Shared.PetWorth)
 local Plots = require(Shared.Plots)
+local Rarities = require(Shared.Config.Rarities)
+local Tuning = require(Shared.Config.Tuning)
+local Weight = require(Shared.Weight)
 local Zones = require(Shared.Config.Zones)
 
 -- An egg in the inventory. `kind` is its design name (e.g. "MossStag"); eggs claimed before kinds existed have
--- none, and count as the zone's first egg of their rarity.
-export type EggItem = { uid: string, zone: number, rarity: string, kind: string?, claimedAt: number }
+-- none, and count as the zone's first egg of their rarity. `kg` is its weight (Shared/Weight), which the pet that
+-- hatches from it keeps.
+-- `variant` is set on an egg from the fuse machine: the mutation its pet will hatch with (instead of a rolled one).
+export type EggItem = {
+	uid: string,
+	zone: number,
+	rarity: string,
+	kind: string?,
+	kg: number,
+	claimedAt: number,
+	variant: string?,
+}
 
 -- An egg hatching in the pen: where it was put down (see Shared/Plots: studs in from the plaza-side fence, and
 -- along from the middle), when, and the closure bonus it has banked.
@@ -29,10 +43,13 @@ export type Incubating = {
 	zone: number,
 	rarity: string,
 	kind: string,
+	kg: number,
 	placedAt: number,
 	bonus: number,
 	inward: number,
 	along: number,
+	-- The mutation its pet hatches with, from a fused egg (EggItem.variant); nil means one is rolled.
+	variant: string?,
 }
 
 -- A hatched pet. `kind` is its design name in Shared/PetModels; `egg` is the egg it came from.
@@ -43,6 +60,8 @@ export type Pet = {
 	zone: number,
 	rarity: string,
 	variant: string,
+	-- Its weight (Shared/Weight): how big it is drawn, and how much it earns and costs to ride.
+	kg: number,
 	inPen: boolean,
 	hatchedAt: number,
 }
@@ -72,6 +91,50 @@ local Hatchery = {}
 -- Jungle went in as zone 4, ahead of the Ocean, at version 3. Older saves' eggs and pets from zone 4 on move one on.
 local ZONE_INSERTS = { { at = 4, version = 3 } }
 
+-- Pets renamed since: the Meerkat became the Horned Lizard (decided 23 Nov 2026).
+local RENAMED_PETS = { Meerkat = "HornedLizard" }
+
+-- Eggs whose rarity has changed since: the Sandy egg (the Horned Lizard's) and the Fennec egg swapped rarities
+-- (decided 23 Nov 2026). Saved eggs and pets keep the rarity they had, so theirs are brought up to date.
+local RERATED_EGGS = { Sandy = true, Fennec = true }
+
+-- Eggs deleted since, and the pets they hatched (decided 23 Nov 2026): the Jungle's four candidates the owner did not
+-- pick, and the Eternal Phoenix. Each was in a zone once, so a save may hold one; it becomes what its zone gives at
+-- its rarity now (the Eternal Phoenix becomes the Lava Dragon, which took its place).
+local DELETED_EGGS = { Chameleon = true, Morpho = true, Silverback = true, TitanBeetle = true, EternalPhoenix = true }
+local DELETED_PETS =
+	{ Chameleon = true, MorphoQueen = true, SilverbackKing = true, TitanBeetle = true, EternalPhoenix = true }
+
+-- Eggs taken out of their zones since, and the egg that took each one's place at the same rarity: the Lava Golem's
+-- and the Jade Temple Guardian's, whose pets moved to the Golem Egg, and the Cinder Boar's (shelved) (decided 26 Nov
+-- 2026), and the Treant's, whose pet moved to the Golem Egg when the Toadstool King took its place (27 Nov 2026). A
+-- save's unhatched egg of one of them becomes the egg that took its place, so no golem hatches from the runway any
+-- more; pets already hatched stay as they are.
+local REPLACED_EGGS = {
+	LavaGolem = "MoltenRhino",
+	JadeGuardian = "EclipseJaguar",
+	CinderBoar = "BlazeStallion",
+	Treant = "ToadstoolKing",
+}
+
+-- The egg a zone drops at a rarity, or failing that the one nearest that rarity. Nil if there is no such zone.
+local function eggInPlace(zone: number?, rarity: string?): { egg: string, rarity: string, pet: string }?
+	local place = if type(zone) == "number" then Zones.List[zone] else nil
+	if place == nil then
+		return nil
+	end
+	local info = if rarity then Rarities.Info[rarity] else nil
+	local wanted = if info then info.order else 1
+	local best, bestGap = nil, math.huge
+	for _, entry in place.eggs do
+		local gap = math.abs(Rarities.Info[entry.rarity].order - wanted)
+		if gap < bestGap then
+			best, bestGap = entry, gap
+		end
+	end
+	return best
+end
+
 -- Brings data saved by an older version up to date. `savedVersion` is the SchemaVersion the data was saved with
 -- (DataService reads it before filling in defaults); without one, only the version-free fixes run. Safe to run on
 -- every load.
@@ -98,6 +161,13 @@ function Hatchery.migrate(data: Data, savedVersion: number?)
 		data.Nests = nil
 	end
 	data.NestCount = nil
+	-- Eggs and pets from before weights (decided 26 Nov 2026) are each given one, rolled like a runway egg's from their
+	-- id, so it is the same on every load until it is saved. A weight out of range is put back in it.
+	for _, list in { data.Eggs or {}, data.Hatching, data.Pets } do
+		for _, item in list :: { any } do
+			item.kg = if type(item.kg) == "number" then Weight.clean(item.kg) else Weight.fromSeed(tostring(item.uid))
+		end
+	end
 	-- Zones put in ahead of others since the data was saved: everything from those zones on is one zone further.
 	if savedVersion then
 		for _, insert in ZONE_INSERTS do
@@ -144,6 +214,64 @@ function Hatchery.migrate(data: Data, savedVersion: number?)
 		for _, kind in silver do
 			data.Discovered[`{kind}/Silver`] = nil
 			data.Discovered[`{kind}/Gold`] = true
+		end
+	end
+	-- Renamed pets go by their new names, in the collection too.
+	for _, pet in data.Pets do
+		pet.kind = RENAMED_PETS[pet.kind] or pet.kind
+	end
+	if data.Discovered then
+		local renamed = {}
+		for key in data.Discovered do
+			local kind, variant = string.match(key, "^(.+)/(.+)$")
+			if kind and RENAMED_PETS[kind] then
+				table.insert(renamed, { key, `{RENAMED_PETS[kind]}/{variant}` })
+			end
+		end
+		for _, pair in renamed do
+			data.Discovered[pair[1]] = nil
+			data.Discovered[pair[2]] = true
+		end
+	end
+	-- Deleted eggs and pets become what their zone gives at their rarity now; they leave the collection.
+	for _, list in { data.Eggs or {}, data.Hatching } do
+		for _, item in list :: { any } do
+			local entry = if DELETED_EGGS[item.kind] then eggInPlace(item.zone, item.rarity) else nil
+			if entry then
+				item.kind, item.rarity = entry.egg, entry.rarity
+			elseif REPLACED_EGGS[item.kind] then
+				item.kind = REPLACED_EGGS[item.kind]
+			end
+		end
+	end
+	for _, pet in data.Pets do
+		local entry = if DELETED_PETS[pet.kind] then eggInPlace(pet.zone, pet.rarity) else nil
+		if entry then
+			pet.kind, pet.egg, pet.rarity = entry.pet, entry.egg, entry.rarity
+		end
+	end
+	if data.Discovered then
+		local deleted = {}
+		for key in data.Discovered do
+			local kind = string.match(key, "^(.+)/")
+			if kind and DELETED_PETS[kind] then
+				table.insert(deleted, key)
+			end
+		end
+		for _, key in deleted do
+			data.Discovered[key] = nil
+		end
+	end
+	-- Eggs whose rarity has changed, and the pets hatched from them, take their egg's rarity now.
+	for _, list in { data.Eggs or {}, data.Hatching, data.Pets } do
+		for _, item in list :: { any } do
+			local egg = if list == data.Pets then item.egg else item.kind
+			if egg and RERATED_EGGS[egg] then
+				local zone, rarity = EggSpec.placeOf(egg)
+				if zone == item.zone and rarity then
+					item.rarity = rarity
+				end
+			end
 		end
 	end
 	-- Saves from before the collection count it from the pets they have.
@@ -269,16 +397,18 @@ function Hatchery.place(data: Data, eggUid: string, inward: number, along: numbe
 		zone = item.zone,
 		rarity = item.rarity,
 		kind = Hatchery.eggKindOf(item),
+		kg = Weight.clean(item.kg),
 		placedAt = now,
 		bonus = 0,
 		inward = spotInward,
 		along = spotAlong,
+		variant = item.variant,
 	}
 	table.insert(data.Hatching, entry)
 	return entry, nil
 end
 
--- The eggs that have finished hatching by `now`.
+-- The eggs that have finished growing by `now`: ready to open.
 function Hatchery.ready(data: Data, now: number): { Incubating }
 	local done = {}
 	for _, entry in data.Hatching do
@@ -300,8 +430,8 @@ local function penCount(data: Data): number
 end
 
 -- Hatches an egg: it leaves the pen and its pet joins the player's pets, Normal or (by `variantRoll`, a random
--- number in [0, 1)) a Gold, Diamond or Rainbow mutation. A new pet goes straight into the pen if there is room.
--- Returns it.
+-- number in [0, 1)) a Gold, Diamond or Rainbow mutation, weighing what its egg did. A new pet goes straight into the
+-- pen if there is room. Returns it.
 function Hatchery.hatch(data: Data, entry: Incubating, now: number, petUid: string, variantRoll: number): Pet?
 	local index = table.find(data.Hatching, entry)
 	if index == nil then
@@ -314,13 +444,66 @@ function Hatchery.hatch(data: Data, entry: Incubating, now: number, petUid: stri
 		egg = entry.kind,
 		zone = entry.zone,
 		rarity = entry.rarity,
-		variant = PetWorth.rollVariant(variantRoll),
+		variant = entry.variant or PetWorth.rollVariant(variantRoll),
+		kg = Weight.clean(entry.kg),
 		inPen = penCount(data) < Hatchery.petCapacity(data),
 		hatchedAt = now,
 	}
 	table.insert(data.Pets, pet)
 	Hatchery.discover(data, pet)
 	return pet
+end
+
+-- Opens a ready egg (decided: hatching is manual, so a finished egg waits in the pen until its owner opens it) and
+-- hatches it (see Hatchery.hatch). Returns the pet, or nil and why not: "NoEgg", "NotReady" (still growing),
+-- "TooManyPets" (the player already has Tuning.MAX_PETS pets: the egg waits until they sell one).
+function Hatchery.open(data: Data, uid: string, now: number, petUid: string, variantRoll: number): (Pet?, string?)
+	local entry = nil
+	for _, candidate in data.Hatching do
+		if candidate.uid == uid then
+			entry = candidate
+			break
+		end
+	end
+	if entry == nil then
+		return nil, "NoEgg"
+	end
+	if HatchMath.timeLeft(entry.placedAt, entry.bonus, entry.rarity, now) > 0 then
+		return nil, "NotReady"
+	end
+	if #data.Pets >= Tuning.MAX_PETS then
+		return nil, "TooManyPets"
+	end
+	return Hatchery.hatch(data, entry, now, petUid, variantRoll), nil
+end
+
+-- Seconds of growth (at normal speed) left on the player's growing eggs, added up, or on one egg if `uid` is given:
+-- what Skip Growth's price is worked out from (Config/Shop).
+function Hatchery.growthLeft(data: Data, now: number, uid: string?): number
+	local total = 0
+	for _, entry in data.Hatching do
+		if uid == nil or entry.uid == uid then
+			total += HatchMath.timeLeft(entry.placedAt, entry.bonus, entry.rarity, now)
+		end
+	end
+	return total
+end
+
+-- Finishes growing the player's growing eggs (or the one with `uid`), so they are ready to open (Skip Growth, and the
+-- admin panel). Returns how many it finished.
+function Hatchery.finishGrowing(data: Data, now: number, uid: string?): number
+	local count = 0
+	for _, entry in data.Hatching do
+		if uid == nil or entry.uid == uid then
+			local left = HatchMath.timeLeft(entry.placedAt, entry.bonus, entry.rarity, now)
+			if left > 0 then
+				-- A second over, so rounding never leaves a sliver of time to wait.
+				entry.bonus += left + 1
+				count += 1
+			end
+		end
+	end
+	return count
 end
 
 -- Banks the hatching boost from the closure that ended as the cycle starting at `cycleStart` began.
@@ -463,7 +646,9 @@ function Hatchery.state(data: Data, incomeMultiplier: number?)
 			zone = item.zone,
 			rarity = item.rarity,
 			kind = Hatchery.eggKindOf(item),
+			kg = item.kg,
 			claimedAt = item.claimedAt,
+			variant = item.variant,
 		})
 	end
 	return {
