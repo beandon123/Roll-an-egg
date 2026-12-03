@@ -587,6 +587,19 @@ local function petsTab(scope, run: Run)
 		}),
 		section(scope, "PetActions", "Pets in the world", 5, {
 			grid(scope, "Buttons", 1, 2, {
+				-- One of every pet in the zone picked, into the inventory (to fill an Index page; 2 Dec 2026).
+				button(scope, {
+					Name = "GiveZone",
+					LayoutOrder = 0,
+					Text = "Give all this zone's pets",
+					OnClick = function()
+						run("GiveZonePets", {
+							zone = peek(AdminState.petZone),
+							mutation = peek(AdminState.petMutation),
+							kg = peek(AdminState.weight),
+						})
+					end,
+				}),
 				button(scope, {
 					Name = "ShowZone",
 					LayoutOrder = 1,

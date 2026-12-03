@@ -48,6 +48,10 @@ local TEMPLATE = {
 		Owned = {},
 		Equipped = "",
 	},
+	-- Zone saddles won in the Index (Config/Saddles): zone key -> true. The one picked to ride with ("" for none)
+	-- boosts Max Stamina by its rarity.
+	Saddles = {},
+	SaddleEquipped = "",
 	-- The training stick in front of the pen (Config/Sticks): its tier, and the Max Stamina rolling on it has added
 	-- (before multipliers, like MaxStaminaBonus).
 	StickLevel = 1,

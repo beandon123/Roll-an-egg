@@ -34,6 +34,7 @@ local LeftPet = require(Shared.LeftPet)
 local Net = require(Shared.Net)
 local PetRig = require(Shared.PetRig)
 local PetWorth = require(Shared.PetWorth)
+local Saddles = require(Shared.Config.Saddles)
 
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
@@ -193,8 +194,9 @@ local function summon(player: Player)
 		Net.Notice:FireClient(player, "Too tired to ride! Rest a moment first.", TIRED_COLOR)
 		return
 	end
-	-- A saddle on its back for the rider, moving with the limb they sit on (Shared/PetRig).
-	PetRig.addSaddle(model)
+	-- A saddle on its back for the rider, moving with the limb they sit on (Shared/PetRig): the zone saddle they picked
+	-- in the Index, if any (Config/Saddles).
+	PetRig.addSaddle(model, Saddles.equippedOf(data))
 	local petRoot = model.PrimaryPart :: BasePart
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then

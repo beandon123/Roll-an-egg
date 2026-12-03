@@ -374,8 +374,10 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           look like this as well"; built): "Sell Pets", a lime title bar, Sort By Value / Rarity, Select All, cards of
           the pets out of the pen and the eggs carried (name, rarity, mutation and size, 3D picture, $/s, price), picked
           by tapping, then "Total Value" and "Sell (n)" sell them together. Pets in the pen and the ridden pet are not
-          listed (the reference: "equipped in your pen cannot be sold"). Read as selling pets and eggs on one grid
-          (proposed; the alternative is a separate tab for eggs)
+          listed (the reference: "equipped in your pen cannot be sold"). Pets and eggs are on tabs of their own at
+          the same stall (decided 2 Dec 2026: "Eggs and pets should both be sellable at the same kiosk, but have
+          separate tabs"; built): **Pets (n)** and **Eggs (n)** over the cards, the title "Sell Pets" or "Sell Eggs",
+          and changing tab drops the picks
 - [ ] Fuse machine (decided): put in 3 of the same pet -> get an egg of that pet, which usually hatches one size
       bigger; it consolidates small pets into bigger ones and clears spare pets out of inventories
     - [ ] Exactly 3 pets of the same species (decided): 3 Woolly Mammoths, never a Mammoth and a Dolphin
@@ -799,7 +801,12 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
                 Divine: Fortress Golem
     So the egg is two Mythic, two Secret, one Eternal and one Divine, no Legendary (it was to be one Legendary and one
     Mythic). The Fortress Golem is Divine, a rarity made for it (decided 29 Nov 2026: "rarest golem should be 1%,
-    make a new divine tier for it"; built). The Treant is in the egg; the Forest hatched it too until it had another Mythic to take
+    make a new divine tier for it"; built). It was made grander as the egg's top pet (2 Dec 2026: "Make Fortress
+    golem look grander, if i dont like the changes we will revert"), with a great golden halo studded with glowing
+    jewels behind it, a gold crest over its gate, gold edging, a tall red spire with a glowing gold tip on its watch
+    turret and golden sparkles in place of embers, then reverted the same day at the owner's request (decided 2 Dec
+    2026: "Revert the fortress golem changes"): it keeps its 29 Nov look, and the grander version is kept in a git
+    stash. The Treant is in the egg; the Forest hatched it too until it had another Mythic to take
     its place (decided 26 Nov 2026). The Sand, Rune, Moon, Storm and Glacier Golems are shelved, not deleted (proposed:
     the project keeps retired pets; nobody can own one yet, so they could be deleted outright if the owner prefers).
     The Forest's new Mythic (decided 27 Nov 2026): offered a Glade Unicorn, Grove Dragon, Toadstool King, Bloom Lion
@@ -815,7 +822,9 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
     over (body, head, haunches, rump and legs), mottled with darker blotches and covered in raised warts, each darker
     or tan at its base with a pale tip, and its rider's toadstool cap is smooth too. The owner also asked to rename
     both eggs, the Owl's Toadstool Egg and the Toadstool King Egg, whose names were too close: they are the
-    **Mushroom Egg** and the **Crowned Toad Egg** (proposed names; the eggs' kinds stay `Toadstool` and
+    **Mushroom Egg** and the **Crowned Toad Egg** (recoloured to match the pet's chunky redraw, decided 2 Dec 2026:
+    olive-brown with a darker back, few bumps, a cream belly, fierce glowing gold eyes under heavy brows, a gold collar
+    with a glowing jewel and a small red toadstool on each side; proposed names; the eggs' kinds stay `Toadstool` and
     `ToadstoolKing`, so saves keep them). Then (decided 28 Nov 2026) the owner still did not like it and asked for "a
     large brownish greenish toad without all the warts and mushrooms", to "scale those back hard", keep a crown and
     "make it look cool". Built: the same smooth shape in olive-brown, darker brown over its back, a few dark blotches
@@ -951,8 +960,35 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
           shoulders, a second giant striding far off; a giant's sword and shield lie by the trail, and a tiny
           traveller in a red cape rolls an egg towards it. (The sanctum with the golem's heart is gone from the
           painting; the shelved 3D view still has it.)
-    - [ ] Rewards (proposed 29 Nov 2026): a pet found pays 100 s of a typical Normal one's income and a tenth of its
-          egg's stamina requirement as Max Stamina for good; a page completed pays as much again as all its pets.
+    - [x] Rewards pay money and stamina, scaling with zone and rarity (decided 2 Dec 2026; amounts proposed 29 Nov
+          2026, built): a pet found pays 100 s of a typical Normal one's income and a tenth of its egg's stamina
+          requirement as Max Stamina for good; a page completed pays as much again as all its pets.
+    - [x] Zone saddles (decided 2 Dec 2026: "there should be a reward for a unique saddle pertaining to that zone,
+          that gives bonus total stamina and scales with zones"; built): completing a zone's page also gives that
+          zone's saddle (`Config/Saddles.luau`), drawn in the zone's colours in cloth with a glowing gem of its own on
+          the horn and each side (the Volcano's trim glows). The Giants Egg's page gives no saddle (proposed). Saved in
+          `Saddles`
+    - [x] Saddles are picked, and each one's boost depends on its rarity (decided 2 Dec 2026: "make saddles
+          choosable, but the percent stamina boost given per saddle depends on the rarity of it"; built): each zone's
+          saddle has a rarity rising zone by zone, Forest Common, Desert Uncommon, Snow Rare, Jungle Epic, Ocean
+          Legendary, Volcano Mythic, Prehistoric Secret (proposed), and multiplies Max Stamina by its rarity's boost:
+          Common +5%, Uncommon +10%, Rare +15%, Epic +20%, Legendary +25%, Mythic +30%, Secret +40% (Eternal +50%,
+          Divine +60% for later; proposed). The one picked is on every pet ridden and only it counts. Picked on the
+          Index: a claimed zone page's button says **EQUIP!**, or **EQUIPPED!** for the one on (tap it to take it off);
+          the saddle's name, rarity (in its colour) and boost are over the box. A newly won saddle goes on if it
+          beats the one on. Saved in `SaddleEquipped`; remote `EquipSaddle`. Read as a rarity for each zone's saddle;
+          the alternative, saddles won at a random rarity, was not built
+    - [x] Each saddle has its own design from its zone's theme, with a small picture of it beside the equip button
+          (decided 2 Dec 2026: "each saddle should have its own design based off the theme of their zone, there
+          should be a small image of it next to the equip button", then "make the saddles cooler and more
+          distinct"; built): `Shared/SaddleDesigns.luau` gives each its own shape: Forest leafy antler branches,
+          toadstools and an acorn; Desert golden wings round a glowing sun, tassels and a gold pyramid; Snow an ice
+          back, a crown of glowing ice shards, fur and icicles; Jungle a great feather fan, tiger stripes, palm fronds
+          and a tiki mask; Ocean a scallop shell back, a wave curling away behind, starfish and a clam with a glowing
+          pearl; Volcano an obsidian throne with glowing-tipped ram's horns, lava cracks and drips and a magma orb in
+          claws; Prehistoric amber-glowing stegosaurus plates, tail spikes, ribs, teeth and a triceratops skull (the
+          pieces chosen are proposed). The picture is a turning 3D view (`PetRig.buildSaddle`) in a
+          small square left of the zone card's button, on every page that has a saddle, won or not
           Per-rarity rewards and a full-completion reward are not built. The reference's "EQUIP SADDLE!" banner was
           left out
 - [ ] Rebirth: on hold for now (decided); first candidate for a post-launch update
@@ -1100,9 +1136,10 @@ would have an announcement on screen, perhaps a timer as well showing the next e
           egg size 1.5; no runway egg drops it yet
     - [x] Prices (decided 29 Nov 2026, the reference's): 1 egg 90 Robux, 3 for 225, 10 for 720, 50 for 3,150 (struck
           through from 4,950). Four developer products, `productId = 0` until made on the Creator Dashboard
-    - [ ] Chances (proposed 29 Nov 2026, the reference's spread; the rarest at 1% decided 29 Nov 2026: "rarest golem
-          should be 1%"): Coral Golem 38%, Treant 24%, Mossy Ruins Golem 18%, Lava Golem 11%, Clockwork Golem 8%,
-          Fortress Golem (Divine) 1%
+    - [x] Chances (decided 2 Dec 2026: "1% for divine, 5% for eternal, then fill out the rest properly, treant
+          should be rarer than coral, lava should be rarer than ruins"; built): Coral Golem 45%, Treant 27%, Mossy
+          Ruins Golem 14%, Lava Golem 8% (these four proposed), Clockwork Golem (Eternal) 5%, Fortress Golem (Divine)
+          1%. Were 38, 24, 18, 11, 8 and 1% (29 Nov 2026)
     - [ ] Mutations (decided 29 Nov 2026: the rarest can roll "in magma mutation or any other mutation as well";
           odds proposed): every golem rolls Molten 1%, Rainbow 1%, Diamond 4%, Gold 8%; the card shows the Fortress
           Golem in Molten. "Magma" read as the game's Molten mutation

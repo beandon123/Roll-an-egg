@@ -1949,6 +1949,20 @@ return function(harness)
 			expect.equal(inventory.eggs[2].count, 3)
 			expect.equal(inventory.pets[1].name, "Lava Dragon")
 
+			-- A whole zone's pets at once (2 Dec 2026), and the Giants Egg's golems as zone 0; each counts as found.
+			ok, message = admin(session, player, "GiveZonePets", { zone = 1 })
+			expect.truthy(ok, message)
+			expect.equal(#data.Pets, 9, "the Forest's eight")
+			expect.truthy(data.Discovered["Fox/Normal"], "found, for the Index")
+			ok, message = admin(session, player, "GiveZonePets", { zone = 0, mutation = "Gold" })
+			expect.truthy(ok, message)
+			expect.equal(#data.Pets, 15, "and the six golems")
+			expect.truthy(data.Discovered["FortressGolem/Gold"])
+			expect.falsy((admin(session, player, "GiveZonePets", { zone = 99 })))
+			for _ = 1, 9 + 6 - 1 do
+				table.remove(data.Pets)
+			end
+
 			-- Nonsense is refused, and a huge count is not trusted.
 			expect.falsy((admin(session, player, "GivePet", { pet = "Dinosaur" })))
 			admin(session, player, "GiveEgg", { egg = "Leafy", count = 1e9 })
@@ -2525,6 +2539,56 @@ return function(harness)
 				end
 			end
 			expect.equal(titans, 1, "one Titan egg")
+		end)
+	end)
+
+	describe("Server: zone saddles", function()
+		it("draws each zone's saddle with a design of its own, on a pet or on its own for its picture", function()
+			local session = startServer()
+			local Shared = session:service("ReplicatedStorage").Shared
+			local PetRig = session:require(Shared.PetRig)
+			local Saddles = session:require(Shared.Config.Saddles)
+			-- Decided 2 Dec 2026: each saddle its own design after its zone, then cooler and more distinct: a piece only
+			-- that zone's has, each, and the Snow, Ocean and Volcano with backs of their own (ice, a shell, a throne).
+			local ownBack = { Snow = "IceBack", Ocean = "Rib", Volcano = "Throne" }
+			local own = {
+				Forest = "Acorn",
+				Desert = "Wing",
+				Snow = "Shard",
+				Jungle = "Feather",
+				Ocean = "Wave",
+				Volcano = "DemonHorn",
+				Prehistoric = "Frill",
+			}
+			for _, style in Saddles.List do
+				local saddle = PetRig.buildSaddle(style.id)
+				expect.truthy(saddle, style.id)
+				expect.equal(saddle:GetAttribute("Zone"), style.id)
+				expect.truthy(saddle:FindFirstChild(own[style.id]), `{style.id} has its {own[style.id]}`)
+				expect.truthy(saddle:FindFirstChild("Gem") and saddle:FindFirstChild("Seat"), style.id)
+				if ownBack[style.id] then
+					expect.truthy(saddle:FindFirstChild(ownBack[style.id]), `{style.id} has its own back`)
+					expect.falsy(saddle:FindFirstChild("Back"), `{style.id} has no leather back`)
+				else
+					expect.truthy(saddle:FindFirstChild("Back"), `{style.id} has the leather back`)
+				end
+				local parts = #saddle:GetChildren()
+				expect.truthy(parts <= 60, `{style.id} has {parts} parts`)
+				for id, name in own do
+					if id ~= style.id then
+						expect.falsy(saddle:FindFirstChild(name), `{style.id} has no {name}`)
+					end
+				end
+			end
+			expect.equal(PetRig.buildSaddle("Nonsense"), nil)
+			-- On a pet: welded to the limb its rider sits on, with the zone's design.
+			local pet = PetRig.build("Fox")
+			PetRig.addSaddle(pet, Saddles.ById.Ocean)
+			expect.truthy(pet.Saddle:FindFirstChild("Pearl"), "the Ocean's pearl")
+			expect.equal(
+				pet.Saddle.Rib:FindFirstChildOfClass("WeldConstraint").Part0.Name,
+				pet:GetAttribute("SeatLimb")
+			)
 		end)
 	end)
 
@@ -4375,6 +4439,17 @@ return function(harness)
 			expect.equal(session:lastSent("StaminaChanged", player).args[4], 108)
 			task.wait(0.3)
 			expect.equal((invoke(session, "ClaimIndex", player, "pet:Fox")), false, "once only")
+
+			-- Picking a zone saddle won (decided 2 Dec 2026): only one owned, and it boosts Max Stamina by its rarity.
+			task.wait(0.3)
+			expect.equal((invoke(session, "EquipSaddle", player, "Forest")), false, "not won yet")
+			data.Saddles = { Forest = true }
+			task.wait(0.3)
+			local equipped, now = invoke(session, "EquipSaddle", player, "Forest")
+			expect.equal(equipped, true)
+			expect.equal(now.saddle, "Forest")
+			expect.equal(data.SaddleEquipped, "Forest")
+			expect.near(session:lastSent("StaminaChanged", player).args[4], 108 * 1.05, 0.01)
 		end)
 	end)
 end

@@ -714,36 +714,62 @@ Designs.Treant = {
 }
 
 -- The Toadstool King's egg, a toad's face under a little crown, named the Crowned Toad Egg (decided 27 Nov 2026).
+-- Recoloured to match the pet's chunky redraw (decided 2 Dec 2026: "Crowned toad egg should match colors"):
+-- olive-brown with a darker brown back and a few dark blotches, hardly any bumps, a cream belly, fierce glowing golden
+-- eyes under heavy brows, a gold collar with a glowing jewel, and a small red toadstool on each side, like the pet's
+-- on its haunches.
 Designs.ToadstoolKing = {
 	name = "Crowned Toad Egg",
 	hatches = "Toadstool King",
 	seed = 19,
 	profile = "Round",
 	draw = function(egg)
-		-- A warty olive toad with a cream belly, a wide grin and bulging golden eyes.
-		egg:base(FOREST.toad)
-		blotches(egg, FOREST.toadDark, 0.22, 5, 2, 15)
-		speckle(egg, FOREST.wart, 0.07, 9, 2, 14)
-		egg:spot(5, 90, 8, FOREST.cream)
+		-- The pet's own colours (PetModels/Forest, ToadstoolKing).
+		local SKIN = rgb(116, 112, 60)
+		local SKIN_BACK = rgb(86, 78, 42)
+		local SKIN_DARK = rgb(70, 62, 34)
+		local BLOTCH = rgb(82, 72, 40)
+		local BELLY = rgb(228, 208, 152)
+		local EYE = rgb(255, 204, 60)
+		egg:base(SKIN)
+		-- The darker back, away from its face.
+		egg:paint(function(cell)
+			local a = cell.angle
+			if cell.y >= 6 and (a > 165 or a < 15) then
+				return SKIN_BACK
+			end
+			return nil
+		end)
+		blotches(egg, BLOTCH, 0.14, 5, 2, 15)
+		speckle(egg, SKIN_DARK, 0.025, 9, 2, 14)
+		egg:spot(5, 90, 8, BELLY)
 		egg:paint(function(cell)
 			local a = cell.angle
 			if cell.y == 10 and a > 52 and a < 128 then
 				return FOREST.ink
 			elseif cell.y == 11 and ((a > 44 and a <= 52) or (a >= 128 and a < 136)) then
 				return FOREST.ink
+			elseif cell.y == 7 and a > 50 and a < 130 then
+				-- The gold collar across its chest.
+				return FOREST.gold
 			end
 			return nil
 		end)
+		local jewelX, jewelZ = egg:outward(7, 90, 0)
+		egg:set(jewelX, 7, jewelZ, FOREST.glow, NEON)
 		for _, angle in { 64, 116 } do
 			for layer = 12, 13 do
 				local x, z = egg:outward(layer, angle, 0)
-				egg:set(x, layer, z, FOREST.gold, NEON)
+				egg:set(x, layer, z, EYE, NEON)
 			end
-			local x, z = egg:outward(14, angle, 0)
-			egg:set(x, 14, z, FOREST.toad)
+			-- A heavy brow over each eye.
+			for _, step in { -8, 0, 8 } do
+				local x, z = egg:outward(14, angle + step, 0)
+				egg:set(x, 14, z, SKIN_DARK)
+			end
 		end
-		-- Red toadstools spotted white growing from its back and sides, and glowing ones between them.
-		for _, place in { { 7, 200 }, { 9, 300 }, { 5, 250 }, { 11, 160 } } do
+		-- A small red toadstool spotted white on each side, like the pet's on its haunches.
+		for _, place in { { 7, 200 }, { 7, 340 } } do
 			local layer, angle = place[1], place[2]
 			local x, z = egg:outward(layer, angle, 0)
 			egg:set(x, layer, z, FOREST.cream)
@@ -752,7 +778,8 @@ Designs.ToadstoolKing = {
 				egg:set(cx, layer + 1, cz, if out == 1 and layer % 2 == 1 then FOREST.cream else FOREST.red)
 			end
 		end
-		spots(egg, FOREST.glow, { { 6, 330, 1.6 }, { 8, 20, 1.4 }, { 4, 170, 1.4 }, { 12, 230, 1.4 } }, NEON)
+		-- Softly glowing glands behind its eyes.
+		spots(egg, FOREST.glow, { { 12, 36, 1.2 }, { 12, 144, 1.2 } }, NEON)
 		-- A crown on top: a golden band, its points tipped with glowing jewels, round a glowing toadstool.
 		for x = -2, 1 do
 			for z = -2, 1 do

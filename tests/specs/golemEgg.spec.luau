@@ -97,7 +97,14 @@ return function(harness)
 			expect.equal(rarest.rarity, "Divine")
 			expect.equal(rarest.chance, 0.01)
 			expect.truthy(rarest.chance == 0.01 or rarest.chance == 0.005, "the owner: 1% or .5%")
-			expect.equal(GolemEgg.percent(0.38), "38%")
+			-- Decided 2 Dec 2026: Eternal 5%, the Treant rarer than the Coral Golem, the Lava rarer than the Mossy Ruins.
+			local chance = {}
+			for _, entry in GolemEgg.pets do
+				chance[entry.pet] = entry.chance
+			end
+			expect.equal(chance.ClockworkGolem, 0.05)
+			expect.truthy(chance.Treant < chance.CoralGolem and chance.LavaGolem < chance.MossyRuinsGolem)
+			expect.equal(GolemEgg.percent(0.45), "45%")
 			expect.equal(GolemEgg.percent(0.01), "1%")
 			expect.equal(GolemEgg.percent(0.005), "0.5%")
 		end)
@@ -119,8 +126,10 @@ return function(harness)
 
 		it("rolls golems and mutations by their chances, Molten among the mutations", function()
 			expect.equal(GolemEgg.rollPet(0).pet, "CoralGolem")
-			expect.equal(GolemEgg.rollPet(0.379).pet, "CoralGolem")
-			expect.equal(GolemEgg.rollPet(0.38).pet, "Treant")
+			expect.equal(GolemEgg.rollPet(0.449).pet, "CoralGolem")
+			expect.equal(GolemEgg.rollPet(0.45).pet, "Treant")
+			expect.equal(GolemEgg.rollPet(0.945).pet, "ClockworkGolem")
+			expect.equal(GolemEgg.rollPet(0.989).pet, "ClockworkGolem")
 			expect.equal(GolemEgg.rollPet(0.995).pet, "FortressGolem")
 			expect.equal(GolemEgg.rollPet(0.99999).pet, "FortressGolem")
 			expect.equal(GolemEgg.rollMutation(0), "Molten")
@@ -274,6 +283,67 @@ return function(harness)
 			local state = Index.state(data)
 			expect.truthy(table.find(state.claimed, "pet:Squirrel"))
 			expect.truthy(table.find(state.discovered, "Fox/Normal"))
+			-- Decided 2 Dec 2026: a zone page also gives that zone's saddle.
+			expect.truthy(data.Saddles and data.Saddles.Forest, "the Forest Saddle")
+			expect.equal(all.saddles[1], "Forest")
+			expect.equal(data.SaddleEquipped, "Forest", "put on, with none on before")
+			expect.equal(Index.state(data).saddle, "Forest")
+			expect.equal(Index.state(data).saddles[1], "Forest")
+		end)
+
+		it("gives each zone page a saddle whose rarity sets its boost, and rides with the one picked", function()
+			local Saddles = harness.load("src/shared/Config/Saddles")
+			local Stats = harness.load("src/server/Logic/Stats")
+			local Rarities = harness.load("src/shared/Config/Rarities")
+			expect.equal(#Saddles.List, 7)
+			for index, saddle in Saddles.List do
+				expect.equal(saddle.zone, index)
+				expect.equal(Collection.pageReward(Collection.PagesById[saddle.id]).saddle, saddle.id)
+				-- Decided 2 Dec 2026: the boost depends on the saddle's rarity (rising zone by zone).
+				expect.truthy(Rarities.Info[saddle.rarity], saddle.id .. " has a rarity")
+				expect.equal(Saddles.boost(saddle), Saddles.BOOST[saddle.rarity])
+				if index > 1 then
+					expect.truthy(
+						Saddles.boost(saddle) > Saddles.boost(Saddles.List[index - 1]),
+						saddle.id .. " gives more"
+					)
+				end
+			end
+			expect.equal(Saddles.ById.Forest.rarity, "Common")
+			expect.equal(Saddles.ById.Prehistoric.rarity, "Secret")
+			expect.equal(
+				Collection.pageReward(Collection.PagesById.GolemEgg).saddle,
+				nil,
+				"no saddle for the Giants Egg"
+			)
+			expect.equal(Saddles.percent(Saddles.ById.Forest), "+5%")
+
+			-- Only the saddle picked counts, and only one that is owned.
+			local data = newData()
+			local plain = Stats.maxStamina(data)
+			data.Saddles = { Forest = true, Volcano = true }
+			expect.near(Stats.maxStamina(data), plain, 1e-6, "none picked")
+			expect.equal(Index.equipSaddle(data, "Forest"), true)
+			expect.near(Stats.maxStamina(data), plain * 1.05, 1e-6)
+			expect.equal(Index.equipSaddle(data, "Volcano"), true)
+			expect.near(Stats.maxStamina(data), plain * Saddles.BOOST.Mythic, 1e-6)
+			expect.equal(Index.equipSaddle(data, "Snow"), false, "not owned")
+			expect.equal(Index.equipSaddle(data, "Nonsense"), false)
+			expect.equal(data.SaddleEquipped, "Volcano")
+			expect.equal(Index.equipSaddle(data, ""), true, "taken off")
+			expect.near(Stats.maxStamina(data), plain, 1e-6)
+			expect.equal(Saddles.multiplierOf({}), 1)
+
+			-- A newly won saddle goes on only if it beats the one on.
+			data.SaddleEquipped = "Volcano"
+			data.IndexClaimed = {}
+			data.Discovered = {}
+			for _, entry in Collection.PagesById.Desert.entries do
+				data.Discovered[entry.kind .. "/Normal"] = true
+			end
+			Index.claim(data, "page:Desert")
+			expect.truthy(data.Saddles.Desert, "won")
+			expect.equal(data.SaddleEquipped, "Volcano", "kept the better one on")
 		end)
 	end)
 

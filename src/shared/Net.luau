@@ -94,6 +94,7 @@ local FUNCTIONS = {
 	"FusePets", -- player -> server: ({ petUid, petUid, petUid }) -> (ok, egg or reason): the fuse machine (Logic/Fuse)
 	"GetIndex", -- player -> server: () -> { discovered, claimed }: the Index's state (Shared/Collection)
 	"ClaimIndex", -- player -> server: (key or "All") -> (ok, { dollars, stamina, count }, state): an Index reward
+	"EquipSaddle", -- player -> server: (saddleId or "") -> (ok, state): ride with a zone saddle won (Config/Saddles)
 }
 
 local Net = {}

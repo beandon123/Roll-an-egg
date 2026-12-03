@@ -21,6 +21,8 @@ local Collection = Load.shared("Collection")
 local Index = Load.shared("Config", "Index")
 local NumberFormat = Load.shared("NumberFormat")
 local Zones = Load.shared("Config", "Zones")
+local Rarities = Load.shared("Config", "Rarities")
+local Saddles = Load.shared("Config", "Saddles")
 
 local CardBits = require(script.Parent.CardBits)
 local PetPictures = require(script.Parent.PetPictures)
@@ -54,11 +56,14 @@ local BOX_GREEN = Color3.fromRGB(28, 48, 32)
 local BOX_RIM = Color3.fromRGB(62, 98, 62)
 local COMPLETE_HEIGHT = 94
 local COMPLETE_MARGIN = 7
+-- The zone saddle's picture beside the button in that box (pixels across, square).
+local SADDLE_PICTURE = 34
 
 local IndexPanel = {}
 
--- What the server says: { discovered = { ["Fox/Gold"] = true }, claimed = { ["pet:Fox"] = true } }.
-IndexPanel.state = UiState.scope:Value({ discovered = {}, claimed = {} })
+-- What the server says: { discovered = { ["Fox/Gold"] = true }, claimed = { ["pet:Fox"] = true },
+-- saddles = { Forest = true }, saddle = "Forest" } (the zone saddles owned and the one ridden with, "" for none).
+IndexPanel.state = UiState.scope:Value({ discovered = {}, claimed = {}, saddles = {}, saddle = "" })
 -- How many rewards are waiting to be claimed (the Index tab's badge).
 IndexPanel.claimableCount = UiState.scope:Computed(function(use)
 	local state = use(IndexPanel.state)
@@ -83,7 +88,14 @@ function IndexPanel.setState(state: any)
 			claimed[key] = true
 		end
 	end
-	IndexPanel.state:set({ discovered = discovered, claimed = claimed })
+	local saddles = {}
+	for _, id in (if typeof(state.saddles) == "table" then state.saddles else {}) :: { any } do
+		if typeof(id) == "string" then
+			saddles[id] = true
+		end
+	end
+	local saddle = if typeof(state.saddle) == "string" then state.saddle else ""
+	IndexPanel.state:set({ discovered = discovered, claimed = claimed, saddles = saddles, saddle = saddle })
 end
 
 local function claim(key: string)
@@ -184,9 +196,15 @@ local function zoneCard(scope, page, height: number)
 		})
 	local reward = Collection.pageReward(page)
 	local key = Collection.pageKey(page.id)
+	local saddle = if reward.saddle then Saddles.ById[reward.saddle] else nil
+	-- Claimed, a zone page's button picks its saddle to ride with (decided 2 Dec 2026): "Equip" while another (or
+	-- none) is on, "Equipped" while it is on.
 	local status = scope:Computed(function(use)
 		local state = use(IndexPanel.state)
 		if state.claimed[key] then
+			if saddle and state.saddles[saddle.id] then
+				return if state.saddle == saddle.id then "Equipped" else "Equip"
+			end
 			return "Claimed"
 		end
 		return if Collection.isComplete(state.discovered, page) then "Ready" else "Locked"
@@ -231,6 +249,23 @@ local function zoneCard(scope, page, height: number)
 				Stroke = 3,
 				ZIndex = 3,
 			}),
+			-- A zone page also gives its zone's saddle (Config/Saddles), named just over the box with its rarity (in
+			-- that rarity's colour) and the Max Stamina boost it gives.
+			if saddle
+				then CardBits.label(scope, {
+					Name = "Saddle",
+					AnchorPoint = Vector2.new(0.5, 1),
+					Position = UDim2.new(0.5, 0, 1, -(COMPLETE_MARGIN + COMPLETE_HEIGHT + 3)),
+					Size = UDim2.new(1, -12, 0, 34),
+					Text = `+ {saddle.name}\n{string.upper(saddle.rarity)} {Saddles.percent(saddle)} ⚡`,
+					TextColor3 = rgb(Rarities.Info[saddle.rarity].color),
+					TextScaled = true,
+					TextWrapped = true,
+					MaxTextSize = 15,
+					Stroke = 2,
+					ZIndex = 3,
+				})
+				else {},
 			-- "COMPLETE:" and its reward, in a dark green box edged in black.
 			scope:New("Frame")({
 				Name = "Complete",
@@ -265,27 +300,59 @@ local function zoneCard(scope, page, height: number)
 						Position = UDim2.fromOffset(12, 28),
 						Size = UDim2.new(1, -20, 0, 20),
 					}),
+					-- A small 3D picture of the zone's saddle beside its button (decided 2 Dec 2026).
+					if saddle
+						then scope:New("Frame")({
+							Name = "SaddlePicture",
+							AnchorPoint = Vector2.new(0, 1),
+							Position = UDim2.new(0, 6, 1, -5),
+							Size = UDim2.fromOffset(SADDLE_PICTURE, SADDLE_PICTURE),
+							BackgroundColor3 = Color3.fromRGB(24, 40, 30),
+							[Children] = {
+								Widgets.corner(scope, 5),
+								Widgets.border(scope, 2, StudPanel.EDGE),
+								PetPictures.view(scope, {
+									Name = "Picture",
+									Size = UDim2.fromScale(1, 1),
+									Kind = saddle.id,
+									Saddle = true,
+								}),
+							},
+						})
+						else {},
 					StudPanel.button(scope, {
 						Name = "Claim",
-						AnchorPoint = Vector2.new(0.5, 1),
-						Position = UDim2.new(0.5, 0, 1, -7),
-						Size = UDim2.new(1, -14, 0, 32),
+						AnchorPoint = Vector2.new(1, 1),
+						Position = UDim2.new(1, -7, 1, -7),
+						Size = if saddle then UDim2.new(1, -(SADDLE_PICTURE + 18), 0, 32) else UDim2.new(1, -14, 0, 32),
 						Colors = scope:Computed(function(use)
-							return if use(status) == "Ready" then StudPanel.GREEN else StudPanel.GREY
+							local now = use(status)
+							return if now == "Ready" or now == "Equip"
+								then StudPanel.GREEN
+								elseif now == "Equipped" then StudPanel.GOLD
+								else StudPanel.GREY
 						end),
 						Text = scope:Computed(function(use)
 							local now = use(status)
 							return if now == "Ready"
 								then "CLAIM!"
+								elseif now == "Equip" then "EQUIP!"
+								elseif now == "Equipped" then "EQUIPPED!"
 								elseif now == "Claimed" then "CLAIMED!"
 								else "FIND ALL"
 						end),
 						TextColor3 = Theme.WHITE,
 						Stroke = 2.5,
-						TextSize = 18,
+						TextSize = if saddle then 14 else 18,
 						OnActivated = function()
-							if Fusion.peek(status) == "Ready" then
+							local now = Fusion.peek(status)
+							if now == "Ready" then
 								claim(key)
+							elseif saddle and now == "Equip" then
+								UiState.actions.equipSaddle(saddle.id)
+							elseif now == "Equipped" then
+								-- Tapping the one on takes it off.
+								UiState.actions.equipSaddle("")
 							end
 						end,
 					}),

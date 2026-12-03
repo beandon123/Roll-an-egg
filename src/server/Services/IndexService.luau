@@ -48,9 +48,32 @@ local function onClaimIndex(player: Player, key: unknown)
 	return paid.count > 0, paid, Index.state(data)
 end
 
+-- Rides with a zone saddle the player owns (or none for ""), which sets their Max Stamina boost. The saddle goes on
+-- their pet the next time they call it.
+local function onEquipSaddle(player: Player, id: unknown)
+	if typeof(id) ~= "string" or #id > MAX_KEY_LENGTH then
+		return false, nil
+	end
+	local time = os.clock()
+	if time - (lastRequestAt[player] or -math.huge) < REQUEST_COOLDOWN then
+		return false, nil
+	end
+	lastRequestAt[player] = time
+	local data = DataService.GetData(player)
+	if data == nil then
+		return false, nil
+	end
+	local ok = Index.equipSaddle(data, id)
+	if ok then
+		RunwayService.RefreshMaxStamina(player)
+	end
+	return ok, Index.state(data)
+end
+
 function IndexService.Init()
 	Net.GetIndex.OnServerInvoke = onGetIndex
 	Net.ClaimIndex.OnServerInvoke = onClaimIndex
+	Net.EquipSaddle.OnServerInvoke = onEquipSaddle
 	Players.PlayerRemoving:Connect(function(player)
 		lastRequestAt[player] = nil
 	end)

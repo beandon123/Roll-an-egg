@@ -390,6 +390,44 @@ commands.GivePet = function(player, args)
 		inventoryOf(data)
 end
 
+-- One of every pet in a zone (zone 0: the Giants Egg's golems), in the mutation and at the weight picked, straight
+-- into the inventory, so a whole Index page can be completed and claimed for testing (owner's request, 2 Dec 2026).
+commands.GiveZonePets = function(player, args)
+	if not isWhole(args.zone, 0, #Zones.List) then
+		return false, "Pick a zone."
+	end
+	local mutation = mutationOf(args)
+	if mutation == nil then
+		return false, "That is not a mutation."
+	end
+	local data = DataService.GetData(player)
+	if data == nil then
+		return false, "Your data has not loaded yet."
+	end
+	local list = {}
+	if args.zone == 0 then
+		for _, entry in GolemEgg.pets do
+			table.insert(list, { pet = entry.pet, egg = GolemEgg.EGG, zone = GolemEgg.ZONE, rarity = entry.rarity })
+		end
+	else
+		for _, entry in Zones.List[args.zone].eggs do
+			table.insert(list, { pet = entry.pet, egg = entry.egg, zone = args.zone, rarity = entry.rarity })
+		end
+	end
+	if #data.Pets + #list > AdminTools.MAX_INVENTORY then
+		return false, `That would pass {AdminTools.MAX_INVENTORY} pets. Clear some first.`
+	end
+	local kg = weightOf(args)
+	for _, entry in list do
+		InventoryService.GivePet(player, entry.pet, entry.egg, entry.zone, entry.rarity, mutation, kg)
+	end
+	InventoryService.Changed(player)
+	local where = if args.zone == 0 then GolemEgg.NAME else Zones.List[args.zone].name
+	return true,
+		`Gave you all {#list} {where} pets{if mutation == "Normal" then "" else ` ({mutation})`}{weightNote(kg)}.`,
+		inventoryOf(data)
+end
+
 commands.ClearInventory = function(player, args)
 	local data = DataService.GetData(player)
 	if data == nil then

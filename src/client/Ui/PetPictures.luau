@@ -28,6 +28,8 @@ local FIELD_OF_VIEW = 30
 local PET_VIEW = Vector3.new(0.55, 0.3, -0.78).Unit
 -- An egg stood up shows its design's front (faces, chests: +z in Shared/EggModels/Designs) towards +Z.
 local EGG_VIEW = Vector3.new(0.25, 0.12, 0.96).Unit
+-- A zone saddle (the Index's zone cards) is seen from in front, to the side and from higher up, to show its top.
+local SADDLE_VIEW = Vector3.new(0.62, 0.55, -0.56).Unit
 -- An egg's size in its picture (studs; only the shape matters).
 local EGG_SPEC = { radius = 2, halfLength = 2.6 }
 local SILHOUETTE = Color3.fromRGB(22, 20, 32)
@@ -43,6 +45,8 @@ type Job = {
 	kind: string?,
 	variant: string?,
 	egg: boolean,
+	-- A zone saddle (its Config/Saddles id in `kind`), not a pet.
+	saddle: boolean,
 	locked: boolean,
 	zoom: number,
 	model: Model?,
@@ -138,7 +142,7 @@ end
 -- across and up, for the picture's own shape, with the model centred. A turning picture is fitted for every way round
 -- (the model's widest reach from its upright middle line), so nothing turns out of the frame.
 local function fitCamera(job: Job, model: Model)
-	local view = if job.egg then EGG_VIEW else PET_VIEW
+	local view = if job.egg then EGG_VIEW elseif job.saddle then SADDLE_VIEW else PET_VIEW
 	local points = cornersOf(model)
 	if #points == 0 then
 		return
@@ -202,7 +206,7 @@ local function turn(job: Job, now: number)
 	if focus == nil then
 		return
 	end
-	local base = if job.egg then EGG_VIEW else PET_VIEW
+	local base = if job.egg then EGG_VIEW elseif job.saddle then SADDLE_VIEW else PET_VIEW
 	local view = CFrame.Angles(0, job.angle, 0):VectorToWorldSpace(base)
 	local lift = if job.bob > 0 then math.sin(now * 1.6) * job.bob * job.height else 0
 	local target = focus + Vector3.new(0, -lift, 0)
@@ -226,6 +230,8 @@ local function build(job: Job)
 			model = built
 			built:PivotTo(CFrame.Angles(0, 0, math.pi / 2))
 		end
+	elseif job.saddle then
+		model = PetRig.buildSaddle(kind)
 	else
 		model = PetRig.build(kind, job.variant)
 	end
@@ -292,7 +298,7 @@ local EGG_LIGHT = Vector3.new(-0.6, -1.4, -0.9)
 
 -- A 3D picture. props: Name, Size, Position, AnchorPoint, ZIndex, LayoutOrder, Visible, Rotation, and what it shows
 -- (each a value or Fusion state): Kind (a pet or egg design name, or nil for nothing), Variant (a pet's mutation), Egg
--- (true for an egg), Locked (a silhouette), Zoom (1 fills the frame; more is closer). Plain values: Spin (radians a
+-- (true for an egg), Locked (a silhouette), Saddle (a plain true: Kind is a zone saddle's id, Config/Saddles), Zoom (1 fills the frame; more is closer). Plain values: Spin (radians a
 -- second it turns round, 0 for still), Bob (how far it floats up and down, a share of its height).
 function PetPictures.view(scope, props)
 	local camera = scope:New("Camera")({ FieldOfView = FIELD_OF_VIEW })
@@ -326,6 +332,7 @@ function PetPictures.view(scope, props)
 		kind = nil,
 		variant = nil,
 		egg = false,
+		saddle = props.Saddle == true,
 		locked = false,
 		zoom = 1,
 		model = nil,

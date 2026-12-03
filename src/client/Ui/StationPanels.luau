@@ -462,9 +462,48 @@ local function sortButton(scope, mode: string, top: number, sortMode)
 end
 
 local function sellPanel(scope)
-	local items = scope:Computed(function(use)
+	-- Pets and eggs are sold at the one stall on tabs of their own (decided 2 Dec 2026). Changing tab drops the picks.
+	local tab = scope:Value("Pets")
+	local allItems = scope:Computed(function(use)
 		return sellItems(use(UiState.pets), use(UiState.eggs), use(UiState.mountChoice))
 	end)
+	local items = scope:Computed(function(use)
+		local wantEggs = use(tab) == "Eggs"
+		local shown = {}
+		for uid, item in use(allItems) do
+			if item.egg == wantEggs then
+				shown[uid] = item
+			end
+		end
+		return shown
+	end)
+	local function tabCount(use, eggs: boolean): number
+		local n = 0
+		for _, item in use(allItems) do
+			if item.egg == eggs then
+				n += 1
+			end
+		end
+		return n
+	end
+	local function tabButton(name: string, label: string, left: number, eggs: boolean)
+		return StudPanel.button(scope, {
+			Name = name,
+			Position = UDim2.fromOffset(left, 0),
+			Size = UDim2.fromOffset(210, 50),
+			Colors = scope:Computed(function(use)
+				return if use(tab) == label then StudPanel.GREEN else StudPanel.GREY
+			end),
+			Text = scope:Computed(function(use)
+				return `{label} ({tabCount(use, eggs)})`
+			end),
+			TextSize = 28,
+			Stroke = 3,
+			OnActivated = function()
+				tab:set(label)
+			end,
+		})
+	end
 	local sortMode = scope:Value("Value")
 	local order = scope:Computed(function(use)
 		return sellOrder(use(items), use(sortMode))
@@ -548,7 +587,9 @@ local function sellPanel(scope)
 
 	return StudPanel.frame(scope, {
 		Name = "Sell",
-		Title = "Sell Pets",
+		Title = scope:Computed(function(use)
+			return if use(tab) == "Eggs" then "Sell Eggs" else "Sell Pets"
+		end),
 		Icon = "🐾",
 		Look = StudPanel.Looks.Sell,
 		Width = SELL_WIDTH,
@@ -639,11 +680,23 @@ local function sellPanel(scope)
 				},
 			}),
 
+			-- The Pets and Eggs tabs, over the cards.
+			scope:New("Frame")({
+				Name = "Tabs",
+				Position = UDim2.fromOffset(SELL_SIDE + 40, 12),
+				Size = UDim2.new(1, -(SELL_SIDE + 60), 0, 50),
+				BackgroundTransparency = 1,
+				[Children] = {
+					tabButton("PetsTab", "Pets", 0, false),
+					tabButton("EggsTab", "Eggs", 224, true),
+				},
+			}),
+
 			-- The cards.
 			scope:New("ScrollingFrame")({
 				Name = "Scroll",
-				Position = UDim2.fromOffset(SELL_SIDE + 26, 4),
-				Size = UDim2.new(1, -(SELL_SIDE + 30), 1, -(SELL_FOOT + 16)),
+				Position = UDim2.fromOffset(SELL_SIDE + 26, 64),
+				Size = UDim2.new(1, -(SELL_SIDE + 30), 1, -(SELL_FOOT + 76)),
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -673,7 +726,11 @@ local function sellPanel(scope)
 					return not use(anything)
 				end),
 				Font = StudPanel.FONT,
-				Text = "Nothing to sell yet! Pets out of your pen and eggs you are carrying show up here.",
+				Text = scope:Computed(function(use)
+					return if use(tab) == "Eggs"
+						then "No eggs to sell yet! Eggs you are carrying show up here."
+						else "No pets to sell yet! Pets out of your pen show up here."
+				end),
 				TextSize = 26,
 				TextWrapped = true,
 				Stroke = 2.5,

@@ -8,6 +8,7 @@
 local GolemEgg = require(script.Parent.Config.GolemEgg)
 local Index = require(script.Parent.Config.Index)
 local PetWorth = require(script.Parent.PetWorth)
+local Saddles = require(script.Parent.Config.Saddles)
 local Weights = require(script.Parent.Config.Weights)
 local Zones = require(script.Parent.Config.Zones)
 
@@ -20,7 +21,8 @@ export type Page = {
 	entries: { Entry },
 	mutations: { string },
 }
-export type Reward = { dollars: number, stamina: number }
+-- saddle: a zone page's saddle (Config/Saddles), given with its reward.
+export type Reward = { dollars: number, stamina: number, saddle: string? }
 
 local Collection = {}
 
@@ -128,7 +130,12 @@ function Collection.pageReward(page: Page): Reward
 		dollars += reward.dollars
 		stamina += reward.stamina
 	end
-	return { dollars = dollars * Index.PAGE_BONUS, stamina = stamina * Index.PAGE_BONUS }
+	local saddle = Saddles.ById[page.id]
+	return {
+		dollars = dollars * Index.PAGE_BONUS,
+		stamina = stamina * Index.PAGE_BONUS,
+		saddle = if saddle then saddle.id else nil,
+	}
 end
 
 -- Whether every pet on a page has been found.

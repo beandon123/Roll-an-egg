@@ -22,6 +22,8 @@ local PetModels = require(script.Parent.PetModels)
 local ModelEffects = require(script.Parent.ModelEffects)
 local PetVariants = require(script.Parent.PetVariants)
 local Rarities = require(script.Parent.Config.Rarities)
+local SaddleDesigns = require(script.Parent.SaddleDesigns)
+local Saddles = require(script.Parent.Config.Saddles)
 local Weight = require(script.Parent.Weight)
 
 local PetRig = {}
@@ -212,12 +214,108 @@ local SADDLE_CUSHION = Color3.fromRGB(128, 80, 46)
 local SADDLE_GOLD = Color3.fromRGB(255, 200, 70)
 local SADDLE_CREAM = Color3.fromRGB(255, 244, 214)
 
+local function fromList(list: { number }): Color3
+	return Color3.fromRGB(list[1], list[2], list[3])
+end
+
+-- Draws a saddle into `folder`, its seat at `seat`, welded to `joint` if given. `blanket` and `trim` are the plain
+-- saddle's colours (a zone saddle has its own); with `style`, a zone saddle and its own design (Shared/SaddleDesigns).
+local function drawSaddle(
+	folder: Instance,
+	seat: CFrame,
+	joint: BasePart?,
+	blanket: Color3,
+	trim: Color3,
+	style: Saddles.Saddle?
+)
+	local leather = SADDLE_LEATHER
+	local cushion = SADDLE_CUSHION
+	if style then
+		blanket = fromList(style.blanket)
+		trim = fromList(style.trim)
+		leather = fromList(style.leather)
+		cushion = leather:Lerp(blanket, 0.35)
+	end
+	local function piece(
+		name: string,
+		size: Vector3,
+		at: CFrame,
+		color: Color3,
+		round: boolean?,
+		material: Enum.Material?
+	)
+		local part = newPart(name, folder)
+		part.Size = size
+		part.CFrame = seat * at
+		part.Color = color
+		part.Material = if material
+			then material
+			elseif style and (name == "Blanket" or name == "Drape") then Enum.Material.Fabric
+			elseif
+				style
+				and (
+					name == "Gem"
+					or name == "SideGem"
+					or (style.glowTrim and (name == "Trim" or name == "DrapeTrim" or name == "BackRim"))
+				)
+			then Enum.Material.Neon
+			else Enum.Material.SmoothPlastic
+		if round then
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = part
+		end
+		if joint then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = joint
+			weld.Part1 = part
+			weld.Parent = part
+		end
+	end
+	local design = if style then SaddleDesigns.get(style.id) else nil
+	-- The blanket over its back, edged in gold, hanging down each side.
+	piece("Trim", Vector3.new(3.1, 0.12, 3.5), CFrame.new(0, -0.02, 0), trim)
+	piece("Blanket", Vector3.new(2.9, 0.2, 3.3), CFrame.new(0, 0.06, 0), blanket)
+	for _, side in { 1, -1 } do
+		local hang = CFrame.new(1.45 * side, -0.32, 0) * CFrame.Angles(0, 0, -0.45 * side)
+		piece("Drape", Vector3.new(0.18, 0.85, 3.1), hang, blanket)
+		piece("DrapeTrim", Vector3.new(0.2, 0.14, 3.2), hang * CFrame.new(0, -0.45, 0), trim)
+	end
+	-- The leather seat, a high back behind the rider and a horn in front of them.
+	piece("Seat", Vector3.new(2.0, 0.34, 2.3), CFrame.new(0, 0.3, 0), leather)
+	piece("Cushion", Vector3.new(1.7, 0.1, 1.8), CFrame.new(0, 0.5, 0.05), cushion)
+	if not (design and design.ownBack) then
+		piece("Back", Vector3.new(2.0, 0.8, 0.42), CFrame.new(0, 0.68, 1.05) * CFrame.Angles(0.25, 0, 0), leather)
+		piece("BackRim", Vector3.new(2.06, 0.14, 0.48), CFrame.new(0, 1.07, 1.15) * CFrame.Angles(0.25, 0, 0), trim)
+	end
+	piece("Horn", Vector3.new(0.9, 0.6, 0.5), CFrame.new(0, 0.6, -1.1), leather)
+	if not (design and design.ownKnob) then
+		piece("Knob", Vector3.new(0.55, 0.45, 0.55), CFrame.new(0, 0.98, -1.12), trim, true)
+	end
+	if style then
+		-- The zone's gem: on the horn's front, and on each side of the blanket.
+		local gem = fromList(style.gem)
+		piece("Gem", Vector3.new(0.42, 0.42, 0.2), CFrame.new(0, 0.62, -1.38) * CFrame.Angles(0, 0, math.rad(45)), gem)
+		for _, side in { 1, -1 } do
+			local hang = CFrame.new(1.45 * side, -0.32, 0) * CFrame.Angles(0, 0, -0.45 * side)
+			piece("SideGem", Vector3.new(0.5, 0.5, 0.5), hang * CFrame.new(0.12 * side, 0, 0), gem, true)
+		end
+	end
+	-- Its zone's own design on top (decided 2 Dec 2026).
+	if design then
+		design.draw(piece)
+	end
+end
+
 -- The saddle a ridden pet wears (decided 27 Nov 2026: the owner asked for riders to sit "with a sort of saddle" that
 -- they move with): a blanket in the colour of the pet's rarity, trimmed in gold (cream on a Legendary's gold), draped
 -- over its back, and a dark leather seat on it with a high back and a horn in front topped with a gold knob. It is
 -- sized for the rider, whatever the size of the pet, sits where they sit, and is welded to the limb they sit on, so it
 -- moves with it, and they with it (PetAnimationController). Add it to a newly built pet, before it is moved.
-function PetRig.addSaddle(model: Model)
+-- With a zone saddle won in the Index (Config/Saddles; decided 2 Dec 2026), it is drawn in that zone's colours instead,
+-- in cloth, with a glowing gem of the zone's own on the horn and on each side (and the Volcano's trim glowing), and
+-- that zone's own design (Shared/SaddleDesigns: leaves for the Forest, fur and ice for the Snow ...).
+function PetRig.addSaddle(model: Model, style: Saddles.Saddle?)
 	local root = model.PrimaryPart
 	local design = PetModels.get(model.Name)
 	local limbName = model:GetAttribute("SeatLimb")
@@ -233,38 +331,23 @@ function PetRig.addSaddle(model: Model)
 	local seat = root.CFrame * CFrame.new(offset)
 	local folder = Instance.new("Model")
 	folder.Name = "Saddle"
+	folder:SetAttribute("Zone", if style then style.id else "")
 	folder.Parent = model
-	local function piece(name: string, size: Vector3, at: CFrame, color: Color3, round: boolean?)
-		local part = newPart(name, folder)
-		part.Size = size
-		part.CFrame = seat * at
-		part.Color = color
-		part.Material = Enum.Material.SmoothPlastic
-		if round then
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = part
-		end
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = joint
-		weld.Part1 = part
-		weld.Parent = part
+	drawSaddle(folder, seat, joint, blanket, trim, style)
+end
+
+-- A zone saddle on its own, its seat at the origin and facing -Z, for pictures of it (the Index's zone cards). Nil for
+-- an id that is no saddle.
+function PetRig.buildSaddle(id: string): Model?
+	local style = Saddles.ById[id]
+	if style == nil then
+		return nil
 	end
-	-- The blanket over its back, edged in gold, hanging down each side.
-	piece("Trim", Vector3.new(3.1, 0.12, 3.5), CFrame.new(0, -0.02, 0), trim)
-	piece("Blanket", Vector3.new(2.9, 0.2, 3.3), CFrame.new(0, 0.06, 0), blanket)
-	for _, side in { 1, -1 } do
-		local hang = CFrame.new(1.45 * side, -0.32, 0) * CFrame.Angles(0, 0, -0.45 * side)
-		piece("Drape", Vector3.new(0.18, 0.85, 3.1), hang, blanket)
-		piece("DrapeTrim", Vector3.new(0.2, 0.14, 3.2), hang * CFrame.new(0, -0.45, 0), trim)
-	end
-	-- The leather seat, a high back behind the rider and a horn in front of them.
-	piece("Seat", Vector3.new(2.0, 0.34, 2.3), CFrame.new(0, 0.3, 0), SADDLE_LEATHER)
-	piece("Cushion", Vector3.new(1.7, 0.1, 1.8), CFrame.new(0, 0.5, 0.05), SADDLE_CUSHION)
-	piece("Back", Vector3.new(2.0, 0.8, 0.42), CFrame.new(0, 0.68, 1.05) * CFrame.Angles(0.25, 0, 0), SADDLE_LEATHER)
-	piece("BackRim", Vector3.new(2.06, 0.14, 0.48), CFrame.new(0, 1.07, 1.15) * CFrame.Angles(0.25, 0, 0), trim)
-	piece("Horn", Vector3.new(0.9, 0.6, 0.5), CFrame.new(0, 0.6, -1.1), SADDLE_LEATHER)
-	piece("Knob", Vector3.new(0.55, 0.45, 0.55), CFrame.new(0, 0.98, -1.12), trim, true)
+	local folder = Instance.new("Model")
+	folder.Name = "Saddle"
+	folder:SetAttribute("Zone", id)
+	drawSaddle(folder, CFrame.new(), nil, SADDLE_GOLD, SADDLE_GOLD, style)
+	return folder
 end
 
 return PetRig

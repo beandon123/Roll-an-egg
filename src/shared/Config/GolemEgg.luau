@@ -41,14 +41,15 @@ GolemEgg.ZONE = 7
 -- stop selling it; a purchase already paid for is still given.
 GolemEgg.ENDS_AT = 1_797_724_800
 
--- Chances proposed 29 Nov 2026 from the owner's reference (38, 24, 18, 11, 8 and 1%), the rarest at 1% (the owner:
--- "1% or .5%").
+-- Chances (decided 2 Dec 2026: "1% for divine, 5% for eternal, then fill out the rest properly, treant should be
+-- rarer than coral, lava should be rarer than ruins"; the four filled in are proposed, each Mythic and Secret pair
+-- keeping about the same step as before). Were 38, 24, 18, 11, 8 and 1% (29 Nov 2026).
 GolemEgg.pets = {
-	{ pet = "CoralGolem", rarity = "Mythic", chance = 0.38 },
-	{ pet = "Treant", rarity = "Mythic", chance = 0.24 },
-	{ pet = "MossyRuinsGolem", rarity = "Secret", chance = 0.18 },
-	{ pet = "LavaGolem", rarity = "Secret", chance = 0.11 },
-	{ pet = "ClockworkGolem", rarity = "Eternal", chance = 0.08 },
+	{ pet = "CoralGolem", rarity = "Mythic", chance = 0.45 },
+	{ pet = "Treant", rarity = "Mythic", chance = 0.27 },
+	{ pet = "MossyRuinsGolem", rarity = "Secret", chance = 0.14 },
+	{ pet = "LavaGolem", rarity = "Secret", chance = 0.08 },
+	{ pet = "ClockworkGolem", rarity = "Eternal", chance = 0.05 },
 	{ pet = "FortressGolem", rarity = "Divine", chance = 0.01 },
 } :: { GolemEggPet }
 

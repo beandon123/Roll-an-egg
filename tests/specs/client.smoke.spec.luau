@@ -3299,6 +3299,10 @@ return function(harness)
 			click(session, body(parts).PetActions.Buttons.ShowZone)
 			expect.equal(sent[#sent].command, "ShowZonePets")
 			expect.equal(sent[#sent].args.zone, 6)
+			-- One of every pet in the zone, into the inventory (2 Dec 2026).
+			click(session, body(parts).PetActions.Buttons.GiveZone)
+			expect.equal(sent[#sent].command, "GiveZonePets")
+			expect.equal(sent[#sent].args.zone, 6)
 
 			-- The Golem Egg's golems can be spawned and stood in rows, not given (their egg is not built yet).
 			click(session, body(parts).Zone.Zones.GolemEgg)
@@ -3745,11 +3749,14 @@ return function(harness)
 			}, "p3")
 			local cards = panel.Body.Scroll
 			local footer = panel.Body.Footer
+			local tabs = panel.Body.Tabs
+			-- The Pets tab first: pets out of the pen; never pets in the pen or the one ridden, and no eggs.
 			expect.equal(panel.TitleBar.Title.Text, "Sell Pets")
+			expect.equal(tabs.PetsTab.Label.Text, "Pets (2)")
+			expect.equal(tabs.EggsTab.Label.Text, "Eggs (2)")
 			expect.equal(panel.Body.Empty.Visible, false)
-			-- Pets out of the pen and eggs; never pets in the pen or the one ridden.
 			expect.truthy(cards:FindFirstChild("Pet_p1") and cards:FindFirstChild("Pet_p4"), "pets out of the pen")
-			expect.truthy(cards:FindFirstChild("Egg_a") and cards:FindFirstChild("Egg_b"), "eggs")
+			expect.falsy(cards:FindFirstChild("Egg_a"), "eggs are on their own tab")
 			expect.falsy(cards:FindFirstChild("Pet_p2"), "the pen pet")
 			expect.falsy(cards:FindFirstChild("Pet_p3"), "the ridden pet")
 			local fox = cards.Pet_p1
@@ -3758,14 +3765,8 @@ return function(harness)
 			expect.equal(fox.Price.Value.Text, "$240")
 			expect.truthy(string.find(fox.Tags.Text, "UNCOMMON", 1, true), fox.Tags.Text)
 			expect.truthy(string.find(fox.Tags.Text, "NORMAL", 1, true), "its size")
-			expect.equal(cards.Egg_a.Income.Text, "EGG")
-			expect.equal(cards.Egg_a.Price.Value.Text, "$900")
-			-- By value: the Moss Stag ($975), the Sphinx Egg ($900), the Fox ($240), the Leafy Egg ($25); by rarity the
-			-- Mythic egg comes first.
-			expect.truthy(cards.Pet_p4.LayoutOrder < cards.Egg_a.LayoutOrder, "dearest first")
-			expect.truthy(cards.Egg_a.LayoutOrder < fox.LayoutOrder and fox.LayoutOrder < cards.Egg_b.LayoutOrder)
-			click(session, panel.Body.Side.Rarity)
-			expect.truthy(cards.Egg_a.LayoutOrder < cards.Pet_p4.LayoutOrder, "rarest first")
+			-- By value: the Moss Stag ($975) before the Fox ($240).
+			expect.truthy(cards.Pet_p4.LayoutOrder < fox.LayoutOrder, "dearest first")
 
 			-- Tapping cards picks them: a green tick, the total, and the count on the button.
 			expect.equal(footer.SellButton.Label.Text, "Sell (0)")
@@ -3774,28 +3775,42 @@ return function(harness)
 			expect.equal(footer.Total.Text, "$240")
 			expect.equal(footer.SellButton.Label.Text, "Sell (1)")
 			click(session, panel.Body.Side.SelectAll)
-			expect.equal(footer.SellButton.Label.Text, "Sell (4)")
+			expect.equal(footer.SellButton.Label.Text, "Sell (2)")
 			expect.equal(panel.Body.Side.SelectAll.Box.Mark.Visible, true)
 			click(session, panel.Body.Side.SelectAll)
 			expect.equal(footer.SellButton.Label.Text, "Sell (0)")
 			expect.equal(footer.Total.Text, "$0")
 
+			-- The Eggs tab: only eggs, and changing tab drops the picks.
 			click(session, fox)
+			click(session, tabs.EggsTab)
+			expect.equal(panel.TitleBar.Title.Text, "Sell Eggs")
+			expect.equal(footer.SellButton.Label.Text, "Sell (0)", "picks dropped")
+			expect.truthy(cards:FindFirstChild("Egg_a") and cards:FindFirstChild("Egg_b"), "eggs")
+			expect.falsy(cards:FindFirstChild("Pet_p1"), "pets are on their own tab")
+			expect.equal(cards.Egg_a.Income.Text, "EGG")
+			expect.equal(cards.Egg_a.Price.Value.Text, "$900")
+			-- By value the Sphinx Egg ($900) before the Leafy Egg ($25), and by rarity too (Mythic).
+			expect.truthy(cards.Egg_a.LayoutOrder < cards.Egg_b.LayoutOrder, "dearest first")
+			click(session, panel.Body.Side.Rarity)
+			expect.truthy(cards.Egg_a.LayoutOrder < cards.Egg_b.LayoutOrder, "rarest first")
+
 			click(session, cards.Egg_b)
 			session.invokeHandlers.SellItems = function(pets, eggs)
-				return #pets + #eggs, 265
+				return #pets + #eggs, 25
 			end
 			click(session, footer.SellButton)
 			local request = session:lastSent("SellItems", "server")
-			expect.equal(request.args[1][1], "p1")
-			expect.equal(#request.args[1], 1)
+			expect.equal(#request.args[1], 0)
 			expect.equal(request.args[2][1], "b")
-			expect.equal(hud(parts).Toast.Text, "Sold 2 items for $265!")
+			expect.equal(hud(parts).Toast.Text, "Sold 1 item for $25!")
 			expect.equal(footer.SellButton.Label.Text, "Sell (0)", "picks cleared")
 
 			-- With nothing left to sell, the panel says so.
 			sendInventory(session, {}, {})
 			expect.equal(panel.Body.Empty.Visible, true)
+			expect.equal(panel.Body.Empty.Text, "No eggs to sell yet! Eggs you are carrying show up here.")
+			click(session, tabs.PetsTab)
 			expect.falsy(cards:FindFirstChild("Pet_p1"), "sold cards are gone")
 		end)
 
@@ -3946,6 +3961,47 @@ return function(harness)
 			expect.equal(root.Index.Visible, false)
 		end)
 
+		it("names each zone's saddle with its rarity, and equips it from the claimed page's button", function()
+			local session, parts = startClient()
+			local root = hud(parts)
+			local state = {
+				discovered = {},
+				claimed = { "page:Forest", "page:Desert" },
+				saddles = { "Desert", "Forest" },
+				saddle = "Forest",
+			}
+			session.invokeHandlers.GetIndex = function()
+				return state
+			end
+			session.invokeHandlers.EquipSaddle = function(id)
+				state = { discovered = {}, claimed = state.claimed, saddles = state.saddles, saddle = id }
+				return true, state
+			end
+			click(session, root.Tabs.Index)
+			task.wait(0.7)
+			session:renderFrame(1 / 60)
+			local scroll = root.Index.Body.Scroll
+			local forest, desert = scroll.Page_Forest.ZoneCard, scroll.Page_Desert.ZoneCard
+			expect.equal(forest.Saddle.Text, "+ Forest Saddle\nCOMMON +5% ⚡")
+			expect.equal(desert.Saddle.Text, "+ Desert Saddle\nUNCOMMON +10% ⚡")
+			expect.falsy(scroll.Page_GolemEgg.ZoneCard:FindFirstChild("Saddle"), "the Giants Egg gives none")
+			-- A small picture of each saddle beside its button.
+			expect.truthy(forest.Complete:FindFirstChild("SaddlePicture"), "the Forest Saddle's picture")
+			expect.falsy(scroll.Page_GolemEgg.ZoneCard.Complete:FindFirstChild("SaddlePicture"))
+			expect.equal(forest.Complete.Claim.Label.Text, "EQUIPPED!")
+			expect.equal(desert.Complete.Claim.Label.Text, "EQUIP!")
+			expect.equal(scroll.Page_Snow.ZoneCard.Complete.Claim.Label.Text, "FIND ALL")
+			click(session, desert.Complete.Claim)
+			expect.equal(session:lastSent("EquipSaddle", "server").args[1], "Desert")
+			expect.equal(desert.Complete.Claim.Label.Text, "EQUIPPED!")
+			expect.equal(forest.Complete.Claim.Label.Text, "EQUIP!")
+			expect.truthy(string.find(root.Toast.Text, "Desert Saddle on!", 1, true), root.Toast.Text)
+			-- Tapping the one on takes it off.
+			click(session, desert.Complete.Claim)
+			expect.equal(session:lastSent("EquipSaddle", "server").args[1], "")
+			expect.equal(desert.Complete.Claim.Label.Text, "EQUIP!")
+		end)
+
 		it("shows each zone's painted picture on its card, in place of its egg", function()
 			local session, parts = startClient()
 			local root = hud(parts)
@@ -4056,7 +4112,8 @@ return function(harness)
 			expect.truthy(string.find(card.Ends.Label.Text, "Ends in ", 1, true), card.Ends.Label.Text)
 			expect.equal(card.New.Label.Text, "NEW!")
 			local golems = card.Golems
-			expect.equal(golems.Golem_CoralGolem.Chance.Label.Text, "38%")
+			expect.equal(golems.Golem_CoralGolem.Chance.Label.Text, "45%")
+			expect.equal(golems.Golem_ClockworkGolem.Chance.Label.Text, "5%")
 			local fortress = golems.Golem_FortressGolem
 			expect.equal(fortress.Chance.Label.Text, "1%")
 			expect.equal(fortress.Banner.Label.Text, "★ DIVINE ★")

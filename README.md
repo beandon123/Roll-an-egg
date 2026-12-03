@@ -189,8 +189,10 @@ The code lives in this repository; a place file is a snapshot of it. Two ways to
   scripts it manages (`ReplicatedStorage.Shared` and `.Packages`, `ServerScriptService.Server` and
   `.ServerPackages`, `StarterPlayer.StarterPlayerScripts.Client`); parts and models you added yourself are left
   alone. Publish from Studio as usual when you are happy with it. Shortcut: double-click `Start Rojo.bat` in this
-  folder to start `rojo serve`, and keep its window open while you work. Turning on **Sync Reminder** in the Rojo
-  plugin's settings makes Studio offer to connect whenever you open a place you have synced before.
+  folder to start `rojo serve`, and keep its window open while you work. Rojo 7.7.1 sometimes crashes ("NotFound" in
+  `change_processor.rs`, a Rojo bug); the window then starts it again by itself, and you press **Connect** again.
+  Turning on **Sync Reminder** in the Rojo plugin's settings makes Studio offer to connect whenever you open a place
+  you have synced before.
 
 Saving works in Studio only if the place is published and *Game Settings > Security > Enable Studio Access to API
 Services* is on. Otherwise the game still runs and simply does not save.
@@ -626,7 +628,8 @@ steps with the golden "?" egg floating inside, gears, four lamp pillars and thre
   for the level line, stamina strip and button (the name in GothamBold), and the reference's bold rarity colours
   (magenta Epic, orange-gold Legendary, red Mythic ...). The list is in `src/shared/Config/Trails.luau`; `StationService` draws them on characters.
 - **Sell** ("Sell Pets", built 29 Nov 2026 after the owner's "Sell Dinos" reference): a lime green title bar with a
-  paw; on the left "Sort By:" **Value** or **Rarity** (the one in use green, with a blue arrow), **Select All** with a
+  paw; pets and eggs on tabs of their own, **Pets (n)** and **Eggs (n)** over the cards (2 Dec 2026; the title says
+  "Sell Pets" or "Sell Eggs", and changing tab drops the picks); on the left "Sort By:" **Value** or **Rarity** (the one in use green, with a blue arrow), **Select All** with a
   round tick box, and a note that pets in your pen (and the pet you ride) cannot be sold; on the right a grid of dark
   cards, three to a row, one for each pet out of your pen and each egg you carry: its name in its mutation's colour,
   its rarity, mutation and size in small coloured capitals, its 3D picture, what it earns a second in big green
@@ -749,11 +752,11 @@ rose under "★ DIVINE ★", with sparkles round it. Then four buttons, each wit
 
 | Golem | Rarity | Chance |
 | --- | --- | --- |
-| Coral Golem | Mythic | 38% |
-| Treant | Mythic | 24% |
-| Mossy Ruins Golem | Secret | 18% |
-| Lava Golem | Secret | 11% |
-| Clockwork Golem | Eternal | 8% |
+| Coral Golem | Mythic | 45% |
+| Treant | Mythic | 27% |
+| Mossy Ruins Golem | Secret | 14% |
+| Lava Golem | Secret | 8% |
+| Clockwork Golem | Eternal | 5% |
 | Fortress Golem | **Divine** | 1% |
 
 **Divine** (decided 29 Nov 2026: "rarest golem should be 1%, make a new divine tier for it") is the game's ninth and
@@ -806,7 +809,29 @@ a book and a blue bar: "Unlocked: 5/62".
 
 A pet counts as found once you have had it in any mutation (kept when it is sold). Its reward (proposed): 100 seconds
 of what a typical Normal one earns, and a tenth of its egg's stamina requirement added to Max Stamina for good (a
-Squirrel $100 and +5). A page pays as much again as all its pets together. Each can be claimed once. The pages and
+Squirrel $100 and +5). A page pays as much again as all its pets together. Each can be claimed once.
+
+**Zone saddles** (2 Dec 2026): completing a zone's page also gives that zone's saddle (`src/shared/Config/Saddles.luau`,
+named on its zone card just over the COMPLETE box, and in the claim message). Each is drawn in its zone's colours in
+cloth, with a glowing gem of its own on the horn and on each side (the Volcano's trim glows too), in place of the
+plain saddle in the pet's rarity colour (`PetRig.addSaddle`, given the saddle by `MountService`), and each has its
+zone's own design and shape (`src/shared/SaddleDesigns.luau`, decided 2 Dec 2026, then made cooler and more
+distinct the same day): leafy branches growing up behind like antlers, red toadstools and an acorn for the Forest;
+golden wings spread round a glowing sun, tasselled drapes and a gold pyramid for the Desert; a back of clear ice, a
+crown of glowing ice shards, fur and icicles for the Snow; a great fan of bright feathers, tiger stripes, palm fronds
+and a tiki mask for the Jungle; a scallop shell back, a wave curling away behind it, starfish and a clam holding a
+glowing pearl for the Ocean; an obsidian throne with great ram's horns glowing at their tips, lava cracks and drips
+and a magma orb in claws for the Volcano; stegosaurus plates glowing amber, tail spikes, ribs, teeth and a
+triceratops skull for the Prehistoric. The Snow, Ocean and Volcano replace the leather back with their own
+(`ownBack`). A small picture of it (`PetRig.buildSaddle`, drawn by
+`Ui/PetPictures` with `Saddle = true`) sits beside its zone card's button. Each has a rarity,
+rising zone by zone (Forest Common, Desert Uncommon, Snow Rare, Jungle Epic, Ocean Legendary, Volcano Mythic,
+Prehistoric Secret), which sets how much it multiplies Max Stamina (`Saddles.BOOST`: +5% Common up to +40% Secret,
+proposed; `Logic/Stats`). You pick the one you ride with: once a zone page is claimed its button says **EQUIP!**, or
+**EQUIPPED!** for the one on (tap it again to take it off), and the saddle's name, rarity and boost are written over
+the box. Only the one picked counts, and it goes on your pet the next time you call it. A newly won saddle goes on
+by itself if it beats the one on. Owned saddles are saved in `Saddles`, the one picked in `SaddleEquipped` (remote
+`EquipSaddle`, `IndexService`; rules in `Logic/Index`). The pages and
 sums are in `src/shared/Collection.luau` (numbers in `Config/Index.luau`), claiming in `src/server/Logic/Index.luau`,
 run by `IndexService` (remotes `GetIndex`, `ClaimIndex`; claimed rewards saved in `IndexClaimed`); the panel is
 `src/client/Ui/IndexPanel.luau`, kept up to date by `IndexController`.
@@ -1584,7 +1609,9 @@ the new one over 0.4 seconds (`PetAnimations.blend`) instead of snapping; a snak
 uncoil as it sets off and coil back up as it stops (`PetAnimations.blendTime`).
 
 In the game, the admin panel's Pets tab stands any pet, or all of a zone's pets, in front of you, and the Model
-Showroom has them all. They move as they would in the game; set a pet's `Move` attribute in the Properties window
+Showroom has them all. Its **Give all this zone's pets** button (2 Dec 2026, command `GiveZonePets`) puts one of
+every pet in the zone picked (or the Giants Egg's golems) into your inventory, in the mutation and at the weight
+picked, so you can complete and claim that zone's Index page (and win its saddle) for testing. They move as they would in the game; set a pet's `Move` attribute in the Properties window
 (for example to `Fly`) to see its other moves.
 
 To work on the models by hand in Studio, export them as model files:

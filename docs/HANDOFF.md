@@ -14,10 +14,12 @@ finished pieces and keep this file current.
 - Work happens on the owner's Windows PC, in `C:\Users\jimen\Roll-an-egg`, on branch
   **`claude/faster-eggs-flicker-stamina-prices`**. Work there directly: **not in a worktree, not in the cloud** (Rojo
   serves this folder, so only edits here reach Studio; a worktree or cloud session starts from old code).
-- The branch has **12 commits (22 Nov to 2 Dec) not merged** into the default branch and **never pushed** to GitHub.
-- The newest commit (2 Dec, at the owner's request) holds **all the 29 Nov to 1 Dec work in one go** (72 changed
+- The branch has **13 commits (22 Nov to 2 Dec) not merged** into the default branch and **never pushed** to GitHub.
+- Commit `7012552` (2 Dec, at the owner's request) holds **all the 29 Nov to 1 Dec work in one go** (72 changed
   files, about 6,800 lines added, plus about 30 new files and the `paintings/` folder), listed under
-  [The 29 Nov to 1 Dec work](#the-29-nov-to-1-dec-work-one-commit). Nothing is left uncommitted.
+  [The 29 Nov to 1 Dec work](#the-29-nov-to-1-dec-work-one-commit). The newest commit holds the 2 Dec 2026 changes
+  (zone saddles and more, listed under [Ask the owner to check in Studio](#ask-the-owner-to-check-in-studio)).
+  Nothing is left uncommitted.
 - **First job:** with the owner's OK, push the branch as a backup. See [Next steps](#next-steps).
 - **Last edits of the day:** the "Titanic egg and magma rain events" session finished two more pieces on 1 Dec: at
   about 20:20 the Titan egg as easy to jump onto as any other egg, Magma Rain staying day and lighter, and meteors near
@@ -32,7 +34,7 @@ finished pieces and keep this file current.
 
 - **Default branch:** `claude/epic-hamilton-ggi63x` (there is no `main`). Local and GitHub (`origin`) agree at
   `c08d2da`. It has not moved, so merging this branch in later is a fast-forward.
-- **Checked out:** `claude/faster-eggs-flicker-stamina-prices`, no upstream, 12 commits ahead of the default branch:
+- **Checked out:** `claude/faster-eggs-flicker-stamina-prices`, no upstream, 13 commits ahead of the default branch:
     - `3b36288` (22 Nov) eggs flicker before they vanish, more and faster eggs, pets faster than eggs, stamina doubling
       prices
     - `5d7fb75` (23 Nov) every pet in the chunky glowing style, grander pen levels, Trails cards and hub restyled,
@@ -47,7 +49,10 @@ finished pieces and keep this file current.
       obstacles their size, the Golem Egg's golems and new zone pets, Molten redrawn, themed egg clouds, saddles and
       pet runs, the pet moves page, the thumbnails
     - `cd66efe` (29 Nov) two out-of-date tests fixed, all 586 passed
-    - the newest commit (2 Dec): all the 29 Nov to 1 Dec work below, in one commit
+    - `7012552` (2 Dec): all the 29 Nov to 1 Dec work below, in one commit
+    - the newest commit (2 Dec): Giants Egg odds, Sell tabs, zone saddles each of its own design (picked in the
+      Index, boosting Max Stamina by rarity), the Crowned Toad Egg recoloured, an admin button for a whole zone's
+      pets, and the Rojo launcher restarting itself after a crash
 - The local branch `claude/mutation-picker-silver-removal` is already in the default branch and can be deleted. No
   stashes. `core.autocrlf` is true, so "LF will be replaced by CRLF" warnings are harmless.
 - Git-ignored: `tests/.tmp/` (smoke tests' built place) and `tools/out/` (preview pages, pictures, test logs,
@@ -132,9 +137,32 @@ Nothing here has been confirmed by the owner in a play test unless it says so.
   that the heaviest pets outsize the smallest?), the new pets and golems, Molten pets in a play test, egg clouds in
   every zone, riding (saddles, the six new runs, the Kraken and a giant Leviathan), falling off the edge, jumping off
   a pet.
-- **Questions still open:** Giants Egg odds (38/24/18/11/8/1) and its end date; golems at zone 7 income; eggs and pets
-  on one Sell grid; the Index reward amounts; whether the Crowned Toad Egg should match the Toadstool King's colours;
-  whether the Fortress Golem should look grander.
+- **2 Dec 2026 changes (the owner's answers to the open questions; check all of them):**
+    - Giants Egg odds: Divine 1%, Eternal 5% (decided), Coral 45%, Treant 27%, Mossy Ruins 14%, Lava 8% (proposed);
+      the shop card shows them.
+    - Sell stall: **Pets** and **Eggs** tabs (`StationPanels`).
+    - Index: rewards already paid money and stamina scaling with zone and rarity (confirmed). New **zone saddles**
+      (`Config/Saddles.luau`): completing a zone's page gives its saddle, drawn in the zone's colours with a glowing
+      gem. Each saddle has a rarity rising zone by zone (Forest Common up to Prehistoric Secret), which sets its Max
+      Stamina boost (+5% up to +40%, proposed). The player picks one in the Index (a claimed zone page's button says
+      EQUIP! or EQUIPPED!); only it counts, and it goes on their pet next time they call it. Check: complete a page
+      (admin panel, Pets tab: pick the zone, then **Give all this zone's pets**), claim it, equip it, call and ride
+      a pet, and look at the saddle and Max Stamina.
+    - Each zone's saddle has its own design and shape (`Shared/SaddleDesigns.luau`; made "cooler and more distinct"
+      at the owner's request): leafy antler branches (Forest), golden wings and sun (Desert), an ice-shard crown
+      (Snow), a feather fan and tiki mask (Jungle), a shell back and curling wave (Ocean), an obsidian throne with
+      ram's horns (Volcano), stegosaurus plates and a triceratops skull (Prehistoric). A small picture of it sits
+      beside the zone card's button (`PetRig.buildSaddle`, `PetPictures` with `Saddle = true`). All seven were
+      built side by side and checked in Studio; the picture in the Index and the saddle on a ridden pet still need
+      the owner's look in a play test.
+    - Crowned Toad Egg recoloured like the Toadstool King (olive-brown, dark back, gold eyes, brows and collar).
+    - Fortress Golem made grander (golden halo with glowing jewels behind it, gold crest over its gate, gold edging,
+      a tall spire on its turret, golden sparkles), then **reverted at the owner's request** the same day: it looks
+      as it did in commit `7012552` again. The grander version is kept in a git stash, "Fortress Golem made grander
+      (2 Dec 2026), reverted at the owner's request" (`git stash list`; bring it back with
+      `git checkout stash@{N} -- src/shared/PetModels/Golems.luau`).
+- **Questions still open:** the Giants Egg's end date (20 Dec, proposed); golems at zone 7 income; whether saddles
+  should instead be won at a random rarity (built as one fixed rarity per zone).
 
 Record each answer as (decided) in `docs/REQUEST.md`.
 
@@ -178,7 +206,10 @@ layers and the bank props first.
 
 - **Rojo:** `rojo serve` is normally running with Studio connected (a running play test must be restarted to pick up
   edits). The owner can start it with `Start Rojo.bat`. If Studio has stale code, restart `rojo serve` in the
-  background and ask the owner to press **Connect** in the Rojo plugin.
+  background and ask the owner to press **Connect** in the Rojo plugin. Rojo 7.7.1 (the newest release) can crash
+  on a file-removed event whose folder it cannot find (`Result::unwrap()` NotFound, `src\change_processor.rs` line
+  179, in `handle_vfs_event`). Since 2 Dec 2026 `Start Rojo.bat` starts Rojo again after such a crash. It only gives
+  up when Rojo stops within 15 seconds of starting, for example when the port is already taken.
 - **Roblox Studio MCP** works, with limits:
     - `screen_capture` is white when Studio is minimized. Check with PowerShell user32 `IsIconic` on
       RobloxStudioBeta's `MainWindowHandle`, restore with `ShowWindow(h, 4)`, capture, put back with
