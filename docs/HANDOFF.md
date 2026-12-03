@@ -14,13 +14,14 @@ finished pieces and keep this file current.
 - Work happens on the owner's Windows PC, in `C:\Users\jimen\Roll-an-egg`, on branch
   **`claude/faster-eggs-flicker-stamina-prices`**. Work there directly: **not in a worktree, not in the cloud** (Rojo
   serves this folder, so only edits here reach Studio; a worktree or cloud session starts from old code).
-- The branch has **13 commits (22 Nov to 2 Dec) not merged** into the default branch and **never pushed** to GitHub.
+- The branch has **13 commits (22 Nov to 2 Dec) not merged** into the default branch and **pushed** to GitHub
+  (`origin`, 2 Dec, with the owner's OK), so a cloud session can see it.
 - Commit `7012552` (2 Dec, at the owner's request) holds **all the 29 Nov to 1 Dec work in one go** (72 changed
   files, about 6,800 lines added, plus about 30 new files and the `paintings/` folder), listed under
   [The 29 Nov to 1 Dec work](#the-29-nov-to-1-dec-work-one-commit). The newest commit holds the 2 Dec 2026 changes
   (zone saddles and more, listed under [Ask the owner to check in Studio](#ask-the-owner-to-check-in-studio)).
   Nothing is left uncommitted.
-- **First job:** with the owner's OK, push the branch as a backup. See [Next steps](#next-steps).
+- **First job:** ask whether the owner wants the branch merged into the default branch. See [Next steps](#next-steps).
 - **Last edits of the day:** the "Titanic egg and magma rain events" session finished two more pieces on 1 Dec: at
   about 20:20 the Titan egg as easy to jump onto as any other egg, Magma Rain staying day and lighter, and meteors near
   players (660 tests passed); then, at about 23:15, the admin panel running both events at once and several Titan eggs,
@@ -34,7 +35,8 @@ finished pieces and keep this file current.
 
 - **Default branch:** `claude/epic-hamilton-ggi63x` (there is no `main`). Local and GitHub (`origin`) agree at
   `c08d2da`. It has not moved, so merging this branch in later is a fast-forward.
-- **Checked out:** `claude/faster-eggs-flicker-stamina-prices`, no upstream, 13 commits ahead of the default branch:
+- **Checked out:** `claude/faster-eggs-flicker-stamina-prices`, pushed 2 Dec and tracking its copy on `origin`,
+  13 commits ahead of the default branch:
     - `3b36288` (22 Nov) eggs flicker before they vanish, more and faster eggs, pets faster than eggs, stamina doubling
       prices
     - `5d7fb75` (23 Nov) every pet in the chunky glowing style, grander pen levels, Trails cards and hub restyled,
@@ -169,7 +171,7 @@ Record each answer as (decided) in `docs/REQUEST.md`.
 ## Next steps
 
 1. Check nobody else is editing (running sessions, `ls -lt`).
-2. (Done 2 Dec: everything through 1 Dec is committed.)
+3. (Done 2 Dec: the branch is pushed to GitHub as a backup and tracks `origin`. Push again after each commit.)
 3. With the owner's OK, back the branch up: `git push -u origin claude/faster-eggs-flicker-stamina-prices`.
 4. If they want it in the default branch: a pull request into `claude/epic-hamilton-ggi63x`, or a local fast-forward
    merge. Then update the "Branches" section of `CLAUDE.md` and this file.

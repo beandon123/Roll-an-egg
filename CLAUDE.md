@@ -97,8 +97,8 @@ selene src tests
 - The newest work is on **`claude/faster-eggs-flicker-stamina-prices`**, on the owner's PC: 13 commits (22 Nov to
   2 Dec; the second-last holds the 29 Nov to 1 Dec work: Pets and Growing Eggs panels, HUD restyle, Sell, Fuse, the
   Index, the Giants Egg, Performance Mode, the Titan Egg and Magma Rain events; the last, the 2 Dec changes: zone
-  saddles and more). It is **not merged** into the default branch and **not pushed** to GitHub, so a cloud session
-  cannot see it. `docs/HANDOFF.md` lists what is there and what to do next (first: push it with the owner's OK).
+  saddles and more). It is **not merged** into the default branch and **pushed** to GitHub (2 Dec), so a cloud session
+  can see it there. `docs/HANDOFF.md` lists what is there and what to do next (first: ask about merging it).
 - Every other `claude/...` branch is already contained in the default branch (the Jungle zone and the Secret egg
   alerts included). The local branch `claude/mutation-picker-silver-removal` is fully merged and can be deleted.
 
