@@ -37,9 +37,86 @@ function EggMotion.addSlow(slow: Slow?, now: number, duration: number): Slow
 	return { lost = EggMotion.lostTime(slow, now), at = now, duration = duration }
 end
 
+-- How far an egg has rolled in all by `now`, in studs, counting its slow-downs.
+function EggMotion.rolledAt(spawnTime: number, rollSpeed: number, now: number, slow: Slow?): number
+	return rollSpeed * math.max(0, now - spawnTime - EggMotion.lostTime(slow, now))
+end
+
 -- Distance down the runway. `slow` is the egg's slow-downs, if it has had any.
 function EggMotion.zAt(spawnTime: number, startZ: number, rollSpeed: number, now: number, slow: Slow?): number
-	return startZ + rollSpeed * math.max(0, now - spawnTime - EggMotion.lostTime(slow, now))
+	return startZ + EggMotion.rolledAt(spawnTime, rollSpeed, now, slow)
+end
+
+-- A ridden egg goes the way its rider turns it (decided 4 Dec 2026: "players should also be able to steer and rotate
+-- eggs, if they so chose to turn around they should", while it always rolls forward). Where it was at `time`: `z` down
+-- the runway, `lateral` across it, and which way it faced (`heading`, in radians: 0 straight down the runway, positive
+-- towards +lateral, pi back up it towards the hub). From there it rolls on the way it faces, at its own speed (slowed
+-- as usual). Its rider's device sends a fresh one ten times a second (Logic/RunwaySim.setDrive), so it only has to be
+-- carried on in a straight line in between.
+export type Drive = { z: number, lateral: number, heading: number, time: number }
+
+-- Where a ridden egg is at `now`: `z` and `lateral`, carried on from its drive the way it faces for as far as it has
+-- rolled since. (Not yet carried back one loop, nor kept on the runway: see Runway.wrapZ and Runway.clampLateral.)
+function EggMotion.driveAt(
+	drive: Drive,
+	spawnTime: number,
+	rollSpeed: number,
+	now: number,
+	slow: Slow?
+): (number, number)
+	local moved = EggMotion.rolledAt(spawnTime, rollSpeed, now, slow)
+		- EggMotion.rolledAt(spawnTime, rollSpeed, drive.time, slow)
+	return drive.z + math.cos(drive.heading) * moved, drive.lateral + math.sin(drive.heading) * moved
+end
+
+-- An angle in radians, brought into -pi..pi.
+function EggMotion.wrapAngle(angle: number): number
+	return (angle + math.pi) % (2 * math.pi) - math.pi
+end
+
+-- `heading` turned toward `target` (both in radians) the shorter way round, by at most `maxTurn` radians.
+function EggMotion.turnToward(heading: number, target: number, maxTurn: number): number
+	local difference = EggMotion.wrapAngle(target - heading)
+	if math.abs(difference) <= maxTurn then
+		return EggMotion.wrapAngle(target)
+	end
+	return EggMotion.wrapAngle(heading + (if difference > 0 then maxTurn else -maxTurn))
+end
+
+-- How far an egg lying on its side (`halfLength` from end to end across the way it rolls, `radius` along it) reaches
+-- across the runway and along it, turned to face `heading`. Straight down the runway: halfLength across, radius along.
+function EggMotion.footprint(halfLength: number, radius: number, heading: number): (number, number)
+	local c, s = math.abs(math.cos(heading)), math.abs(math.sin(heading))
+	return c * halfLength + s * radius, s * halfLength + c * radius
+end
+
+-- The start of the runway, at the foot of the ramp up to the hub, is as far back as a ridden egg can roll: `radius`
+-- studs past it (its back touching it). An egg rolling back into it turns round, as if bounced off it.
+function EggMotion.minDriveZ(radius: number): number
+	return radius
+end
+
+-- A heading that was taking an egg back into the start of the runway, turned to roll away from it (mirrored).
+function EggMotion.bounceOffStart(heading: number): number
+	if math.cos(heading) >= 0 then
+		return heading
+	end
+	return EggMotion.wrapAngle(math.pi - heading)
+end
+
+-- A heading that was taking an egg into the side of the runway on `side` (1: +lateral, -1: -lateral), turned to roll
+-- away from it (mirrored).
+function EggMotion.bounceOffSide(heading: number, side: number): number
+	if math.sin(heading) * side <= 0 then
+		return heading
+	end
+	return EggMotion.wrapAngle(-heading)
+end
+
+-- Where an egg that has stopped being ridden rolls on from: the `startZ` that makes its usual roll down the runway
+-- (zAt) carry on from `z` at `time`, so it neither jumps nor changes its roll.
+function EggMotion.startZFrom(z: number, spawnTime: number, rollSpeed: number, time: number, slow: Slow?): number
+	return z - EggMotion.rolledAt(spawnTime, rollSpeed, time, slow)
 end
 
 -- Extra height during the one small bounce an egg makes before it cracks (when its rider runs out of stamina).

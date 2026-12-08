@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 
 local EggSpec = require(Shared.EggSpec)
+local Rewards = require(Shared.Config.Rewards)
 local Trails = require(Shared.Config.Trails)
 
 local Hatchery = require(script.Parent.Hatchery)
@@ -94,8 +95,12 @@ function Stalls.ownedTrails(data): { string }
 end
 
 -- Dollars one egg sells for (half its stamina requirement, so heavier eggs fetch more: Shared/EggSpec.sellValue), or
--- nil if it is not an egg any zone drops.
-function Stalls.eggValue(item: { zone: number, rarity: string, kg: number? }): number?
+-- nil if it is not for sale: not an egg any zone drops, or the Obsidian Drake's, the Lucky Wheel's rarest prize
+-- (Config/Rewards.WHEEL_PET; proposed: so it is never sold by mistake).
+function Stalls.eggValue(item: { zone: number, rarity: string, kg: number?, kind: string? }): number?
+	if item.kind == Rewards.WHEEL_PET.egg then
+		return nil
+	end
 	return EggSpec.sellValue(item.zone, item.rarity, item.kg)
 end
 

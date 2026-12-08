@@ -8,8 +8,11 @@ return function(harness)
 	local describe, it, expect = harness.describe, harness.it, harness.expect
 
 	local Collection = harness.load("src/shared/Collection")
+	local CycleClock = harness.load("src/shared/CycleClock")
+	local EggModels = harness.load("src/shared/EggModels")
 	local GolemEgg = harness.load("src/shared/Config/GolemEgg")
 	local IndexConfig = harness.load("src/shared/Config/Index")
+	local PetModels = harness.load("src/shared/PetModels")
 	local PetWorth = harness.load("src/shared/PetWorth")
 	local Shop = harness.load("src/shared/Config/Shop")
 	local Tuning = harness.load("src/shared/Config/Tuning")
@@ -81,8 +84,11 @@ return function(harness)
 	end
 
 	describe("Golem Egg: the shop's limited-time egg", function()
-		it("holds the six golems, commonest first, the rarest at 1%, their chances adding up to 1", function()
+		it("holds the six titans, commonest first, the rarest at 1%, their chances adding up to 1", function()
+			-- The Clock Tower and Orrery Titans were in it on 3 Dec 2026, taken out again the same day and deleted.
 			expect.equal(#GolemEgg.pets, 6)
+			expect.equal(GolemEgg.entryOf("ClockTowerTitan"), nil)
+			expect.equal(GolemEgg.entryOf("OrreryTitan"), nil)
 			local total = 0
 			for index, entry in GolemEgg.pets do
 				total += entry.chance
@@ -103,10 +109,60 @@ return function(harness)
 				chance[entry.pet] = entry.chance
 			end
 			expect.equal(chance.ClockworkGolem, 0.05)
+			expect.equal(GolemEgg.percent(0.015), "1.5%")
 			expect.truthy(chance.Treant < chance.CoralGolem and chance.LavaGolem < chance.MossyRuinsGolem)
 			expect.equal(GolemEgg.percent(0.45), "45%")
 			expect.equal(GolemEgg.percent(0.01), "1%")
 			expect.equal(GolemEgg.percent(0.005), "0.5%")
+		end)
+
+		it("shows players the Titan Egg and its titans, apart from the Titanic Egg event", function()
+			-- Decided 2 Dec 2026: "rename the golems to titans, and the egg to the titan egg, and change the name of the
+			-- titan egg event into titanic egg event". Only the names players see changed: the code's ids (GolemEgg,
+			-- CoralGolem, the event's "Titan") and so saved data and developer products stay as they were.
+			expect.equal(GolemEgg.NAME, "Titan Egg")
+			expect.equal(EggModels.describe(GolemEgg.EGG).name, "Titan Egg")
+			expect.equal(EggModels.describe(GolemEgg.EGG).hatches, "a titan")
+			local names = {}
+			for _, entry in GolemEgg.pets do
+				table.insert(names, PetModels.describe(entry.pet).name)
+			end
+			expect.equal(
+				table.concat(names, ","),
+				"Coral Titan,Treant,Mossy Ruins Titan,Lava Titan,Clockwork Titan,Fortress Titan"
+			)
+			for _, kind in PetModels.shelved() do
+				local name = PetModels.describe(kind).name
+				expect.falsy(string.find(name, "Golem", 1, true), name .. " is a titan now")
+			end
+			expect.equal(PetModels.describe("SandGolem").name, "Sand Titan")
+			expect.equal(EggModels.describe("LavaGolem").name, "Lava Titan Egg")
+			expect.equal(CycleClock.EVENT_NAMES.Titan, "Titanic Egg")
+		end)
+
+		it("shows the Molten mutation on a tile of its own, every titan in turn, at its 1%", function()
+			-- Decided 3 Dec 2026: the Divine titan is no longer shown Molten; "the molten mutation should have its own
+			-- square next to the fortress golem, showing all the titans 1 by 1 with the molten mutation. And it should
+			-- still remain a 1% chance".
+			expect.equal(GolemEgg.SHOWN_MUTATION, "Molten")
+			expect.equal(GolemEgg.mutationChance("Molten"), 0.01)
+			expect.equal(GolemEgg.percent(GolemEgg.mutationChance(GolemEgg.SHOWN_MUTATION)), "1%")
+			expect.equal(GolemEgg.mutationChance("Normal"), 0)
+			local every = GolemEgg.SHOWN_EVERY
+			expect.truthy(every >= 1.5 and every <= 4, "long enough to see each one")
+			-- Each titan in turn, commonest first, then round again.
+			local order = {}
+			for turn = 0, #GolemEgg.pets - 1 do
+				table.insert(order, GolemEgg.shownAt(turn * every + every / 2).pet)
+			end
+			expect.equal(
+				table.concat(order, ","),
+				"CoralGolem,Treant,MossyRuinsGolem,LavaGolem,ClockworkGolem,FortressGolem"
+			)
+			expect.equal(GolemEgg.shownAt(0).pet, "CoralGolem")
+			expect.equal(GolemEgg.shownAt(every - 0.01).pet, "CoralGolem")
+			expect.equal(GolemEgg.shownAt(every).pet, "Treant")
+			expect.equal(GolemEgg.shownAt(#GolemEgg.pets * every + 0.1).pet, "CoralGolem")
 		end)
 
 		it("is sold 1, 3, 10 or 50 at a time at the reference's prices", function()
@@ -210,12 +266,13 @@ return function(harness)
 	end)
 
 	describe("Index: the collection book", function()
-		it("has a page for each zone with eggs, in runway order, and one for the Giants Egg", function()
+		it("has a page for each zone with eggs, in runway order, and one for the Titan Egg", function()
 			local last = Collection.Pages[#Collection.Pages]
 			expect.equal(last.id, "GolemEgg")
-			-- Renamed the Giants Egg (decided 1 Dec 2026); its id stays GolemEgg so saved data is unchanged.
-			expect.equal(GolemEgg.NAME, "Giants Egg")
-			expect.equal(last.name, "Giants Egg")
+			-- Renamed the Giants Egg (decided 1 Dec 2026), then the Titan Egg (decided 2 Dec 2026); its id stays GolemEgg
+			-- so saved data is unchanged.
+			expect.equal(GolemEgg.NAME, "Titan Egg")
+			expect.equal(last.name, "Titan Egg")
 			expect.equal(#last.entries, #GolemEgg.pets)
 			expect.equal(Collection.Pages[1].id, "Forest")
 			expect.equal(Collection.Pages[1].entries[1].kind, "Squirrel")

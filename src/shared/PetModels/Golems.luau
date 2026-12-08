@@ -1,9 +1,11 @@
 --!strict
--- The Golem Egg's pets (Config/GolemEgg): the Coral, Mossy Ruins, Lava, Clockwork and Fortress Golems and the Treant
--- (the Forest's Mythic once), and the shelved Storm, Moon, Celestial, Rune, Glacier and Sand Golems and Jade Temple
--- Guardian. Most have a shape of their own, after the owner's reference
+-- The Titan Egg's pets (Config/GolemEgg; the Golem Egg until 1 Dec 2026, its golems titans since 2 Dec 2026, though
+-- the code still calls them golems): the Coral, Mossy Ruins, Lava, Clockwork and Fortress Titans and the Treant (the
+-- Forest's Mythic once), and the shelved Storm, Moon, Celestial, Rune, Glacier and Sand Titans and Jade Temple
+-- Guardian. (The Clock Tower and Orrery Titans and the Wind-Up, drawn as new looks for the Clockwork Titan on 2 Dec
+-- 2026, were deleted at the owner's request on 3 Dec 2026.) Most have a shape of their own, after the owner's reference
 -- pictures of golems (26 Nov 2026): a reef carried on its back, a castle with a face, a clock with gears for a halo, a
--- volcano on its back; the Mossy Ruins and Rune Golems share the game's first golem's shape (`slabGolem`); and,
+-- volcano on its back. The Mossy Ruins and Rune Titans share the game's first golem's shape (`slabGolem`); and,
 -- shelved, a body all of ice, one great boulder of a head, rough piled moon rocks, a heap of pouring sand, crescent
 -- blades rising behind it and a pagoda roof. See PetModels/Designs for the style they are drawn in.
 
@@ -399,7 +401,7 @@ end
 -- wrapped round its wrists and ankles; and short thick legs.
 
 Golems.StormGolem = {
-	name = "Storm Golem",
+	name = "Storm Titan",
 	-- Taken out of the Golem Egg at the owner's request (27 Nov 2026).
 	shelved = "Secret",
 	skeleton = "Giant",
@@ -526,7 +528,7 @@ Golems.StormGolem = {
 -- moons riding on it.
 
 Golems.MoonGolem = {
-	name = "Moon Golem",
+	name = "Moon Titan",
 	-- Taken out of the Golem Egg at the owner's request (27 Nov 2026).
 	shelved = "Eternal",
 	skeleton = "Giant",
@@ -659,7 +661,7 @@ Golems.MoonGolem = {
 -- beside its hands on threads of light.
 
 Golems.CelestialGolem = {
-	name = "Celestial Golem",
+	name = "Celestial Titan",
 	-- Taken out of the Golem Egg at the owner's request (26 Nov 2026).
 	shelved = "Eternal",
 	skeleton = "Giant",
@@ -1013,7 +1015,7 @@ Golems.JadeTempleGuardian = {
 -- knuckle plates, and stubby legs on broad footings.
 
 Golems.FortressGolem = {
-	name = "Fortress Golem",
+	name = "Fortress Titan",
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,
@@ -1166,7 +1168,7 @@ Golems.FortressGolem = {
 -- arms with gears in their forearms and pincers for hands; legs of coiled springs on round boots.
 
 Golems.ClockworkGolem = {
-	name = "Clockwork Golem",
+	name = "Clockwork Titan",
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,
@@ -1337,7 +1339,7 @@ Golems.ClockworkGolem = {
 -- with glowing knuckles.
 
 Golems.LavaGolem = {
-	name = "Lava Golem",
+	name = "Lava Titan",
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,
@@ -1639,7 +1641,7 @@ local RUNES: { { { number } } } = {
 }
 
 Golems.RuneGolem = {
-	name = "Rune Golem",
+	name = "Rune Titan",
 	-- Taken out of the Golem Egg at the owner's request (27 Nov 2026).
 	shelved = "Legendary",
 	skeleton = "Giant",
@@ -1814,7 +1816,7 @@ Golems.RuneGolem = {
 -- forearms, moss on its fists, grass and a mushroom at its feet.
 
 Golems.MossyRuinsGolem = {
-	name = "Mossy Ruins Golem",
+	name = "Mossy Ruins Titan",
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,
@@ -1987,7 +1989,7 @@ Golems.MossyRuinsGolem = {
 -- brow and a jaw of icicles; icicles hanging from its hunch and its arms; caps of snow; fists and feet of ice.
 
 Golems.GlacierGolem = {
-	name = "Glacier Golem",
+	name = "Glacier Titan",
 	-- Taken out of the Golem Egg at the owner's request (27 Nov 2026).
 	shelved = "Secret",
 	skeleton = "Giant",
@@ -2353,7 +2355,7 @@ Golems.Treant = {
 -- with little fish swimming in it; glowing rings on its fists, and water dripping from them.
 
 Golems.CoralGolem = {
-	name = "Coral Golem",
+	name = "Coral Titan",
 	skeleton = "Giant",
 	gait = "Stomp",
 	scale = 1,
@@ -2715,7 +2717,7 @@ Golems.CoralGolem = {
 -- eyes; a golden scarab half buried in its chest with a turquoise gem; broad dune feet.
 
 Golems.SandGolem = {
-	name = "Sand Golem",
+	name = "Sand Titan",
 	-- Taken out of the Golem Egg at the owner's request (27 Nov 2026).
 	shelved = "Legendary",
 	skeleton = "Giant",

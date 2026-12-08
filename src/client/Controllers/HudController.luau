@@ -19,6 +19,8 @@ local localPlayer = Players.LocalPlayer
 local HudController = {}
 
 local CLOSING_COLOR = Color3.fromRGB(255, 170, 70)
+-- The player attribute the server's FriendService keeps the Friend Boost in (a whole percentage).
+local FRIEND_BOOST_ATTRIBUTE = "FriendBoost"
 -- The runway's phase last frame, to notice it changing.
 local lastPhase: string? = nil
 
@@ -55,6 +57,10 @@ local function update()
 	local luck, luckEndsAt = LuckBoost.current(UiState.luckBoosts, now)
 	UiState.luck:set(luck)
 	UiState.luckSeconds:set(if luckEndsAt then math.ceil(luckEndsAt - now) else 0)
+
+	-- The Friend Boost, as the server worked it out.
+	local friendBoost = localPlayer:GetAttribute(FRIEND_BOOST_ATTRIBUTE)
+	UiState.friendBoost:set(if typeof(friendBoost) == "number" then friendBoost else 0)
 
 	-- Claim progress, and whether stamina will run out first.
 	local ride = UiState.ride

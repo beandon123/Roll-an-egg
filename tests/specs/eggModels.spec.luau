@@ -8,6 +8,7 @@ return function(harness)
 
 	local EggModels = harness.load("src/shared/EggModels")
 	local Rarities = harness.load("src/shared/Config/Rarities")
+	local Rewards = harness.load("src/shared/Config/Rewards")
 	local Zones = harness.load("src/shared/Config/Zones")
 
 	local MATERIALS = { SmoothPlastic = true, Neon = true, Glass = true }
@@ -19,7 +20,7 @@ return function(harness)
 	local PREMIUM_BUDGET = 320
 
 	-- Every egg with a design: the 56 in the zones' lineups, then the shelved ones, then the Golem Egg (sold in the
-	-- shop, not dropped on the runway).
+	-- shop) and the Obsidian Drake's (won on the Lucky Wheel), neither dropped on the runway.
 	local function each(body)
 		for _, entry in EggModels.lineup() do
 			body(EggModels.get(entry.kind), entry.rarity)
@@ -30,6 +31,8 @@ return function(harness)
 		end
 		local golemEgg = EggModels.get("GolemEgg")
 		body(golemEgg, golemEgg.rarity)
+		local drakeEgg = EggModels.get(Rewards.WHEEL_PET.egg)
+		body(drakeEgg, drakeEgg.rarity)
 	end
 
 	describe("the Golem Egg", function()
@@ -40,7 +43,22 @@ return function(harness)
 			expect.equal(model.shelved, false)
 			expect.equal(model.zone, 0)
 			expect.falsy(table.find(EggModels.shelved(), "GolemEgg"), "not listed as shelved")
-			expect.equal(EggModels.describe("GolemEgg").name, "Giants Egg")
+			expect.equal(EggModels.describe("GolemEgg").name, "Titan Egg")
+		end)
+	end)
+
+	describe("the Obsidian Drake's egg", function()
+		it("is drawn at Eternal, neither in a zone nor shelved, and as a magma egg", function()
+			local model = EggModels.get(Rewards.WHEEL_PET.egg)
+			expect.truthy(model, "the drake's egg has a design")
+			expect.equal(model.rarity, "Eternal")
+			expect.equal(model.shelved, false)
+			expect.equal(model.zone, 0)
+			expect.falsy(table.find(EggModels.shelved(), Rewards.WHEEL_PET.egg), "not listed as shelved")
+			expect.equal(EggModels.describe(Rewards.WHEEL_PET.egg).hatches, "Obsidian Drake")
+			local magma = EggModels.get(Rewards.WHEEL_PET.egg, "Molten")
+			expect.equal(magma.loose, 0)
+			expect.equal(magma.light.color[1], 255, "a fiery light")
 		end)
 	end)
 

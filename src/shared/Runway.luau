@@ -61,8 +61,18 @@ local zoneWidths: { number } = Runway.ZONE_WIDTHS
 -- The last zone's width, which its endless repeats keep: the widest.
 Runway.MAX_WIDTH = zoneWidths[Runway.ZONE_COUNT]
 
--- Height of the walking surface, at the hub and all the way down the runway.
+-- Height of the walking surface all the way down the runway.
 Runway.BASE_Y = 10
+
+-- The hub stands higher than the runway, flat right to its front edge (z = 0) with the START ZONE painted along it,
+-- and the runway begins with a short ramp down from that edge, as wide as the runway: the first zone's eggs appear on
+-- it and roll down it (decided 4 Dec 2026, from the owner's references: "raise the hub above the runway, put a slight
+-- ramp", then, the same day, "the ramp you made is too big ... You cant walk on the actual ramp, its just where eggs
+-- come from, and players automatically jump when they go past the start zone"; its size decided: "Size is right").
+-- It is part of the runway (z >= 0), so stepping onto it on foot launches a leap like anywhere else on it.
+Runway.HUB_RISE = 6
+Runway.HUB_Y = Runway.BASE_Y + Runway.HUB_RISE
+Runway.RAMP_LENGTH = 20
 
 -- An egg rolls on past the end of its own zone and fades out this far into the next one (a fraction of a zone).
 Runway.FADE_INTO_NEXT = 0.25
@@ -119,9 +129,25 @@ Runway.BENDS = {
 } :: { Bend }
 Runway.BEND_LENGTH = 650
 
--- Height of the walking surface at a given distance down the runway.
-function Runway.surfaceY(_z: number): number
-	return Runway.BASE_Y
+-- Height of the ground at a given distance down the runway: the hub behind its start, the ramp down from the hub's
+-- edge at its start, and the runway past that.
+function Runway.surfaceY(z: number): number
+	if z <= 0 then
+		return Runway.HUB_Y
+	elseif z >= Runway.RAMP_LENGTH then
+		return Runway.BASE_Y
+	end
+	return Runway.HUB_Y - Runway.HUB_RISE * z / Runway.RAMP_LENGTH
+end
+
+-- Whether (x, z) is on the ramp at the start of the runway.
+function Runway.onRamp(x: number, z: number): boolean
+	return z >= 0 and z < Runway.RAMP_LENGTH and math.abs(x) <= Runway.START_WIDTH / 2
+end
+
+-- Height of the ground at (x, z): the hub (all of it at one height), the ramp, or the runway.
+function Runway.groundY(_x: number, z: number): number
+	return Runway.surfaceY(z)
 end
 
 -- How long a zone is. Zones past the last one are its copies.

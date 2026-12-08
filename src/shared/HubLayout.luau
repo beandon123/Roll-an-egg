@@ -5,7 +5,7 @@
 -- Pure math (no Roblox APIs) so the test runner can load it outside Studio.
 --
 -- Same coordinates as Shared/Runway: the runway starts at z = 0 and runs toward +z; the hub is behind it, at
--- negative z, centred on x = 0. Positions are on the hub's walking surface (Runway.BASE_Y) unless noted.
+-- negative z, centred on x = 0. Positions are on the hub's walking surface (Runway.HUB_Y, above the runway's) unless noted.
 --
 -- Seen from above, with the runway leaving at the bottom:
 --
@@ -110,8 +110,10 @@ HubLayout.LEADERBOARD_WIDTH = 30
 HubLayout.LEADERBOARD_DEPTH = 10
 HubLayout.LEADERBOARD_GAP = 6
 -- Where the row stands: the middle of each footprint is this far behind the front of the hub, and the row starts
--- this far beside the start zone.
-HubLayout.LEADERBOARD_Z = -9
+-- this far beside the start zone. Far enough back that the first zone's bank cliffs, whose blocks reach about 18 studs
+-- back past the front of the hub where the runway's mouth widens, stay behind the boards (decided 2 Dec 2026: at -9 the
+-- owner saw "the walls clip in the leaderboards").
+HubLayout.LEADERBOARD_Z = -25
 HubLayout.LEADERBOARD_FROM_X = Runway.START_WIDTH / 2 + 14
 
 -- Where board `index` (1 = the first) stands: the middle of its footprint. Boards face -z, into the hub.

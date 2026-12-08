@@ -23,6 +23,7 @@ local PetRig = require(Shared.PetRig)
 local NumberFormat = require(Shared.NumberFormat)
 local PetTraits = require(Shared.Config.PetTraits)
 local Rarities = require(Shared.Config.Rarities)
+local Rewards = require(Shared.Config.Rewards)
 local Runway = require(Shared.Runway)
 local Shop = require(Shared.Config.Shop)
 local Sticks = require(Shared.Config.Sticks)
@@ -34,11 +35,14 @@ local DataService = require(script.Parent.DataService)
 local EventService = require(script.Parent.EventService)
 local InventoryService = require(script.Parent.InventoryService)
 local OfflineService = require(script.Parent.OfflineService)
+local RewardService = require(script.Parent.RewardService)
 local RunwayService = require(script.Parent.RunwayService)
 local ShopService = require(script.Parent.ShopService)
 local ShowroomService = require(script.Parent.ShowroomService)
 local TeleportService = require(script.Parent.TeleportService)
 local TrainingService = require(script.Parent.TrainingService)
+local TutorialService = require(script.Parent.TutorialService)
+local WalkSpeedService = require(script.Parent.WalkSpeedService)
 
 -- Most commands one player may send in RATE_WINDOW seconds.
 local RATE_LIMIT = 20
@@ -568,21 +572,13 @@ commands.SetFlySpeed = function(player, args)
 	return true, `Fly speed {args.speed}.`
 end
 
-local function applyWalkSpeed(player: Player)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local speed = player:GetAttribute(AdminTools.WALK_SPEED)
-	if humanoid and typeof(speed) == "number" then
-		humanoid.WalkSpeed = speed
-	end
-end
-
 commands.SetWalkSpeed = function(player, args)
 	if not table.find(AdminTools.WALK_SPEEDS, args.speed) then
 		return false, "Pick one of the walk speeds."
 	end
 	player:SetAttribute(AdminTools.WALK_SPEED, args.speed)
-	applyWalkSpeed(player)
+	-- WalkSpeedService gives it to every character of theirs from now on (Logic/WalkSpeed).
+	WalkSpeedService.Apply(player)
 	return true, `Walk speed {args.speed}.`
 end
 
@@ -605,6 +601,22 @@ commands.Stamina = function(player, args)
 		return true, `Max Stamina is back to {RunwayService.GetMaxStamina(player)}.`
 	end
 	return false, "Unknown stamina action."
+end
+
+-- The tutorial for new players: play it again from the start, whatever the player has, or end it.
+commands.Tutorial = function(player, args)
+	if args.action == "Restart" then
+		if TutorialService.Restart(player) then
+			return true, "Tutorial restarted: you're on the START ZONE."
+		end
+		return false, "Your data has not loaded yet."
+	elseif args.action == "Finish" then
+		if TutorialService.Finish(player) then
+			return true, "Tutorial ended."
+		end
+		return false, "Your data has not loaded yet."
+	end
+	return false, "Unknown tutorial action."
 end
 
 -- The training stick: a tier up or down, the last tier, or forget the Max Stamina trained on it.
@@ -654,6 +666,44 @@ commands.OfflineEarnings = function(player)
 		return false, "Your pen earns nothing yet: put a pet in it first."
 	end
 	return true, `Welcome back! Your pets earned ${NumberFormat.abbreviate(earned)}.`
+end
+
+-- The reward systems (Config/Rewards): a new day (today's daily reward, free spin and gifts again), play towards the
+-- gifts, spins, every personal boost at x2, no boosts, or an egg of the Lucky Wheel's own pet (a magma egg if
+-- `magma`).
+commands.Rewards = function(player, args)
+	if DataService.GetData(player) == nil then
+		return false, "Your data has not loaded yet."
+	end
+	local action = args.action
+	if action == "NewDay" then
+		RewardService.NewDay(player)
+		return true, "A new day: the daily reward, free spin and playtime gifts are back."
+	elseif action == "Playtime" then
+		RewardService.AddPlaytime(player, AdminTools.REWARD_PLAYTIME)
+		return true, `Added {AdminTools.REWARD_PLAYTIME // 60} minutes of play towards the gifts.`
+	elseif action == "Spins" then
+		RewardService.AddSpins(player, AdminTools.REWARD_SPINS)
+		return true, `Added {AdminTools.REWARD_SPINS} wheel spins.`
+	elseif action == "Boosts" then
+		local prizes = {}
+		for _, kind in Rewards.BOOST_KINDS do
+			table.insert(
+				prizes,
+				{ kind = "Boost", boost = kind, multiplier = 2, duration = AdminTools.REWARD_BOOST_SECONDS } :: any
+			)
+		end
+		RewardService.Give(player, prizes)
+		return true, `x2 Money, Training and Hatch Speed for {AdminTools.REWARD_BOOST_SECONDS // 60} minutes.`
+	elseif action == "ClearBoosts" then
+		RewardService.ClearBoosts(player)
+		return true, "Boosts ended."
+	elseif action == "WheelEgg" then
+		local magma = args.magma == true
+		RewardService.GiveWheelEgg(player, magma)
+		return true, `Gave you a{if magma then "" else "n"} {Rewards.describe({ kind = "Egg", magma = magma }).title}.`
+	end
+	return false, "Unknown rewards action."
 end
 
 commands.Teleport = function(player, args)
@@ -771,9 +821,6 @@ end
 
 local function onPlayerAdded(player: Player)
 	player:SetAttribute(AdminTools.FLY_SPEED, AdminTools.DEFAULT_FLY_SPEED)
-	player.CharacterAdded:Connect(function()
-		applyWalkSpeed(player)
-	end)
 	task.spawn(function()
 		local isAdmin = checkAdmin(player)
 		if player.Parent ~= Players then

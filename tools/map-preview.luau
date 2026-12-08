@@ -117,7 +117,6 @@ local showcase = {
 }
 for _, entry in showcase do
 	local plot = workspace.Map.Plots["Plot" .. entry.plot]
-	PlotModels.signText(plot.Sign, "Player's Pen")
 	PlotModels.sizePen(plot, entry.plot, entry.level)
 	for index, egg in entry.eggs do
 		local model = PlotModels.buildEgg(plot.Eggs, entry.plot, {

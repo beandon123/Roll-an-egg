@@ -45,8 +45,8 @@ local CHEER_EASE = 5
 local PACE_EASE = 6
 -- Riders start to look tired this many seconds before their stamina runs out.
 local TIRED_WARNING = 3
--- Sideways speed (studs a second) that counts as steering flat out.
-local FULL_STEER_SPEED = Tuning.BASE_AGILITY
+-- How fast an egg turning (radians a second) counts as steering flat out: as fast as its rider can turn it.
+local FULL_STEER_TURN = math.rad(Tuning.EGG_TURN_RATE)
 -- Riders further than this from the camera are left alone.
 local ANIMATE_DISTANCE = 300
 -- Seconds between looks for a character's joints while some are missing (they may still be loading).
@@ -103,7 +103,7 @@ type Rider = {
 	cheer: number,
 	-- Studs the whole body is raised (a plank or girder rocks its rider down as it turns).
 	lift: number,
-	lastLateral: number?,
+	lastHeading: number?,
 	-- When (on `clock`) they got on, and were thrown off (nil if not).
 	landedAt: number,
 	thrownAt: number?,
@@ -246,7 +246,7 @@ local function newRider(userId: number): Rider
 		tired = 0,
 		cheer = 0,
 		lift = 0,
-		lastLateral = nil,
+		lastHeading = nil,
 		landedAt = clock,
 		thrownAt = nil,
 		bumpedAt = nil,
@@ -267,7 +267,7 @@ local function getOn(rider: Rider, eggId: number?)
 	rider.landedAt = clock
 	rider.thrownAt = nil
 	rider.bumpedAt = nil
-	rider.lastLateral = nil
+	rider.lastHeading = nil
 	rider.steer = 0
 end
 
@@ -279,14 +279,15 @@ local function follow(rider: Rider, egg, now: number, deltaTime: number)
 	rider.pace = RiderPose.paceOf(egg.spec.rollSpeed)
 	rider.lift = 0
 
-	-- Steering, from how fast the egg is moving across the runway. Riders face down it, so their right is towards
-	-- -lateral.
-	local sideways = 0
-	if rider.lastLateral ~= nil and deltaTime > 0 then
-		sideways = -(egg.lateral - rider.lastLateral) / deltaTime
+	-- Steering, from how fast the egg is turning (its rider turns it the way they steer). It turns towards +lateral
+	-- as its heading grows, which is to its rider's left.
+	local heading = egg.drawHeading or 0
+	local turning = 0
+	if rider.lastHeading ~= nil and deltaTime > 0 then
+		turning = -((heading - rider.lastHeading + math.pi) % (2 * math.pi) - math.pi) / deltaTime
 	end
-	rider.lastLateral = egg.lateral
-	rider.steer = ease(rider.steer, math.clamp(sideways / FULL_STEER_SPEED, -1, 1), STEER_EASE, deltaTime)
+	rider.lastHeading = heading
+	rider.steer = ease(rider.steer, math.clamp(turning / FULL_STEER_TURN, -1, 1), STEER_EASE, deltaTime)
 
 	local outAt = if egg.ownerUserId == rider.userId then nil else runsOutAt(rider.userId)
 	local tired = if outAt then 1 - math.clamp((outAt - now) / TIRED_WARNING, 0, 1) else 0
@@ -320,7 +321,7 @@ local function getOff(rider: Rider)
 	end
 	rider.eggId = nil
 	rider.onStick = false
-	rider.lastLateral = nil
+	rider.lastHeading = nil
 end
 
 -- Sets the rider's joints to their pose, `weight` of the way from where Roblox's animations put them.
@@ -506,7 +507,7 @@ function RiderAnimationController.Tumble(userId: number)
 	rider.thrownAt = clock
 	rider.eggId = nil
 	rider.onStick = false
-	rider.lastLateral = nil
+	rider.lastHeading = nil
 end
 
 -- A player is rolling on their training stick this frame (TrainingController calls this every frame while they

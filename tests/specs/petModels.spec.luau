@@ -11,6 +11,7 @@ return function(harness)
 	local PetModels = harness.load("src/shared/PetModels")
 	local PetAnimations = harness.load("src/shared/PetAnimations")
 	local Rarities = harness.load("src/shared/Config/Rarities")
+	local Rewards = harness.load("src/shared/Config/Rewards")
 	local Zones = harness.load("src/shared/Config/Zones")
 
 	-- The pets made so far, zone by zone.
@@ -99,10 +100,24 @@ return function(harness)
 			expect.equal(PetModels.fromEgg("NoSuchEgg"), nil)
 		end)
 
+		it("has the Lucky Wheel's own pet last, an Eternal that hatches from its own egg", function()
+			local all = PetModels.all()
+			expect.equal(all[#all], Rewards.WHEEL_PET.kind)
+			expect.equal(Rewards.WHEEL_PET.kind, "ObsidianDrake")
+			local model = PetModels.get(Rewards.WHEEL_PET.kind)
+			expect.equal(model.zone, 0, "not a zone's pet")
+			expect.equal(model.rarity, "Eternal")
+			expect.equal(model.skeleton, "Beast")
+			expect.equal(PetModels.fromEgg(Rewards.WHEEL_PET.egg), Rewards.WHEEL_PET.kind)
+			-- The wheel's pet before it, the Jackpot Jackalope, is shelved: players who won one keep it.
+			expect.truthy(table.find(PetModels.shelved(), "JackpotJackalope"), "the Jackalope is shelved")
+			expect.equal(PetModels.get("JackpotJackalope").rarity, "Secret")
+		end)
+
 		it("has the Golem Egg's golems after the zones' pets, at the rarities it gives them", function()
 			local golems = {}
 			for _, kind in PetModels.all() do
-				if PetModels.get(kind).zone == 0 then
+				if PetModels.get(kind).zone == 0 and kind ~= Rewards.WHEEL_PET.kind then
 					table.insert(golems, kind)
 				end
 			end
@@ -111,7 +126,8 @@ return function(harness)
 				"CoralGolem,Treant,MossyRuinsGolem,LavaGolem,ClockworkGolem,FortressGolem",
 				"the Treant too, since the Toadstool King took its place in the Forest"
 			)
-			-- The owner's six (27 Nov 2026): two Mythic, two Secret, one Eternal and one Divine.
+			-- The owner's six (27 Nov 2026): two Mythic, two Secret, one Eternal and one Divine. (The Clock Tower and Orrery
+			-- Titans were in it on 3 Dec 2026, then taken out and deleted.)
 			local picked = {}
 			for _, entry in GolemEgg.pets do
 				table.insert(picked, entry.pet .. ":" .. entry.rarity)
@@ -123,10 +139,10 @@ return function(harness)
 			)
 			-- The Lava Golem took its new look (27 Nov 2026): no longer the shape of the game's first golem, which the
 			-- Mossy Ruins Golem has now; the Lava Golem carries a volcano on its back.
-			expect.equal(PetModels.get("LavaGolem").name, "Lava Golem")
+			expect.equal(PetModels.get("LavaGolem").name, "Lava Titan")
 			expect.equal(PetModels.get("LavaGolemAlt"), nil)
 			expect.equal(PetModels.get("AmethystGolem"), nil, "tried, then swapped")
-			expect.equal(PetModels.get("MossyRuinsGolem").name, "Mossy Ruins Golem")
+			expect.equal(PetModels.get("MossyRuinsGolem").name, "Mossy Ruins Titan")
 			expect.equal(PetModels.get("MossyRuinsGolem").particles.style, "Fireflies")
 			for _, entry in GolemEgg.pets do
 				local model = PetModels.get(entry.pet)
@@ -334,7 +350,8 @@ return function(harness)
 				)
 			end
 			-- New looks for pets, to compare until the owner picks: each has its pet's rarity and skeleton, and no egg
-			-- hatches it. None is waiting now: the Lava Golem's became its look (27 Nov 2026), the Treant's was removed.
+			-- hatches it. None is waiting now: the Lava Golem's became its look (27 Nov 2026), the Treant's was removed,
+			-- and the Clockwork Titan's three were deleted (3 Dec 2026).
 			expect.equal(table.concat(PetModels.alternates(), ","), "")
 			for _, kind in PetModels.alternates() do
 				local look, original = PetModels.get(kind), PetModels.get(Designs[kind].alternateOf)
@@ -343,13 +360,17 @@ return function(harness)
 				expect.equal(look.skeleton, original.skeleton, kind .. " skeleton")
 				expect.equal(look.zone, 0, kind .. " zone")
 				expect.falsy(hatched[kind], kind .. " hatches from no egg")
+				expect.equal(look.loose, 0, kind .. " loose blocks")
+				expect.truthy(blockCount(look) >= SHOWPIECE_MINIMUM, kind .. " in showpiece detail")
+				expect.truthy(look.light and look.particles and look.aura, kind .. " glows, sparkles and has an aura")
 			end
 			-- Shelved (26 Nov 2026): the Cinder Boar when the Blaze Stallion took its place, and the Celestial Golem and
 			-- Jade Temple Guardian when the owner took them out of the Golem Egg. Players keep theirs. Then (27 Nov 2026)
 			-- the Glacier, Moon, Rune, Sand and Storm Golems, when the owner picked the egg's six.
 			expect.equal(
 				table.concat(PetModels.shelved(), ","),
-				"CelestialGolem,CinderBoar,GlacierGolem,JadeTempleGuardian,MoonGolem,RuneGolem,SandGolem,StormGolem"
+				"CelestialGolem,CinderBoar,GlacierGolem,JackpotJackalope,JadeTempleGuardian,MoonGolem,RuneGolem,SandGolem,"
+					.. "StormGolem"
 			)
 			expect.equal(PetModels.get("SandGolem").rarity, "Legendary")
 			expect.equal(PetModels.get("StormGolem").zone, 0)
@@ -357,7 +378,8 @@ return function(harness)
 			expect.equal(PetModels.get("CinderBoar").rarity, "Epic")
 			expect.equal(PetModels.get("CinderBoar").zone, 0)
 			-- The old looks of the pets in the game, the Meerkat, and the pets that were shelved in the first,
-			-- sculpted style (deleted at the owner's request, 23 Nov 2026).
+			-- sculpted style (deleted at the owner's request, 23 Nov 2026); the Clock Tower and Orrery Titans and the
+			-- Wind-Up (deleted at the owner's request, 3 Dec 2026: "Delete them").
 			for _, kind in
 				{
 					"Meerkat",
@@ -368,6 +390,9 @@ return function(harness)
 					"SilverbackKing",
 					"TitanBeetle",
 					"EternalPhoenix",
+					"ClockTowerTitan",
+					"OrreryTitan",
+					"ClockworkGolemWindup",
 				}
 			do
 				expect.equal(PetModels.get(kind), nil, kind)

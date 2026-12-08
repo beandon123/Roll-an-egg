@@ -33,7 +33,14 @@ local Scenery = require(script.Parent.Parent.Map.Scenery)
 local Stations = require(script.Parent.Parent.Map.Stations)
 
 local SLAB_THICKNESS = 4
--- The painted strip just before the runway where players line up.
+-- The hub's front, under the grass: stone, down to below the runway.
+local HUB_STONE = { 184, 186, 180 } :: Build.Rgb
+-- The pale stone kerb along the hub's front edge, between the START ZONE and the ramp.
+local KERB_STONE = { 206, 202, 194 } :: Build.Rgb
+local KERB_DEPTH = 2
+-- The runway's ground tiles (Map/Scenery), which the ramp's checks line up with.
+local RUNWAY_TILE = 20
+-- The painted strip along the front of the hub where players line up.
 local START_ZONE_DEPTH = 26
 -- The invisible walls round the hub.
 local WALL_HEIGHT = 80
@@ -51,17 +58,104 @@ local function newPart(name: string, parent: Instance): Part
 	return part
 end
 
+-- One block of the raised hub, from `x0` to `x1` and `z0` to `z1`: studded grass on top at the hub's height, on stone
+-- that goes down below the runway, so its front stands as a low cliff over the start of the runway.
+local function hubBlock(map: Instance, name: string, x0: number, x1: number, z0: number, z1: number): Part
+	local center = Vector3.new((x0 + x1) / 2, 0, (z0 + z1) / 2)
+	local grass = newPart(name, map)
+	grass.Size = Vector3.new(x1 - x0, SLAB_THICKNESS, z1 - z0)
+	grass.CFrame = CFrame.new(center.X, Runway.HUB_Y - SLAB_THICKNESS / 2, center.Z)
+	grass.Color = Build.color(Build.GRASS)
+	grass.Material = Enum.Material.Plastic
+	grass.TopSurface = Enum.SurfaceType.Studs
+	local bottom = Runway.BASE_Y - SLAB_THICKNESS
+	local stoneHeight = Runway.HUB_Y - SLAB_THICKNESS - bottom
+	Build.part(
+		map,
+		name .. "Stone",
+		Vector3.new(x1 - x0, stoneHeight, z1 - z0),
+		CFrame.new(center.X, bottom + stoneHeight / 2, center.Z),
+		HUB_STONE,
+		{ material = Enum.Material.SmoothPlastic }
+	)
+	return grass
+end
+
+-- The ramp at the very start of the runway (decided 4 Dec 2026, from the owner's references; Shared/Runway.RAMP_LENGTH):
+-- from the hub's front edge, past the START ZONE, a short slope down to the runway, as wide as it, where the first
+-- zone's eggs appear and roll down. Nobody walks on it: as anywhere on the runway, stepping onto it on foot launches a
+-- leap (Controllers/RideController). It is the first zone's studded ground, checkered the same way, tilted; the
+-- runway's own ground carries on beneath it, out of sight.
+local function buildRamp(map: Instance)
+	local length, rise = Runway.RAMP_LENGTH, Runway.HUB_RISE
+	local halfWidth = Runway.START_WIDTH / 2
+	local slope = math.atan2(rise, length)
+	local along = math.sqrt(length * length + rise * rise)
+	-- Its surface, from the hub's edge (z = 0, at the hub's height) down to the runway (z = RAMP_LENGTH).
+	local up = Vector3.new(0, math.cos(slope), math.sin(slope))
+	local middle = Vector3.new(0, (Runway.HUB_Y + Runway.BASE_Y) / 2, length / 2)
+	local colors = Scenery.PALETTES[1].ground
+	local thickness = 2
+	local ramp = Build.part(
+		map,
+		"Ramp",
+		Vector3.new(Runway.START_WIDTH, thickness, along + 0.4),
+		CFrame.fromMatrix(middle - up * thickness / 2, Vector3.xAxis, up),
+		colors[1],
+		{ material = Enum.Material.Plastic, studs = true }
+	)
+	ramp.CastShadow = false
+	-- Filled in underneath with the hub's stone, so no gap shows under it from the side: a wedge, tall at the hub's
+	-- edge and thinning to nothing at the foot of the ramp (a WedgePart slopes down toward its front), just below the
+	-- ramp's surface so the two never flicker.
+	local fillCenter = Vector3.new(0, Runway.BASE_Y + rise / 2 - 0.5, length / 2)
+	Build.part(
+		map,
+		"RampFill",
+		Vector3.new(Runway.START_WIDTH - 0.2, rise, length),
+		CFrame.lookAt(fillCenter, fillCenter + Vector3.zAxis),
+		HUB_STONE,
+		{ material = Enum.Material.SmoothPlastic, collide = false, class = "Wedge" }
+	)
+	-- The checks: the runway's first row of them, laid on the slope.
+	local squares = Instance.new("Folder")
+	squares.Name = "RampSquares"
+	squares.Parent = map
+	local columns = Runway.START_WIDTH // RUNWAY_TILE + 1
+	for column = 0, columns - 1 do
+		if column % 2 == 1 then
+			local x = RUNWAY_TILE * (column - (columns - 1) / 2)
+			local x0, x1 = math.max(x - RUNWAY_TILE / 2, -halfWidth), math.min(x + RUNWAY_TILE / 2, halfWidth)
+			Build.part(
+				squares,
+				"Square",
+				Vector3.new(x1 - x0, 0.1, along),
+				CFrame.fromMatrix(middle + Vector3.new((x0 + x1) / 2, 0, 0) + up * 0.05, Vector3.xAxis, up),
+				colors[2],
+				{ material = Enum.Material.Plastic, studs = true, collide = false }
+			)
+		end
+	end
+	-- A pale stone kerb along the hub's edge at the top of it, as in the owner's reference.
+	Build.part(
+		map,
+		"StartKerb",
+		Vector3.new(Runway.START_WIDTH, 0.4, KERB_DEPTH),
+		CFrame.new(0, Runway.HUB_Y + 0.2, -KERB_DEPTH / 2),
+		KERB_STONE,
+		{ material = Enum.Material.Slate, collide = false }
+	)
+end
+
 -- The hub: a field of bright, studded grass checkered in two greens behind the start of the runway, like the owner's
 -- references (decided 23 Nov 2026; it was a cobbled plaza with a brick path up the middle), with the spawn in the
 -- middle. PlotService adds the players' plots across its back and down its sides; each plot's own grass carries on
--- the same checkerboard, so the squares under a plot are left out here.
+-- the same checkerboard, so the squares under a plot are left out here. It stands Runway.HUB_RISE studs above the
+-- runway, flat right to its front edge, where a short ramp leads down onto the runway (decided 4 Dec 2026).
 local function buildHub(map: Instance)
-	local hub = newPart("Hub", map)
-	hub.Size = Vector3.new(Runway.HUB_WIDTH, SLAB_THICKNESS, Runway.HUB_LENGTH)
-	hub.CFrame = CFrame.new(0, Runway.BASE_Y - SLAB_THICKNESS / 2, -Runway.HUB_LENGTH / 2)
-	hub.Color = Build.color(Build.GRASS)
-	hub.Material = Enum.Material.Plastic
-	hub.TopSurface = Enum.SurfaceType.Studs
+	local halfWidth = Runway.HUB_WIDTH / 2
+	hubBlock(map, "Hub", -halfWidth, halfWidth, -Runway.HUB_LENGTH, 0)
+	buildRamp(map)
 
 	local squares = Instance.new("Folder")
 	squares.Name = "HubSquares"
@@ -71,8 +165,7 @@ local function buildHub(map: Instance)
 		local x, z, sizeX, sizeZ = Plots.rect(index)
 		table.insert(lands, { x - sizeX / 2, x + sizeX / 2, z - sizeZ / 2, z + sizeZ / 2 })
 	end
-	local halfWidth = Runway.HUB_WIDTH / 2
-	Build.checker(squares, -halfWidth, halfWidth, -Runway.HUB_LENGTH, 0, Runway.BASE_Y, function(x0, x1, z0, z1)
+	Build.checker(squares, -halfWidth, halfWidth, -Runway.HUB_LENGTH, 0, Runway.HUB_Y, function(x0, x1, z0, z1)
 		for _, land in lands do
 			if x0 >= land[1] and x1 <= land[2] and z0 >= land[3] and z1 <= land[4] then
 				return true
@@ -87,7 +180,7 @@ local function buildHub(map: Instance)
 	spawnPad.Neutral = true
 	spawnPad.Duration = 0
 	spawnPad.Size = Vector3.new(14, 1, 14)
-	spawnPad.CFrame = CFrame.new(0, Runway.BASE_Y + 0.5, -Runway.HUB_LENGTH / 2)
+	spawnPad.CFrame = CFrame.new(0, Runway.HUB_Y + 0.5, -Runway.HUB_LENGTH / 2)
 	spawnPad.TopSurface = Enum.SurfaceType.Smooth
 	spawnPad.Material = Enum.Material.Slate
 	spawnPad.Color = Color3.fromRGB(236, 222, 186)
@@ -95,7 +188,7 @@ local function buildHub(map: Instance)
 	-- A gold rim round it.
 	local rim = newPart("SpawnRim", map)
 	rim.Size = Vector3.new(15.6, 0.9, 15.6)
-	rim.CFrame = CFrame.new(0, Runway.BASE_Y + 0.45, -Runway.HUB_LENGTH / 2)
+	rim.CFrame = CFrame.new(0, Runway.HUB_Y + 0.45, -Runway.HUB_LENGTH / 2)
 	rim.Color = Color3.fromRGB(246, 196, 60)
 	rim.CanCollide = false
 	rim.CanQuery = false
@@ -106,7 +199,7 @@ local function buildHub(map: Instance)
 	walls.Parent = map
 	local half, length = Runway.HUB_WIDTH / 2, Runway.HUB_LENGTH
 	local gap = Runway.START_WIDTH / 2
-	local wallY = Runway.BASE_Y + WALL_HEIGHT / 2
+	local wallY = Runway.HUB_Y + WALL_HEIGHT / 2
 	local pieces = {
 		Left = { Vector3.new(2, WALL_HEIGHT, length), Vector3.new(-half - 1, wallY, -length / 2) },
 		Right = { Vector3.new(2, WALL_HEIGHT, length), Vector3.new(half + 1, wallY, -length / 2) },
@@ -150,19 +243,21 @@ local function addFloorText(part: Part, text: string)
 	stroke.Parent = label
 end
 
--- A painted strip on the hub floor right where the runway begins, like a race's starting line.
+-- A painted strip along the front of the hub where the runway begins, like a race's starting line: past it, the ramp
+-- down onto the runway (decided 4 Dec 2026, from the owner's reference).
 local function buildStartZone(map: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "StartZone"
 	folder.Parent = map
 
-	local centerZ = -START_ZONE_DEPTH / 2 - 1
+	-- Just behind the kerb along the hub's edge.
+	local centerZ = -KERB_DEPTH - 2 - START_ZONE_DEPTH / 2
 	-- Front face up, top edge pointing down the runway (+z): text on the Front face then reads the right way
-	-- round for players walking from the hub to the runway. Painted over the plaza's path.
-	local function flat(name: string, size: Vector2, lift: number, color: Color3): Part
+	-- round for players walking from the hub to the runway.
+	local function flat(name: string, size: Vector2, lift: number, color: Color3, x: number?): Part
 		local part = newPart(name, folder)
 		part.Size = Vector3.new(size.X, size.Y, 0.2)
-		local center = Vector3.new(0, Runway.BASE_Y + 0.2 + lift, centerZ)
+		local center = Vector3.new(x or 0, Runway.HUB_Y + 0.2 + lift, centerZ)
 		part.CFrame = CFrame.lookAt(center, center + Vector3.yAxis, Vector3.zAxis)
 		part.Color = color
 		part.CanCollide = false
@@ -176,10 +271,13 @@ local function buildStartZone(map: Instance)
 
 	-- Two yolk-yellow lane marks either side of the words.
 	for _, side in { -1, 1 } do
-		local mark =
-			flat(if side < 0 then "MarkRight" else "MarkLeft", Vector2.new(14, 5), 0.2, Color3.fromRGB(255, 196, 40))
-		local center = Vector3.new(side * Runway.START_WIDTH * 0.4, Runway.BASE_Y + 0.4, centerZ)
-		mark.CFrame = CFrame.lookAt(center, center + Vector3.yAxis, Vector3.zAxis)
+		flat(
+			if side < 0 then "MarkRight" else "MarkLeft",
+			Vector2.new(14, 5),
+			0.2,
+			Color3.fromRGB(255, 196, 40),
+			side * Runway.START_WIDTH * 0.4
+		)
 	end
 end
 

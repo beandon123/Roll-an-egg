@@ -18,6 +18,8 @@ export type ZoneInfo = {
 	id: number,
 	key: string,
 	name: string,
+	-- Shown beside its name as the player enters it (Ui/ZoneBanner).
+	emoji: string,
 	-- RGB 0-255 for the placeholder ground and trim.
 	ground: { number },
 	accent: { number },
@@ -33,6 +35,7 @@ local list: { ZoneInfo } = {
 		id = 1,
 		key = "Forest",
 		name = "Forest",
+		emoji = "🌲",
 		ground = { 92, 150, 78 },
 		accent = { 50, 96, 48 },
 		eggs = {
@@ -52,6 +55,7 @@ local list: { ZoneInfo } = {
 		id = 2,
 		key = "Desert",
 		name = "Desert",
+		emoji = "🏜️",
 		ground = { 226, 196, 128 },
 		accent = { 176, 120, 62 },
 		eggs = {
@@ -71,6 +75,7 @@ local list: { ZoneInfo } = {
 		id = 3,
 		key = "Snow",
 		name = "Snow",
+		emoji = "❄️",
 		ground = { 236, 243, 250 },
 		accent = { 140, 190, 230 },
 		eggs = {
@@ -99,6 +104,7 @@ local list: { ZoneInfo } = {
 		id = 4,
 		key = "Jungle",
 		name = "Jungle",
+		emoji = "🌴",
 		ground = { 58, 122, 50 },
 		accent = { 206, 64, 70 },
 		eggs = {
@@ -126,6 +132,7 @@ local list: { ZoneInfo } = {
 		id = 5,
 		key = "Ocean",
 		name = "Ocean",
+		emoji = "🌊",
 		ground = { 240, 222, 170 },
 		accent = { 40, 150, 200 },
 		eggs = {
@@ -152,6 +159,7 @@ local list: { ZoneInfo } = {
 		id = 6,
 		key = "Volcano",
 		name = "Volcano",
+		emoji = "🌋",
 		ground = { 74, 60, 60 },
 		accent = { 235, 95, 40 },
 		eggs = {
@@ -183,6 +191,7 @@ local list: { ZoneInfo } = {
 		id = 7,
 		key = "Prehistoric",
 		name = "Prehistoric",
+		emoji = "🦖",
 		ground = { 128, 138, 72 },
 		accent = { 232, 148, 40 },
 		eggs = {
@@ -211,5 +220,26 @@ local list: { ZoneInfo } = {
 }
 
 Zones.List = list
+
+-- The arches over each zone's start, with its name and the stamina its eggs need (Map/Scenery's gate): shelved
+-- 2 Dec 2026, when the owner chose an on-screen pop-up instead ("instead of physical signs at each zone, a pop up of
+-- information, the recommended stamina, title, emoji"; Ui/ZoneBanner). Set to true to build them again.
+Zones.GATES = false
+
+-- The stamina a zone calls for, as its pop-up recommends it ("Recommended: ⚡ 500 Stamina"): what its easiest eggs
+-- need (no egg of the zone ever needs less, however light it is), or nil for a zone with no eggs yet.
+function Zones.recommendedStamina(zoneId: number): number?
+	local zone = list[zoneId]
+	if zone == nil then
+		return nil
+	end
+	local lowest: number? = nil
+	for _, requirement in zone.stamina do
+		if lowest == nil or requirement < lowest then
+			lowest = requirement
+		end
+	end
+	return lowest
+end
 
 return Zones

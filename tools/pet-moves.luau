@@ -27,6 +27,7 @@ local PetWorth = harness.load("src/shared/PetWorth")
 local Rarities = harness.load("src/shared/Config/Rarities")
 local Weight = harness.load("src/shared/Weight")
 local Zones = harness.load("src/shared/Config/Zones")
+local GolemEgg = harness.load("src/shared/Config/GolemEgg")
 
 local templatePath = "tools/pet-moves.html"
 local outDir = "tools/out/pet-moves"
@@ -286,12 +287,21 @@ local function build()
 		table.insert(groups, entry)
 		byGroup[zone.id] = entry
 	end
-	local golems = { id = "golems", name = "Giants Egg", pets = {} }
+	local golems = { id = "golems", name = GolemEgg.NAME, pets = {} }
 	table.insert(groups, golems)
 	byGroup[0] = golems
 	for _, kind in PetModels.all() do
 		local pet = exportPet(kind, false)
 		table.insert((byGroup[pet.zone] or golems).pets, pet)
+	end
+	-- New looks drawn for pets, to compare with them until the owner picks.
+	local alternates = PetModels.alternates()
+	if #alternates > 0 then
+		local looks = { id = "alternates", name = "New looks", pets = {} }
+		table.insert(groups, looks)
+		for _, kind in alternates do
+			table.insert(looks.pets, exportPet(kind, false))
+		end
 	end
 	local shelvedKinds = PetModels.shelved()
 	if #shelvedKinds > 0 then

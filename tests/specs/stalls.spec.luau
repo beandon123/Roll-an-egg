@@ -178,5 +178,22 @@ return function(harness)
 			expect.equal(data.Dollars, 0)
 			expect.equal(#data.Eggs, 1)
 		end)
+
+		it("does not buy the Obsidian Drake's egg, the Lucky Wheel's rarest prize, in any zone", function()
+			for zone = 1, 6 do
+				local drake = egg(zone, "Eternal", "ObsidianDrake", "drake")
+				expect.equal(Stalls.eggValue(drake), nil)
+				local data = newData(0, { drake })
+				local sold, dollars = Stalls.sellEggs(data, "ObsidianDrake", 1)
+				expect.equal(sold, 0)
+				expect.equal(dollars, 0)
+				expect.equal(data.Dollars, 0)
+				expect.equal(#data.Eggs, 1)
+				sold, dollars = Stalls.sellItems(data, {}, { "drake" })
+				expect.equal(sold, 0)
+				expect.equal(dollars, 0)
+				expect.equal(#data.Eggs, 1)
+			end
+		end)
 	end)
 end

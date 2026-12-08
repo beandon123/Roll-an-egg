@@ -5,6 +5,9 @@
 --
 -- Placeholder art: icons are emoji until the art phase delivers images.
 
+local Load = require(script.Parent.Parent.Load)
+local GolemEgg = Load.shared("Config", "GolemEgg")
+
 local Theme = {}
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -89,7 +92,7 @@ Theme.Sections = {
 		icon = "⭐",
 		light = rgb(255, 160, 96),
 		deep = rgb(255, 88, 104),
-		blurb = "The Giants Egg, better training sticks and bigger pens",
+		blurb = `The {GolemEgg.NAME}, better training sticks and bigger pens`,
 	},
 	Luck = {
 		name = "Luck",

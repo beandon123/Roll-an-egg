@@ -65,14 +65,17 @@ local UiState = {
 	mountChoice = scope:Value(""),
 	riddenPet = scope:Value(""),
 	-- Which panel is open on the right: "None", "Growing" (the eggs in the pen; the Eggs tab opens it) or "Pets". Eggs
-	-- not yet put down are only in the Roblox inventory.
+	-- not yet put down are in the Roblox inventory and the Inventory panel's Eggs tab (Ui/InventoryPanel).
 	panel = scope:Value("None"),
 	-- Pets hatched since the Pets panel was last opened.
 	newPets = scope:Value(0),
+	-- True while the hatch show plays (Controllers/HatchShowController, shelved 6 Dec 2026): the HUD is hidden behind it.
+	hatchShowing = scope:Value(false),
 	-- The shared clock, refreshed a few times a second, for countdowns.
 	clock = scope:Value(0),
 
-	-- Which panel is open in the middle: "Shop" or "Settings" (the tabs on the left), a hub station's ("Trails",
+	-- Which panel is open in the middle: "Shop" or "Settings" (the tabs on the left), "Inventory" (the Bag tile on the
+	-- right: Ui/InventoryPanel), a hub station's ("Trails",
 	-- "Sell", "Fuse"), the training stick's upgrade panel ("Stick", from the sign beside it), or nil. Opening one closes the Eggs or Pets panel on the right, and back.
 	openPanel = scope:Value(nil :: string?),
 	-- A shop section to scroll to when the shop opens (the "+" buttons next to dollars and stamina set this).
@@ -101,6 +104,9 @@ local UiState = {
 	-- The server luck in effect, and whole seconds until it ends (0 when none).
 	luck = scope:Value(1),
 	luckSeconds = scope:Value(0),
+	-- The Friend Boost: what the player's friends in the server add to their pen's earnings, as a whole percentage
+	-- (the server's FriendService sets it on the player's "FriendBoost" attribute).
+	friendBoost = scope:Value(0),
 
 	-- Trails from the Trails stall: owned is a set of trail ids; equipped is a trail id or "".
 	trailsOwned = scope:Value({} :: { [string]: boolean }),
@@ -121,6 +127,19 @@ local UiState = {
 	boostLeft = scope:Value(0),
 	-- A gentle beat (-1 to 1) the bubble and boost bar pulse with.
 	pulse = scope:Value(0),
+
+	-- The tutorial for new players (Controllers/TutorialController, Ui/TutorialUi): the step they are on ("" when not
+	-- in it; Config/Tutorial.STEPS), whether the HUD's tabs and wallet are tucked away until its end, the line in its
+	-- bubble ("" for none) and whether tapping the bubble shows another line, whether the arrow points at the egg in
+	-- the hotbar, the name of the first pet in big letters as it hatches ("" for none), and whether Skip was tapped once
+	-- (tap again to skip).
+	tutorialStep = scope:Value(""),
+	tutorialHidesHud = scope:Value(false),
+	tutorialLine = scope:Value(""),
+	tutorialMore = scope:Value(false),
+	tutorialHotbarArrow = scope:Value(false),
+	tutorialSplash = scope:Value(""),
+	tutorialSkipArmed = scope:Value(false),
 
 	-- settingKey -> Value. See Config/Settings.
 	settings = settings,
@@ -151,6 +170,9 @@ local UiState = {
 	reviveEndsAt = nil :: number?,
 	-- The local player's current ride, or nil: { eggId, startTime, claimTime, drain, claimed }
 	ride = nil :: { eggId: number, startTime: number, claimTime: number, drain: number, claimed: boolean }?,
+	-- Set by the tutorial while a missed leap costs nothing (before its first catch): RideController calls it on a
+	-- missed leap, and it returns true when it has put the player back on the START ZONE instead of a splat.
+	tutorialRetry = nil :: (() -> boolean)?,
 
 	-- What the panels' buttons do, set by InventoryController, StationController and TrainingController.
 	actions = {
@@ -161,6 +183,13 @@ local UiState = {
 		sellEggs = function(_kind: string, _count: number) end,
 		-- Puts one of the player's eggs of a kind (any kind, if nil) in their hand, ready to click a spot in their pen.
 		holdEgg = function(_kind: string?) end,
+		-- Puts one stack of eggs (Shared/EggStacks) in their hand (the Inventory panel's Hold button). Returns whether
+		-- it could.
+		holdStack = function(_key: string): boolean
+			return false
+		end,
+		-- Equips a zone saddle ("" for none) from the Inventory panel's Items tab (IndexController).
+		equipSaddle = function(_zone: string) end,
 		openPanel = function(_panel: string) end,
 		setInPen = function(_uid: string, _inPen: boolean) end,
 		equipBest = function() end,
@@ -176,6 +205,9 @@ local UiState = {
 		-- Takes the offline earnings at x1 ("Claim!", or closing the popup), or buys "Claim x3" (OfflineController).
 		claimOffline = function() end,
 		claimOfflineTriple = function() end,
+		-- The tutorial: its bubble tapped (on to the next line), and its Skip button (TutorialController).
+		nextTutorialLine = function() end,
+		skipTutorial = function() end,
 	},
 	-- The server's luck boosts (Shared/LuckBoost); the HUD works the timer out from these each frame.
 	luckBoosts = {} :: { { multiplier: number, endsAt: number } },
@@ -218,10 +250,14 @@ function UiState.setTrails(owned: unknown, equipped: unknown)
 end
 
 local toastToken = 0
+local toastQuietUntil = 0
 local announcementCount = 0
 
--- Shows a short message near the top of the screen.
+-- Shows a short message near the top of the screen (unless a big splash has just taken its place: see hideToast).
 function UiState.showToast(text: string, color: Color3?, seconds: number?)
+	if os.clock() < toastQuietUntil then
+		return
+	end
 	toastToken += 1
 	local token = toastToken
 	UiState.toastText:set(text)
@@ -232,6 +268,14 @@ function UiState.showToast(text: string, color: Color3?, seconds: number?)
 			UiState.toastVisible:set(false)
 		end
 	end)
+end
+
+-- Takes down the message showing, and lets no other show for `seconds`: for a big splash that says the same thing
+-- (an upgrade's splash, UpgradeController, as the upgrade's own message arrives with it).
+function UiState.hideToast(seconds: number?)
+	toastToken += 1
+	toastQuietUntil = os.clock() + (seconds or 0)
+	UiState.toastVisible:set(false)
 end
 
 -- Adds a line to the rare-egg alert at the top of the screen, beneath any already up, for `seconds` (5 unless

@@ -89,6 +89,7 @@ return function(harness)
 			EggSpec = session:require(folder.EggSpec),
 			EggRig = session:require(folder.EggRig),
 			EggMotion = session:require(folder.EggMotion),
+			Leap = session:require(folder.Leap),
 			Obstacles = session:require(folder.Obstacles),
 			Runway = session:require(folder.Runway),
 			Tuning = session:require(folder.Config.Tuning),
@@ -862,6 +863,35 @@ return function(harness)
 			expect.equal(parts.root.Anchored, true, "still riding")
 		end)
 
+		it("turns the egg right round when the player steers back toward the hub, still rolling forward", function()
+			local session, parts = startClient()
+			noObstacles(session)
+			noGaps(session)
+			local egg = eggData(session, 1, 1, "Common", 4)
+			session:fromServer("EggSpawned", egg)
+			startRide(session, egg)
+			session:renderFrame(1 / 60)
+			local model = session:service("Workspace").Eggs.Egg1
+			-- The camera looks down the runway (+Z): pulling back steers toward the hub. It turns a little at a time
+			-- (Tuning.EGG_TURN_RATE), rolling on as it goes (decided 4 Dec 2026).
+			session.moveVector = Vector3.new(0, 0, 1)
+			session:renderFrame(1 / 60)
+			local report = session:lastSent("RideLateral", "server")
+			expect.equal(#report.args, 4, "where it is, which way it faces, and when")
+			session:renderFrame(1 / 60, 90)
+			local turned = model.Root.CFrame.Position.Z
+			session:renderFrame(1 / 60, 30)
+			expect.truthy(model.Root.CFrame.Position.Z < turned - 5, "rolling back up the runway")
+			report = session:lastSent("RideLateral", "server")
+			expect.truthy(math.abs(report.args[3]) > math.pi * 0.9, `facing back up it: {report.args[3]}`)
+			-- Let go, and it keeps going the way it faces.
+			session.moveVector = Vector3.zero
+			local before = model.Root.CFrame.Position.Z
+			session:renderFrame(1 / 60, 30)
+			expect.truthy(model.Root.CFrame.Position.Z < before - 5, "still rolling back")
+			expect.equal(parts.root.Anchored, true, "still riding")
+		end)
+
 		it("hops off on a fresh jump press", function()
 			local session, parts = startClient()
 			local egg = eggData(session, 1, 1, "Common")
@@ -929,7 +959,6 @@ return function(harness)
 			local toast = hud(parts).Toast
 			expect.equal(toast.Text, "CLAIMED! +1 Leafy Egg")
 			expect.equal(toast.Visible, true)
-			expect.equal(hud(parts).Wallet.Eggs.Content.Value.Text, "3")
 
 			-- Still on the egg, with a full meter that says so; nothing runs out.
 			expect.equal(parts.root.Anchored, true)
@@ -1489,14 +1518,15 @@ return function(harness)
 				local position = root.CFrame.Position
 				-- On the ground, its back just past the zone's start line, from the very first frame.
 				expect.near(position.Z - spec.radius, back, 1e-3, rarity .. " start")
-				local height = modules.Runway.BASE_Y + modules.EggRig.rollHeight(spec.radius)
-				expect.near(position.Y, height, 1e-3, rarity .. " height")
+				-- (The Forest's eggs start on the ramp at the start of the runway and roll down it: decided 4 Dec 2026.)
+				local rollHeight = modules.EggRig.rollHeight(spec.radius)
+				expect.near(position.Y, modules.Runway.surfaceY(position.Z) + rollHeight, 1e-3, rarity .. " height")
 				-- A second of frames: it stays on the ground and only ever moves down the runway.
 				local firstZ, lastZ = position.Z, position.Z
 				for _ = 1, 60 do
 					session:renderFrame(1 / 60)
 					position = root.CFrame.Position
-					expect.near(position.Y, height, 1e-3, "on the ground")
+					expect.near(position.Y, modules.Runway.surfaceY(position.Z) + rollHeight, 1e-3, "on the ground")
 					expect.truthy(position.Z >= lastZ, "never rolls backwards")
 					lastZ = position.Z
 				end
@@ -1629,6 +1659,43 @@ return function(harness)
 		end)
 	end)
 
+	describe("Client: the stamina ring", function()
+		it("shows the player's stamina as a green ring beside them out on the runway, and not at the hub", function()
+			local session, parts = startClient()
+			local runway = shared(session).Runway
+			parts.root.Position = Vector3.new(0, runway.HUB_Y + 3, -100)
+			session:renderFrame(1 / 60)
+			local billboard = parts.playerGui:FindFirstChild("StaminaRing")
+			expect.truthy(billboard, "built")
+			expect.equal(billboard.Enabled, false, "hidden at the hub")
+
+			-- Out on the runway (decided 4 Dec 2026), filled clockwise from the top: 60% of it.
+			parts.root.Position = Vector3.new(0, 40, 30)
+			session:fromServer("StaminaChanged", 60, session.clock, 0, 100)
+			session:renderFrame(1 / 60)
+			expect.equal(billboard.Enabled, true, "shown on the runway")
+			expect.equal(billboard.Adornee, parts.root, "beside the player")
+			local wheel = billboard.Wheel
+			expect.equal(wheel.Disk.Amount.Text, "60")
+			local right = wheel.RightHalf.Ring.UIStroke
+			local left = wheel.LeftHalf.Ring.UIStroke
+			expect.near(right.UIGradient.Rotation, 180, 1e-3, "the right half full")
+			expect.near(left.UIGradient.Rotation, 0.1 * 360 + 180, 1e-3, "a fifth of the left half")
+			expect.truthy(right.Color.G > right.Color.R and right.Color.G > right.Color.B, "green")
+
+			-- Nearly out: red.
+			session:fromServer("StaminaChanged", 3, session.clock, 0, 100)
+			session:renderFrame(1 / 60)
+			expect.truthy(left.Color.R > left.Color.G, "red when nearly out")
+			expect.equal(wheel.Disk.Amount.Text, "3")
+
+			-- Back at the hub it goes.
+			parts.root.Position = Vector3.new(0, runway.HUB_Y + 3, -100)
+			session:renderFrame(1 / 60)
+			expect.equal(billboard.Enabled, false, "hidden again")
+		end)
+	end)
+
 	describe("Client: leaping", function()
 		local function leapForce(parts)
 			return parts.root:FindFirstChild("LeapForce")
@@ -1636,7 +1703,8 @@ return function(harness)
 
 		it("launches a player into a floaty leap as soon as they step past the start zone", function()
 			local session, parts = startClient()
-			local tuning = shared(session).Tuning
+			local modules = shared(session)
+			local tuning = modules.Tuning
 			parts.root.Position = Vector3.new(0, 13, -5)
 			session:heartbeat(1 / 60)
 			expect.falsy(leapForce(parts), "still on the hub")
@@ -1644,7 +1712,8 @@ return function(harness)
 			parts.root.Position = Vector3.new(0, 13, 1)
 			session:heartbeat(1 / 60)
 			expect.equal(parts.root.AssemblyLinearVelocity.Y, tuning.LEAP_UP_SPEED)
-			expect.truthy(parts.root.AssemblyLinearVelocity.Z >= tuning.LEAP_FORWARD_SPEED, "forward")
+			-- With no pet, a little faster than the Forest's slowest egg (decided 5 Dec 2026).
+			expect.near(parts.root.AssemblyLinearVelocity.Z, modules.Leap.speed(1, nil), 1e-3, "forward")
 			local force = leapForce(parts)
 			expect.truthy(force and force.Enabled, "lighter gravity")
 			expect.near(force.Force.Y, 10 * session:service("Workspace").Gravity * (1 - tuning.LEAP_GRAVITY), 1e-3)
@@ -1751,7 +1820,7 @@ return function(harness)
 			-- When the server spots it first, the egg goes where the server bounced it.
 			session.moveVector = Vector3.zero
 			task.wait(1.4)
-			session:fromServer("EdgeHit", -40)
+			session:fromServer("EdgeHit", -40, 0, 0)
 			session:renderFrame(1 / 60)
 			expect.near(across(session, parts.eggFolder.Egg1.Root.CFrame.Position), -40, 1e-3)
 		end)
@@ -1770,16 +1839,99 @@ return function(harness)
 			expect.falsy(leapForce(parts) and leapForce(parts).Enabled, "no leap")
 			expect.equal(parts.humanoid.Health, 100, "touching the runway is fine on a pet")
 
-			-- Jump: off the pet, leaping for an egg, carried on at the pet's speed.
+			-- Jump: off the pet, leaping for an egg at the leap's speed, not the pet's (decided 5 Dec 2026: a little
+			-- faster than the zone's eggs it keeps up with; this player has no pets on their list).
 			parts.root.AssemblyLinearVelocity = Vector3.new(0, 0, 80)
 			session:fire(session:service("UserInputService"), "JumpRequest")
 			expect.equal(session:lastSent("RidePet", "server").args[1], "", "off the pet")
 			expect.equal(parts.root.AssemblyLinearVelocity.Y, tuning.LEAP_UP_SPEED)
-			expect.near(parts.root.AssemblyLinearVelocity.Z, 80, 1e-3, "at the pet's speed")
+			expect.near(parts.root.AssemblyLinearVelocity.Z, modules.Leap.speed(1, nil), 1e-3, "at the leap's speed")
 			expect.truthy(leapForce(parts) and leapForce(parts).Enabled, "leaping")
 			session:renderFrame(1 / 60)
 			expect.equal(hud(parts).Leap.Visible, true)
 		end)
+
+		it("keeps a pet running forward down the runway while its rider steers it, but not at the hub", function()
+			local session, parts = startClient()
+			local runway = shared(session).Runway
+			session:fromServer("MountChanged", "p", 30)
+			local moves = session.humanoidMoves
+			-- At the hub the pet is ridden freely, like walking.
+			parts.root.Position = Vector3.new(0, runway.HUB_Y + 3, -100)
+			session:renderFrame(1 / 60)
+			expect.equal(moves[parts.humanoid], nil, "free at the hub")
+			-- On the runway it runs on the way it faces, with nobody steering (decided 4 Dec 2026).
+			-- (Down the ramp at its start.)
+			parts.root.Position = Vector3.new(0, runway.surfaceY(30) + 3, 30)
+			parts.root.AssemblyLinearVelocity = Vector3.new(0, 0, 30)
+			session:renderFrame(1 / 60)
+			local move = moves[parts.humanoid]
+			expect.truthy(move, "running on")
+			expect.falsy(move.relativeToCamera)
+			expect.near(move.direction.Z, 1, 1e-6, "down the runway")
+			-- Steering right (the camera looks down the runway, so screen right is -X), it turns that way a little at
+			-- a time (Tuning.PET_TURN_RATE).
+			session.moveVector = Vector3.new(1, 0, 0)
+			session:renderFrame(1 / 60)
+			local turning = moves[parts.humanoid].direction
+			expect.truthy(turning.X < 0 and turning.Z > 0.9, `starting to turn: {turning}`)
+			session:renderFrame(1 / 60, 60)
+			expect.near(moves[parts.humanoid].direction.X, -1, 1e-3, "turned to the right")
+			-- Let go: it keeps running that way.
+			session.moveVector = Vector3.zero
+			session:renderFrame(1 / 60)
+			expect.near(moves[parts.humanoid].direction.X, -1, 1e-3, "still running")
+		end)
+
+		it(
+			"leaps a little faster than the zone's eggs the player's pet keeps up with, steering across the runway",
+			function()
+				local session, parts = startClient()
+				local modules = shared(session)
+				local tuning = modules.Tuning
+				local folder = session:service("ReplicatedStorage").Shared
+				local PetWorth = session:require(folder.PetWorth)
+				local UiState = session:require(session:service("StarterPlayer").StarterPlayerScripts.Client.Ui.UiState)
+				local pet = { uid = "fast", zone = 7, rarity = "Secret", variant = "Normal", kind = "Fast", kg = 50000 }
+				UiState.pets:set({ pet })
+				UiState.mountChoice:set("fast")
+				-- It outruns every Forest egg, so a Forest leap goes a little faster than the fastest of them (decided 5 Dec
+				-- 2026), nowhere near the pet's own speed.
+				local speed = modules.Leap.speed(1, PetWorth.mountSpeed(pet))
+				expect.equal(speed, modules.EggSpec.get(1, "Mythic").rollSpeed + tuning.LEAP_CATCH_UP)
+				expect.truthy(PetWorth.mountSpeed(pet) > speed * 2, `the pet runs at {PetWorth.mountSpeed(pet)}`)
+
+				-- Past the START ZONE, off the hub's edge onto the runway on foot.
+				parts.root.Position = Vector3.new(0, modules.Runway.HUB_Y + 3, 1)
+				session:heartbeat(1 / 60)
+				local velocity = parts.root.AssemblyLinearVelocity
+				expect.equal(velocity.Y, tuning.LEAP_UP_SPEED)
+				expect.near(velocity.Z, speed, 1e-3, "down the runway, at the leap's speed")
+
+				-- Steering right in the air moves them across the runway (the camera looks down it, so screen right is -X),
+				-- as fast down it as before.
+				session.moveVector = Vector3.new(1, 0, 0)
+				session:renderFrame(1 / 60, 30)
+				velocity = parts.root.AssemblyLinearVelocity
+				expect.truthy(velocity.X < -tuning.LEAP_STRAFE_SPEED * 0.9, `moving right: {velocity}`)
+				expect.near(velocity.Z, speed, 1, "as fast down the runway")
+				expect.equal(
+					session.humanoidMoves[parts.humanoid].direction,
+					Vector3.zero,
+					"Roblox's own walking is off"
+				)
+
+				-- Steering back slows them, so the eggs behind catch up; letting go carries them straight on.
+				session.moveVector = Vector3.new(0, 0, 1)
+				session:renderFrame(1 / 60, 60)
+				velocity = parts.root.AssemblyLinearVelocity
+				expect.near(velocity.Z, speed * (1 - tuning.LEAP_BRAKE), 1, "slowed")
+				expect.near(velocity.X, 0, 1, "no longer moving across")
+				session.moveVector = Vector3.zero
+				session:renderFrame(1 / 60, 60)
+				expect.near(parts.root.AssemblyLinearVelocity.Z, speed, 1, "straight on")
+			end
+		)
 
 		it("leaps a rider whose pet goes away on the runway, but not one at the hub", function()
 			local session, parts = startClient()
@@ -1965,9 +2117,9 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			expect.equal(alert.Visible, true)
 			expectLines(parts, { `Secret spawned in {Zones.List[5].name}!` })
-			-- At the top of the screen, with no box behind it.
+			-- At the top of the screen, just under the Plot button (since 4 Dec 2026), with no box behind it.
 			expect.equal(alert.Position.Y.Scale, 0)
-			expect.truthy(alert.Position.Y.Offset < 20, "at the top")
+			expect.truthy(alert.Position.Y.Offset < 70, "at the top")
 			expect.equal(alert.BackgroundTransparency, 1)
 			-- White letters with a dark outline, and a glint sweeping across them.
 			local line = alertLines(parts)[1]
@@ -2141,10 +2293,12 @@ return function(harness)
 					tool.Parent = backpack
 					tools[kind] = tool
 				end
-				-- One tab for eggs (decided 29 Nov 2026): it opens the eggs in the pen. There is no panel of eggs held.
+				-- One tab for eggs (decided 29 Nov 2026): it opens the eggs in the pen. The eggs held are in the Roblox
+				-- inventory and in the Inventory, behind the Bag tile (decided 5 Dec 2026).
 				local tabs = hud(parts).SideTabs
 				expect.falsy(tabs:FindFirstChild("GrowingTab"))
-				expect.falsy(hud(parts):FindFirstChild("Inventory"), "no Eggs panel")
+				expect.equal(hud(parts).Inventory.Visible, false, "the Inventory shut")
+				expect.truthy(tabs.BagTab.Face:FindFirstChild("BackpackPicture"), "a backpack")
 				expect.equal(tabs.EggsTab.Badge.Visible, false, "no eggs ready to open")
 				-- The tabs on the right are square wooden tiles, each with a big cartoon picture and no name on it
 				-- (Ui/IconButton, decided 30 Nov 2026): an egg in a nest, a paw print.
@@ -2259,6 +2413,230 @@ return function(harness)
 			end
 		)
 
+		it("shows eggs, pets and items in the Inventory, an egg stack's card for eggs exactly the same", function()
+			local session, parts = startClient()
+			local EggStacks = session:require(session:service("ReplicatedStorage").Shared.EggStacks)
+			local function heldEgg(uid, kg, variant)
+				return {
+					uid = uid,
+					zone = 1,
+					rarity = "Rare",
+					kind = "Toadstool",
+					kg = kg,
+					variant = variant,
+					claimedAt = 0,
+				}
+			end
+			local eggs = {
+				heldEgg("a", 1200),
+				heldEgg("b", 1200),
+				heldEgg("c", 5_000_000),
+				heldEgg("d", 1200, "Molten"),
+			}
+			local fox = pet("q", "Fox", "Uncommon")
+			fox.kg = 50000
+			local bear = pet("p", "Bear", "Epic", "Gold", true)
+			bear.kg = 50000
+			session:fromServer("InventoryChanged", state({ eggs = eggs, pets = { fox, bear }, mount = "q" }))
+			local UiState = session:require(session:service("StarterPlayer").StarterPlayerScripts.Client.Ui.UiState)
+			UiState.setTrails({ "Leaf" }, "Leaf")
+			UiState.revives:set(2)
+
+			-- The Bag tile opens it; the Eggs tab first: one card a stack, the picked one shown big on the left.
+			session:fire(hud(parts).SideTabs.BagTab, "Activated")
+			session:renderFrame(1 / 60)
+			local inventory = hud(parts).Inventory
+			expect.equal(inventory.Visible, true)
+			local body = inventory.Body
+			expect.equal(body.Tabs.EggsTab.Label.Text, "Eggs (4)")
+			expect.equal(body.Tabs.PetsTab.Label.Text, "Pets (2/100)")
+			expect.equal(body.Tabs.ItemsTab.Label.Text, "Items (2)")
+			local scroll = body.Scroll
+			local pairKey = "egg:" .. EggStacks.key(eggs[1])
+			local cards = {}
+			for _, child in scroll:GetChildren() do
+				if child:IsA("TextButton") then
+					cards[child.Name] = child
+				end
+			end
+			expect.truthy(cards[pairKey], "the pair's card")
+			expect.truthy(cards["egg:" .. EggStacks.key(eggs[3])], "the giant's own card")
+			expect.truthy(cards["egg:" .. EggStacks.key(eggs[4])], "the Molten one's own card")
+			local count = 0
+			for _ in cards do
+				count += 1
+			end
+			expect.equal(count, 3, "three stacks")
+			expect.truthy(string.find(cards[pairKey].Line.Text, "x2", 1, true), cards[pairKey].Line.Text)
+			expect.truthy(cards[pairKey]:FindFirstChild("Picture"), "its 3D picture")
+			-- The heaviest and rarest first: the giant egg.
+			local giantKey = "egg:" .. EggStacks.key(eggs[3])
+			expect.truthy(cards[giantKey].LayoutOrder < cards[pairKey].LayoutOrder, "the giant first")
+			expect.equal(body.Side.ItemName.Text, "Mushroom Egg")
+			expect.equal(body.Side.Action.Label.Text, "HOLD")
+
+			-- Picking the pair and holding it puts that stack's tool in the player's hand and shuts the Inventory.
+			local backpack = parts.player:FindFirstChildOfClass("Backpack")
+			local tool = roblox.Instance.new("Tool")
+			tool.Name = "Mushroom Egg (1.2K kg) x2"
+			tool:SetAttribute("EggKind", "Toadstool")
+			tool:SetAttribute("EggStack", EggStacks.key(eggs[1]))
+			tool.Parent = backpack
+			session:fire(cards[pairKey], "Activated")
+			session:renderFrame(1 / 60)
+			expect.equal(cards[pairKey].Tick.Visible, true, "picked")
+			expect.truthy(string.find(body.Side.About.Text, "1.2K kg", 1, true), body.Side.About.Text)
+			session:fire(body.Side.Action, "Activated")
+			expect.equal(tool.Parent, parts.player.Character)
+			expect.equal(inventory.Visible, false)
+
+			-- Pets: in the pen first, with Take Out and Ride.
+			session:fire(hud(parts).SideTabs.BagTab, "Activated")
+			session:fire(body.Tabs.PetsTab, "Activated")
+			session:renderFrame(1 / 60)
+			local bearCard, foxCard = scroll:FindFirstChild("pet:p"), scroll:FindFirstChild("pet:q")
+			expect.truthy(bearCard and foxCard, "a card a pet")
+			expect.truthy(bearCard.LayoutOrder < foxCard.LayoutOrder, "in the pen first")
+			expect.truthy(bearCard:FindFirstChild("InPen"), "marked IN PEN")
+			expect.truthy(foxCard:FindFirstChild("Riding"), "the ride marked")
+			expect.equal(body.Side.Action.Label.Text, "TAKE OUT")
+			session:fire(body.Side.Action, "Activated")
+			local sent = session:lastSent("SetInPen", "server")
+			expect.equal(sent.args[1], "p")
+			expect.equal(sent.args[2], false)
+			session:fire(foxCard, "Activated")
+			expect.equal(body.Side.Action.Label.Text, "PUT IN PEN")
+			session:fire(body.Side.Ride, "Activated")
+			expect.equal(session:lastSent("RidePet", "server").args[1], "q")
+			expect.equal(inventory.Visible, false)
+
+			-- Items: the trail on, and the revives.
+			session:fire(hud(parts).SideTabs.BagTab, "Activated")
+			session:fire(body.Tabs.ItemsTab, "Activated")
+			session:renderFrame(1 / 60)
+			local trailCard = scroll:FindFirstChild("trail:Leaf")
+			expect.truthy(trailCard, "the trail")
+			expect.truthy(trailCard:FindFirstChild("Equipped"), "marked EQUIPPED")
+			expect.truthy(scroll:FindFirstChild("revive"), "the revives")
+			expect.equal(scroll.revive.Line.Text, "x2")
+
+			-- Nothing yet: says where things come from.
+			session:fromServer("InventoryChanged", state({ eggs = {}, pets = {} }))
+			session:fire(body.Tabs.EggsTab, "Activated")
+			session:renderFrame(1 / 60)
+			expect.equal(body.Empty.Visible, true)
+			expect.truthy(string.find(body.Empty.Text, "runway", 1, true), body.Empty.Text)
+		end)
+
+		it(
+			"hatches an egg where it lies: it rocks, cracks and bursts, and the pet springs out and joins the pen",
+			function()
+				local session, parts = startClient()
+				local workspace = session:service("Workspace")
+				local plot, PlotModels = ownPlot(session)
+				local function placed(uid)
+					return PlotModels.buildEgg(plot.Eggs, 1, {
+						uid = uid,
+						kind = "Leafy",
+						zone = 1,
+						rarity = "Legendary",
+						placedAt = session.clock - 1000,
+						bonus = 0,
+						inward = 20,
+						along = if uid == "h" then 0 else 12,
+					})
+				end
+				local egg = placed("h")
+				local bed = egg.Bed.CFrame.Position
+				workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(bed + roblox.Vector3.new(0, 12, 30), bed)
+				session:renderFrame(1 / 60)
+
+				-- The server marks it hatched, with its pet, and puts the pet in the pen at once.
+				local entry = "Owl:Rainbow:50000"
+				egg:SetAttribute("HatchedPet", entry)
+				egg:SetAttribute("HatchedRarity", "Legendary")
+				egg:SetAttribute("HatchedAt", session.clock)
+				plot:SetAttribute("Pets", entry)
+				-- The egg is marked hatched before the message comes, as from the server.
+				session:renderFrame(1 / 60)
+				session:fromServer("PetHatched", pet("p", "Owl", "Legendary", "Rainbow"))
+				local copy = workspace.HatchPops:FindFirstChild("HatchingEgg")
+				expect.truthy(copy, "a copy of the egg to hatch, no cutscene")
+				expect.falsy(parts.playerGui:FindFirstChild("HatchShow"), "no cutscene")
+				expect.equal(egg.Egg.Block1.Transparency, 1, "the real egg hidden")
+				expect.falsy(copy:FindFirstChild("Board"), "without its countdown")
+				expect.equal(#workspace.PenPets:GetChildren(), 0, "the pet held back from the pen")
+				expect.falsy(string.find(hud(parts).Toast.Text, "Owl", 1, true), "the message waits for the pet")
+
+				-- It rocks on its bed, then cracks twice.
+				local rest = copy.Egg.Block1.CFrame
+				for _ = 1, 6 do
+					session:renderFrame(1 / 30)
+				end
+				expect.truthy((copy.Egg.Block1.CFrame.Position - rest.Position).Magnitude > 0.01, "rocking")
+				for _ = 1, 40 do
+					session:renderFrame(1 / 30)
+				end
+				local cracks = 0
+				for _, part in copy:GetChildren() do
+					if part.Name == "Crack" then
+						cracks += 1
+					end
+				end
+				expect.equal(cracks, 10, "two cracks")
+
+				-- It bursts and the pet springs out, landing where the egg was with its name over it.
+				for _ = 1, 54 do
+					session:renderFrame(1 / 30)
+				end
+				expect.falsy(copy:FindFirstChild("Egg"), "burst")
+				local pets = workspace.PenPets:GetChildren()
+				expect.equal(#pets, 1, "the pet")
+				local owl = pets[1]
+				local label = owl:FindFirstChild("HatchLabel")
+				expect.truthy(label, "its name over it")
+				expect.truthy(string.find(label.PetName.Text, "Owl", 1, true), label.PetName.Text)
+				expect.truthy(string.find(label.Info.Text, "LEGENDARY", 1, true), label.Info.Text)
+				expect.truthy(string.find(hud(parts).Toast.Text, "Owl", 1, true), "the message once it lands")
+				local landed = owl.PrimaryPart.CFrame.Position
+				expect.near(
+					(landed * roblox.Vector3.new(1, 0, 1) - bed * roblox.Vector3.new(1, 0, 1)).Magnitude,
+					0,
+					0.5
+				)
+
+				-- Then it joins the pen's pets from there: the same model, not a second one.
+				for _ = 1, 90 do
+					session:renderFrame(1 / 30)
+				end
+				pets = workspace.PenPets:GetChildren()
+				expect.equal(#pets, 1, "one pet in the pen")
+				expect.equal(pets[1], owl)
+				expect.falsy(owl:FindFirstChild("HatchLabel"), "its name gone")
+				task.wait(0.6)
+				session:renderFrame(1 / 30)
+				expect.falsy(workspace.HatchPops:FindFirstChild("HatchingEgg"), "the nest gone")
+
+				-- Switched off in Settings: the egg just bursts.
+				local UiState = session:require(session:service("StarterPlayer").StarterPlayerScripts.Client.Ui.UiState)
+				UiState.settings.HatchAnimation:set(false)
+				local other = placed("j")
+				session:renderFrame(1 / 60)
+				local function puffs()
+					local total = 0
+					for _, thing in workspace.HatchPops:GetDescendants() do
+						total += session.emitted[thing] or 0
+					end
+					return total
+				end
+				local before = puffs()
+				other:SetAttribute("HatchedAt", session.clock)
+				session:renderFrame(1 / 60)
+				expect.falsy(workspace.HatchPops:FindFirstChild("HatchingEgg"), "no hatching copy")
+				expect.truthy(puffs() > before, "a puff of shell and sparkles")
+			end
+		)
+
 		it("lists the eggs growing in the pen in the Growing Eggs panel, with Open, Skip and Grow All", function()
 			local session, parts = startClient()
 			local Shop = session:require(session:service("ReplicatedStorage").Shared.Config.Shop)
@@ -2279,8 +2657,8 @@ return function(harness)
 			session:fromServer(
 				"InventoryChanged",
 				state({
-					-- A Common egg 10 seconds in (20 to go), and a Rare one long since grown.
-					hatching = { egg("n", "Leafy", "Common", 10), egg("r", "Toadstool", "Rare", 1000) },
+					-- A Forest Uncommon egg 10 seconds into its 30 (20 to go), and a Rare one long since grown.
+					hatching = { egg("n", "Acorn", "Uncommon", 10), egg("r", "Toadstool", "Rare", 1000) },
 					eggCapacity = 3,
 				})
 			)
@@ -2470,13 +2848,17 @@ return function(harness)
 		end)
 
 		it("counts down over eggs in the pens, offers Open on the player's ready ones, and bursts them open", function()
-			local session = startClient()
+			local session, parts = startClient()
+			local Shop = session:require(session:service("ReplicatedStorage").Shared.Config.Shop)
+			local Theme = session:require(session:service("StarterPlayer").StarterPlayerScripts.Client.Ui.Theme)
 			local plot, PlotModels = ownPlot(session)
 			local egg = PlotModels.buildEgg(plot.Eggs, 1, {
 				uid = "e",
 				kind = "Leafy",
+				-- A typical Forest Common egg grows in 10 seconds: halfway.
+				zone = 1,
 				rarity = "Common",
-				placedAt = session.clock - 15,
+				placedAt = session.clock - 5,
 				bonus = 0,
 				inward = 20,
 				along = 0,
@@ -2486,8 +2868,29 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			local board = egg.Board.Countdown
 			expect.equal(board.Title.Text, "Leafy Egg (50K kg)", "with its weight")
-			expect.equal(board.Bar.Time.Text, "15s")
+			expect.equal(board.Bar.Time.Text, "5s")
 			expect.near(board.Bar.Fill.Size.X.Scale, 0.5, 0.01)
+
+			-- While it grows, it can be skipped at the egg (decided 5 Dec 2026): a prompt and a green SKIP button under
+			-- its board, each with the price for the time left, asking the shop for Skip Growth on it.
+			local price = Shop.skipGrowthPrice(5)
+			expect.equal(egg.Bed.Skip.Enabled, true)
+			expect.equal(egg.Bed.Skip.ActionText, `Skip Growth  {Theme.ROBUX}{price}`)
+			local skipButton = parts.playerGui:FindFirstChild("SkipButton_e")
+			expect.truthy(skipButton, "a SKIP button")
+			expect.equal(skipButton.Adornee, egg.Board)
+			expect.equal(skipButton.Skip.Label.Text, `⏩ SKIP  {Theme.ROBUX}{price}`)
+			session:fire(skipButton.Skip, "Activated")
+			expect.equal(session:lastSent("RequestPurchase", "server").args[1], "Skip:e")
+			session:fire(egg.Bed.Skip, "Triggered")
+			expect.equal(session:lastSent("RequestPurchase", "server").args[1], "Skip:e")
+			-- Not on someone else's egg.
+			plot:SetAttribute("Owner", 99)
+			task.wait(0.25)
+			session:renderFrame(1 / 60)
+			expect.equal(egg.Bed.Skip.Enabled, false)
+			expect.falsy(parts.playerGui:FindFirstChild("SkipButton_e"), "only the owner's")
+			plot:SetAttribute("Owner", LOCAL_USER_ID)
 
 			-- The Open prompt shows only once the egg is ready, and only on the player's own eggs.
 			expect.equal(egg.Bed.Open.Enabled, false)
@@ -2496,6 +2899,8 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			expect.equal(board.Bar.Time.Text, "Ready to open!")
 			expect.equal(egg.Bed.Open.Enabled, true)
+			expect.equal(egg.Bed.Skip.Enabled, false, "nothing to skip")
+			expect.falsy(parts.playerGui:FindFirstChild("SkipButton_e"), "nor its button")
 			plot:SetAttribute("Owner", 99)
 			task.wait(0.25)
 			session:renderFrame(1 / 60)
@@ -2506,13 +2911,13 @@ return function(harness)
 			egg:SetAttribute("HatchedAt", session.clock)
 			task.wait(0.25)
 			session:renderFrame(1 / 60)
-			local burst = session:service("Workspace"):FindFirstChild("HatchBurst")
-			expect.truthy(burst, "burst")
+			-- Hatched: it hatches where it lies (HatchAnimationController), or just bursts if far from the camera.
+			local hatching = session:service("Workspace").HatchPops
 			local total = 0
-			for _, emitter in burst:GetChildren() do
-				total += session.emitted[emitter] or 0
+			for _, thing in hatching:GetDescendants() do
+				total += session.emitted[thing] or 0
 			end
-			expect.truthy(total > 0, "shells and sparkles")
+			expect.truthy(hatching:FindFirstChild("HatchingEgg") or total > 0, "hatching or bursting")
 		end)
 
 		it("walks each pen's pets round it, in their variants, and shows the upgrade button to its owner", function()
@@ -3089,10 +3494,114 @@ return function(harness)
 			expect.falsy(ok, "the Bear, 2,000 studs away, was never moved")
 		end)
 
+		it("shows the Friend Boost over the wallet, with a + that opens Roblox's invite window", function()
+			local session, parts = startClient()
+			local row = hud(parts).Wallet.FriendBoost
+			session:renderFrame(1 / 60)
+			expect.equal(row.Content.Value.Text, "Friend Boost: 0%")
+			-- The server sets it on the player.
+			parts.player:SetAttribute("FriendBoost", 30)
+			session:renderFrame(1 / 60)
+			expect.equal(row.Content.Value.Text, "Friend Boost: 30%")
+
+			session:fire(row.Content.Add, "Activated")
+			expect.equal(#session.invites, 1)
+			expect.equal(session.invites[1], parts.player)
+			expect.equal(hud(parts).ShopPanel.Visible, false, "not the shop")
+			-- Where Roblox allows no invites (as in Studio), a message says so.
+			session.canInvite = false
+			session:fire(row.Content.Add, "Activated")
+			expect.equal(#session.invites, 1)
+			expect.truthy(hud(parts).Toast.Text:find("Invites"), hud(parts).Toast.Text)
+		end)
+
+		it("pops up a zone's name and recommended stamina as the player comes into it", function()
+			local session, parts = startClient()
+			local folder = session:service("ReplicatedStorage").Shared
+			local Zones = session:require(folder.Config.Zones)
+			local NumberFormat = session:require(folder.NumberFormat)
+			local Client = session:service("StarterPlayer").StarterPlayerScripts.Client
+			local ZoneBanner = session:require(Client.Ui.ZoneBanner)
+			local ZoneController = session:require(Client.Controllers.ZoneController)
+			local Runway = shared(session).Runway
+			local banner = hud(parts).ZoneBanner
+			local function standAt(z)
+				parts.root.CFrame = roblox.CFrame.new(Runway.centerX(z), 13, z)
+				session:renderFrame(1 / 60)
+			end
+
+			local peek = session:require(Client.Ui.UiState).Fusion.peek
+			-- At the hub: nothing. (The stand-in's character starts at the runway's start, so the Forest's may be up.)
+			standAt(-60)
+			local up = peek(ZoneBanner.current)
+			if up then
+				ZoneBanner.tick(up.endsAt + 0.1)
+				session:renderFrame(1 / 60)
+			end
+			expect.equal(banner.Visible, false)
+			-- Onto the runway, into the Desert.
+			standAt(Runway.zoneStartZ(2) + 30)
+			expect.equal(banner.Visible, true)
+			expect.equal(banner.Title.ZoneName.Text, "Desert")
+			expect.equal(banner.Title.Emoji.Text, "🏜️")
+			expect.equal(banner.Stat.Label.Text, "Recommended:")
+			expect.equal(banner.Stat.Icon.Text, "⚡")
+			expect.equal(Zones.recommendedStamina(1), 50, "what the Forest's easiest eggs need")
+			expect.equal(Zones.recommendedStamina(2), 500, "and the Desert's")
+			expect.equal(banner.Stat.Amount.Text, "500 Stamina")
+			-- Short messages move below it while it is up.
+			local toast = hud(parts).Toast.Position.Y.Offset
+			expect.truthy(toast >= banner.Position.Y.Offset + ZoneBanner.HEIGHT, "the toast is below it")
+
+			-- On into the Prehistoric zone.
+			standAt(Runway.zoneStartZ(7) + 40)
+			expect.equal(banner.Title.ZoneName.Text, "Prehistoric")
+			expect.equal(banner.Title.Emoji.Text, "🦖")
+			local stamina = Zones.recommendedStamina(7)
+			expect.equal(banner.Stat.Amount.Text, `{NumberFormat.abbreviate(stamina)} Stamina`)
+
+			-- Its time up, it goes, and the toast moves back up.
+			ZoneBanner.tick(peek(ZoneBanner.current).endsAt + 0.1)
+			session:renderFrame(1 / 60)
+			expect.equal(banner.Visible, false)
+			expect.truthy(hud(parts).Toast.Position.Y.Offset < toast, "the toast moved back up")
+
+			-- Back into the Volcano, which it has not shown yet: up it comes.
+			standAt(Runway.zoneStartZ(6) + 40)
+			expect.equal(banner.Visible, true)
+			expect.equal(banner.Title.ZoneName.Text, "Volcano")
+			local volcanoShownAt = peek(ZoneBanner.current).shownAt
+			-- Over the line into the Prehistoric zone and back so soon: nothing new.
+			standAt(Runway.zoneStartZ(7) + 40)
+			expect.equal(banner.Title.ZoneName.Text, "Volcano", "the Prehistoric zone's showed just now")
+			standAt(Runway.zoneStartZ(6) + 40)
+			expect.equal(peek(ZoneBanner.current).shownAt, volcanoShownAt)
+			-- Once long enough has passed, coming back into a zone shows it again.
+			ZoneController.REPEAT_AFTER = 0
+			standAt(Runway.zoneStartZ(7) + 40)
+			expect.equal(banner.Title.ZoneName.Text, "Prehistoric")
+			-- Back to the hub, and no zone.
+			standAt(-60)
+			expect.equal(banner.Title.ZoneName.Text, "Prehistoric", "the hub has no pop-up")
+		end)
+
 		it("builds the HUD with Fusion", function()
 			local session, parts = startClient()
 			local root = hud(parts)
-			for _, name in { "Luck", "Tabs", "Wallet", "DayNight", "Toast", "Announcements", "Leap", "Meters" } do
+			for _, name in
+				{
+					"Luck",
+					"Tabs",
+					"Wallet",
+					"DayNight",
+					"EventTimer",
+					"ZoneBanner",
+					"Toast",
+					"Announcements",
+					"Leap",
+					"Meters",
+				}
+			do
 				expect.truthy(root:FindFirstChild(name), name)
 			end
 			-- No runway timer or zone name across the top.
@@ -3100,7 +3609,13 @@ return function(harness)
 			expect.falsy(root:FindFirstChild("Zone"), "no zone name")
 			expect.truthy(root.Meters.Claim and root.Meters.Stamina and root.Meters.RideHint, "meters")
 			expect.truthy(root.Tabs.Shop and root.Tabs.Settings, "tabs")
-			expect.equal(root.Wallet.Eggs.Content.Value.Text, "2")
+			-- The wallet, from the top: the quick-buy, Max Stamina, dollars and the Friend Boost (the count of eggs held
+			-- was taken out, 2 Dec 2026).
+			expect.falsy(root.Wallet:FindFirstChild("Eggs"), "no eggs row")
+			expect.equal(root.Wallet.StaminaDeal.LayoutOrder, 0)
+			expect.equal(root.Wallet.Stamina.LayoutOrder, 1)
+			expect.equal(root.Wallet.Dollars.LayoutOrder, 2)
+			expect.equal(root.Wallet.FriendBoost.LayoutOrder, 3)
 			expect.equal(root.Wallet.Dollars.Content.Value.Text, "$0")
 			expect.equal(root.Wallet.Dollars.Under.Text, "", "no income yet")
 			expect.equal(root.Wallet.Stamina.Content.Value.Text, "100")
@@ -3307,14 +3822,14 @@ return function(harness)
 			-- The Golem Egg's golems can be spawned and stood in rows, not given (their egg is not built yet).
 			click(session, body(parts).Zone.Zones.GolemEgg)
 			local golem = body(parts).PetList.FortressGolem
-			expect.equal(golem.Title.Text, "Fortress Golem")
+			expect.equal(golem.Title.Text, "Fortress Titan")
 			expect.equal(golem:FindFirstChild("Give"), nil)
 			click(session, golem.Spawn)
 			expect.equal(sent[#sent].args.pet, "FortressGolem")
-			expect.equal(body(parts).PetList.MossyRuinsGolem.Title.Text, "Mossy Ruins Golem")
+			expect.equal(body(parts).PetList.MossyRuinsGolem.Title.Text, "Mossy Ruins Titan")
 			expect.equal(body(parts).PetList.Treant.Title.Text, "Treant")
 			expect.equal(body(parts).PetList:FindFirstChild("RuneGolem"), nil, "taken out of the egg")
-			expect.equal(body(parts).PetList.LavaGolem.Title.Text, "Lava Golem")
+			expect.equal(body(parts).PetList.LavaGolem.Title.Text, "Lava Titan")
 			expect.equal(body(parts).PetList:FindFirstChild("LavaGolemAlt"), nil, "its new look is now its look")
 			click(session, body(parts).PetActions.Buttons.ShowZone)
 			expect.equal(sent[#sent].args.zone, 0)
@@ -3406,7 +3921,7 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			expect.equal(
 				body(parts).Events.Status.Text,
-				"Running: Titan Egg and Magma Rain, until the runway closes",
+				"Running: Titanic Egg and Magma Rain, until the runway closes",
 				"both at once"
 			)
 			click(session, body(parts).Runway.Buttons.CloseRunway)
@@ -4106,7 +4621,7 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			local card = shopBody(parts).Featured.GolemEgg
 			expect.equal(card.Visible, true)
-			expect.equal(card.Header.Title.Text, "GIANTS EGG")
+			expect.equal(card.Header.Title.Text, "TITAN EGG")
 			expect.equal(card.Header.Ribbon.Band.Label.Text, "★ LIMITED TIME! ★")
 			expect.truthy(string.find(card.Header.Tagline.Text, "DIVINE", 1, true), card.Header.Tagline.Text)
 			expect.truthy(string.find(card.Ends.Label.Text, "Ends in ", 1, true), card.Ends.Label.Text)
@@ -4114,11 +4629,33 @@ return function(harness)
 			local golems = card.Golems
 			expect.equal(golems.Golem_CoralGolem.Chance.Label.Text, "45%")
 			expect.equal(golems.Golem_ClockworkGolem.Chance.Label.Text, "5%")
+			expect.equal(golems:FindFirstChild("Golem_ClockTowerTitan"), nil, "taken out again, 3 Dec 2026")
+			expect.equal(golems:FindFirstChild("Golem_OrreryTitan"), nil)
 			local fortress = golems.Golem_FortressGolem
 			expect.equal(fortress.Chance.Label.Text, "1%")
 			expect.equal(fortress.Banner.Label.Text, "★ DIVINE ★")
-			expect.equal(fortress.Mutation.Label.Text, "MOLTEN")
+			expect.equal(fortress:FindFirstChild("Mutation"), nil, "the Divine titan is shown as it is, not Molten")
 			expect.truthy(fortress.Size.Y.Offset > golems.Golem_CoralGolem.Size.Y.Offset, "the Divine is the big tile")
+			-- The Molten mutation's own tile beside it, as big (3 Dec 2026): every titan in turn, Molten, at its 1%.
+			local molten = golems.Mutation_Molten
+			expect.truthy(molten.LayoutOrder > fortress.LayoutOrder, "after the Fortress Titan")
+			expect.equal(molten.Size, fortress.Size)
+			expect.equal(molten.Banner.Label.Text, "★ MOLTEN ★")
+			expect.equal(molten.Chance.Label.Text, "1%")
+			local sharedFolder = session:service("ReplicatedStorage").Shared
+			local GolemEgg = session:require(sharedFolder.Config.GolemEgg)
+			local PetModels = session:require(sharedFolder.PetModels)
+			local titanNames = {}
+			for _, entry in GolemEgg.pets do
+				titanNames[PetModels.describe(entry.pet).name] = true
+			end
+			expect.truthy(titanNames[molten.NameBand.GolemName.Text], molten.NameBand.GolemName.Text)
+			-- Seven tiles are drawn a little smaller to fit the card the six were laid out for.
+			local rowScale = golems:FindFirstChildOfClass("UIScale")
+			expect.truthy(
+				rowScale and rowScale.Scale < 0.85 and rowScale.Scale > 0.8,
+				"the row is drawn a little smaller"
+			)
 			expect.truthy(string.find(card.Buy.GolemEgg50.Buy.Label.Text, "3150", 1, true))
 			expect.truthy(string.find(card.Buy.GolemEgg50.Was.Text, "4,950", 1, true))
 			expect.equal(card.Buy.GolemEgg50.Save.Label.Text, "SAVE 36%")
@@ -4130,8 +4667,12 @@ return function(harness)
 			expect.equal(card.Pedestal.Caption.Visible, false)
 			click(session, fortress)
 			expect.equal(card.Pedestal.Caption.Visible, true)
-			expect.equal(card.Pedestal.Caption.GolemName.Text, "Fortress Golem")
+			expect.equal(card.Pedestal.Caption.GolemName.Text, "Fortress Titan")
 			expect.truthy(string.find(card.Pedestal.Caption.Odds.Text, "DIVINE", 1, true))
+			-- Tapping the Molten tile stands the titan it shows on the pedestal, Molten, with the mutation's chance.
+			click(session, molten)
+			expect.equal(card.Pedestal.Caption.GolemName.Text, "Molten " .. molten.NameBand.GolemName.Text)
+			expect.truthy(string.find(card.Pedestal.Caption.Odds.Text, "MOLTEN</font>  1%", 1, true))
 			click(session, card.Pedestal)
 			expect.equal(card.Pedestal.Caption.Visible, false)
 
@@ -4155,8 +4696,8 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			expect.equal(opened.Egg.Visible, false)
 			expect.equal(opened.Card.Visible, true)
-			expect.equal(opened.Card.Heading.Text, "3 GIANTS EGGS OPENED!")
-			expect.equal(opened.Card.BestName.Text, "Molten Fortress Golem")
+			expect.equal(opened.Card.Heading.Text, "3 TITAN EGGS OPENED!")
+			expect.equal(opened.Card.BestName.Text, "Molten Fortress Titan")
 			expect.equal(opened.Card.BestRarity.Text, "DIVINE!")
 			local coral = opened.Card.Golems["Golem_CoralGolem/Normal"]
 			expect.equal(coral.Count.Text, "x2")
@@ -4215,7 +4756,7 @@ return function(harness)
 			task.wait(0.1)
 			expect.truthy(chips.Dollars.Face.BackgroundColor3 ~= chips.Luck.Face.BackgroundColor3, "Dollars chip lit")
 			expect.truthy(chips.Packs.Face.BackgroundColor3 ~= packsColor, "Packs chip no longer lit")
-			expect.falsy(root.Wallet.Eggs.Content:FindFirstChild("Add"), "eggs cannot be bought")
+			expect.truthy(root.Wallet.FriendBoost.Content:FindFirstChild("Add"), "the Friend Boost's + is there")
 		end)
 
 		it("lists every item with its price, and asks the server to buy it", function()
@@ -4289,6 +4830,31 @@ return function(harness)
 			expect.equal(card.Multipliers.To.Visible, false)
 			expect.equal(card.Buy.Visible, false)
 			expect.equal(card.Maxed.Visible, true)
+		end)
+
+		it("keeps a quick-buy on top of the wallet naming the next stamina doubling, until it is maxed out", function()
+			local session, parts = startClient()
+			local deal = hud(parts).Wallet.StaminaDeal
+			local button = deal.Button
+			local robux = utf8.char(0xE002)
+			session:renderFrame(1 / 60)
+			expect.equal(deal.Visible, true)
+			expect.equal(button.Banner.Title.Text, "x2 Stamina")
+			expect.equal(button.Price.Text, `ONLY {robux}3`)
+			session:fire(button, "Activated")
+			expect.equal(session:lastSent("RequestPurchase", "server").args[1], "StaminaDoubling")
+
+			-- Bought: it names the next step (decided 2 Dec 2026: "If someone bought the 2x, they should see it as 4x").
+			session:fromServer("PlayerStateUpdated", { staminaMultiplier = 2 })
+			expect.equal(button.Banner.Title.Text, "x4 Stamina")
+			expect.equal(button.Price.Text, `ONLY {robux}9`)
+			session:fromServer("PlayerStateUpdated", { staminaMultiplier = 32 })
+			expect.equal(button.Banner.Title.Text, "x64 Stamina")
+			expect.equal(button.Price.Text, `ONLY {robux}139`, "the sixth step")
+			session:fromServer("PlayerStateUpdated", { staminaMultiplier = 512 })
+			expect.equal(button.Banner.Title.Text, "x1024 Stamina", "the last step")
+			session:fromServer("PlayerStateUpdated", { staminaMultiplier = 1024 })
+			expect.equal(deal.Visible, false, "maxed out")
 		end)
 
 		it("shows how each purchase went", function()
@@ -5006,7 +5572,7 @@ return function(harness)
 		end)
 	end)
 
-	describe("Client: server events (the Titan Egg and Magma Rain)", function()
+	describe("Client: server events (the Titanic Egg and Magma Rain)", function()
 		it("counts down to the next event, and shows the one on with the time it has left", function()
 			local session, parts = startClient()
 			local workspace = session:service("Workspace")
@@ -5014,24 +5580,27 @@ return function(harness)
 			session:renderFrame(1 / 60)
 			local timer = hud(parts).EventTimer
 			local nextEvent = CycleClock.nextEvent(workspace:GetServerTimeNow())
-			local title = if nextEvent == "Titan" then "TITAN EGG" else "MAGMA RAIN"
-			expect.truthy(timer.Label.Text:find(`^{title} in %d+:%d%d$`), timer.Label.Text)
+			local title = if nextEvent == "Titan" then "TITANIC EGG" else "MAGMA RAIN"
+			-- The event's name small, and the time big: "in 6m 16s" (after the owner's reference, 2 Dec 2026).
+			expect.equal(timer.Title.Text, title)
+			expect.truthy(timer.Label.Text:find("^in %d+[ms]"), timer.Label.Text)
+			expect.equal(timer.Icon.Text, if nextEvent == "Titan" then "🥚" else "☄️")
 
 			workspace:SetAttribute("ServerEvent", "Titan")
 			workspace:SetAttribute("TitanZones", "3")
 			session:renderFrame(1 / 60)
-			expect.truthy(timer.Label.Text:find("^TITAN EGG  Snow  %d+:%d%d left$"), timer.Label.Text)
+			expect.equal(timer.Title.Text, "TITANIC EGG • Snow")
+			expect.truthy(timer.Label.Text:find("^%d+[ms].* left$"), timer.Label.Text)
 			-- Two Titan eggs, and Magma Rain on with them.
 			workspace:SetAttribute("TitanZones", "3,4")
 			workspace:SetAttribute("ServerEvent", "Titan,MagmaRain")
 			session:renderFrame(1 / 60)
-			expect.truthy(
-				timer.Label.Text:find("^TITAN EGG %+ MAGMA RAIN  Snow, Jungle  %d+:%d%d left$"),
-				timer.Label.Text
-			)
+			expect.equal(timer.Title.Text, "TITANIC EGG + MAGMA RAIN • Snow, Jungle")
+			expect.truthy(timer.Label.Text:find(" left$"), timer.Label.Text)
 			workspace:SetAttribute("ServerEvent", "MagmaRain")
 			session:renderFrame(1 / 60)
-			expect.truthy(timer.Label.Text:find("^MAGMA RAIN  %d+:%d%d left$"), timer.Label.Text)
+			expect.equal(timer.Title.Text, "MAGMA RAIN")
+			expect.truthy(timer.Label.Text:find("^%d+[ms].* left$"), timer.Label.Text)
 		end)
 
 		it("puts a big splash up as an event begins, and a line a minute before", function()
@@ -5047,8 +5616,8 @@ return function(harness)
 			})
 			session:renderFrame(1 / 60)
 			expect.equal(splash.Visible, true)
-			expect.equal(splash.Title.Text, "TITAN EGG!")
-			expect.truthy(splash.Line.Text:find("Titan Eternal"), splash.Line.Text)
+			expect.equal(splash.Title.Text, "TITANIC EGG!")
+			expect.truthy(splash.Line.Text:find("Titanic Eternal"), splash.Line.Text)
 			expect.truthy(splash.Line.Text:find("Prehistoric"), splash.Line.Text)
 			session:fromServer(
 				"EventNotice",
@@ -5057,7 +5626,7 @@ return function(harness)
 				{ winner = "Sam", rarity = "Eternal", kind = "LunarDragon" }
 			)
 			session:renderFrame(1 / 60)
-			expect.equal(splash.Title.Text, "TITAN EGG WON!")
+			expect.equal(splash.Title.Text, "TITANIC EGG WON!")
 			expect.truthy(splash.Line.Text:find("^Sam claimed"), splash.Line.Text)
 
 			session:fromServer("EventNotice", "MagmaRain", "Soon", { seconds = 60 })
@@ -5083,7 +5652,7 @@ return function(harness)
 			local model = parts.eggFolder:FindFirstChild("Egg1")
 			expect.truthy(model, "drawn")
 			local label = model.Root.Label
-			expect.equal(label:FindFirstChildOfClass("TextLabel").Text, "TITAN Epic")
+			expect.equal(label:FindFirstChildOfClass("TextLabel").Text, "TITANIC Epic")
 			expect.truthy(model.Root.Size.Y > 60, `{model.Root.Size.Y} studs tall`)
 
 			local egg = eggData(session, 2, 1, "Common", 1, 0)
@@ -5149,6 +5718,446 @@ return function(harness)
 			expect.falsy(folder:FindFirstChild("MeteorMarker"), "landed")
 			expect.truthy(folder:FindFirstChild("Scorch"), "a scorch mark")
 			expect.truthy(parts.eggFolder)
+		end)
+	end)
+
+	describe("Client: the tutorial", function()
+		it("hides every other egg and player until the starter egg is caught, then shows them again", function()
+			local session, parts = startClient()
+			local Performance = session:require(session:service("ReplicatedStorage").Shared.Config.Performance)
+			local Tutorial = session:require(session:service("ReplicatedStorage").Shared.Config.Tutorial)
+			cameraAt(session, Vector3.new(0, 13, 0))
+			session:renderFrame(1 / 60)
+			-- Someone else, with a tag over their head.
+			local _, otherHumanoid, otherRoot = session:addPlayer(8, "Other")
+			local nameDisplay = otherHumanoid.DisplayDistanceType
+			local tag = roblox.Instance.new("BillboardGui")
+			tag.Parent = otherRoot
+			local starter = eggData(session, 1, 1, "Common", 1, 0)
+			starter.starter = LOCAL_USER_ID
+			session:fromServer("EggSpawned", starter)
+			session:fromServer("EggSpawned", eggData(session, 2, 1, "Common", 1, 8))
+			expect.truthy(parts.eggFolder:FindFirstChild("Egg2"), "drawn before the tutorial")
+
+			-- Before the catch: only their own egg, and nobody else.
+			session:fromServer("TutorialStep", "Jump", { eggId = 1, plot = 1 })
+			session:renderFrame(1 / 60, Performance.HIDDEN_CHECK_FRAMES)
+			expect.truthy(parts.eggFolder:FindFirstChild("Egg1"), "their own egg shows")
+			expect.falsy(parts.eggFolder:FindFirstChild("Egg2"), "no other egg")
+			session:fromServer("EggSpawned", eggData(session, 3, 1, "Common", 1, -8))
+			session:renderFrame(1 / 60, Performance.HIDDEN_CHECK_FRAMES)
+			expect.falsy(parts.eggFolder:FindFirstChild("Egg3"), "nor a new one")
+			expect.equal(otherRoot.LocalTransparencyModifier, 1)
+			expect.equal(otherRoot.CanCollide, false, "nothing invisible to bump into")
+			expect.equal(tag.Enabled, false)
+			expect.equal(otherHumanoid.DisplayDistanceType, Enum.HumanoidDisplayDistanceType.None)
+
+			-- The bubble: small, at the top right, under Skip, with the first line.
+			local bubble = parts.playerGui:FindFirstChild("TutorialBubble", true)
+			expect.truthy(bubble and bubble.Visible, "the bubble shows")
+			expect.equal(bubble.AnchorPoint, Vector2.new(1, 0))
+			expect.truthy(bubble.Size.X.Offset <= 360, "narrow")
+			expect.equal(bubble.Line.Text, Tutorial.LINES.Jump[1])
+			expect.falsy(session:service("Workspace"):FindFirstChild("Pip", true), "no guide any more")
+
+			-- Caught: everything comes back.
+			session:fromServer("TutorialStep", "Home", { plot = 1 })
+			session:renderFrame(1 / 60, Performance.HIDDEN_CHECK_FRAMES)
+			expect.truthy(parts.eggFolder:FindFirstChild("Egg2"), "the other eggs are back")
+			expect.truthy(parts.eggFolder:FindFirstChild("Egg3"))
+			expect.equal(otherRoot.LocalTransparencyModifier, 0)
+			expect.equal(otherRoot.CanCollide, true)
+			expect.equal(tag.Enabled, true)
+			expect.equal(otherHumanoid.DisplayDistanceType, nameDisplay)
+		end)
+	end)
+
+	describe("Client: the reward tiles, the Lucky Wheel and the Daily Rewards", function()
+		-- What the reward systems hold, as the server sends it (Logic/Rewards.state): day 2 of the loop due if
+		-- `daily`, and `spins` spins, one of them free.
+		local function rewardsState(session, daily: boolean, spins: number)
+			local now = math.floor(session.clock)
+			return {
+				now = now,
+				nextDayAt = now + 3600,
+				daily = { next = 2, ready = daily, claims = 1 },
+				playtime = { played = 0, counting = true, claimed = {} },
+				wheel = { free = math.min(spins, 1), spins = spins },
+				boosts = {},
+			}
+		end
+
+		-- The button of the reward tile `name` (Daily, Gifts or Spin).
+		local function tile(root, name: string)
+			return root.RewardTiles[name].Holder:FindFirstChildOfClass("TextButton")
+		end
+
+		it(
+			"puts the tiles in the top right corner and spins a wheel of ten prizes, the drake's egg upright on it",
+			function()
+				local session, parts = startClient()
+				local root = hud(parts)
+				local tiles = root.RewardTiles
+				expect.equal(tiles.AnchorPoint.X, 1, "lined up on the right")
+				expect.equal(tiles.Position.X.Scale, 1, "at the right edge")
+				expect.truthy(tiles.Position.X.Offset >= -10, "right in the corner")
+				expect.equal(tiles.Position.Y.Scale, 0, "at the top")
+				expect.truthy(tiles.Position.Y.Offset <= 8, "right at the top")
+
+				session.invokeHandlers.SpinWheel = function()
+					return true, 3, rewardsState(session, false, 1), false
+				end
+				session:fromServer("RewardsChanged", rewardsState(session, false, 2))
+				session:fire(tile(root, "Spin"), "Activated")
+				session:renderFrame(1 / 30, 10)
+				local panel = root.WheelPanel
+				expect.equal(panel.Visible, true, "the tile opens the wheel")
+				local wheel = panel:FindFirstChild("LuckyWheel", true)
+				local face = wheel.Face
+				local labels = 0
+				for index = 1, 16 do
+					if face:FindFirstChild(`Label{index}`, true) then
+						labels += 1
+					end
+				end
+				expect.equal(labels, 10, "ten prizes")
+				local egg = wheel.DrakeEgg
+				expect.truthy(egg:FindFirstChildOfClass("ViewportFrame"), "the drake's egg drawn in 3D")
+				expect.truthy(
+					panel:FindFirstChild("Jackpot", true):FindFirstChild("Egg", true),
+					"and on the jackpot card"
+				)
+
+				-- The big button beside the wheel (the wheel's hub, also named Spin, spins it too).
+				local button = panel:FindFirstChild("Body", true).Spin.Button
+				expect.equal(button.Label.Text, "🎡 FREE SPIN!")
+				local angle, eggAt = face.Rotation, egg.Position
+				session:fire(button, "Activated")
+				expect.truthy(session:lastSent("SpinWheel", "server"), "asks the server, which picks the prize")
+				session:renderFrame(1 / 30, 20)
+				expect.equal(button.Label.Text, "SPINNING...")
+				expect.truthy(face.Rotation ~= angle, "the wheel turns")
+				expect.truthy(egg.Position ~= eggAt, "the egg goes round with its slice")
+				expect.equal(egg.Rotation, 0, "but stays upright")
+			end
+		)
+
+		it("claims the day's reward from the Daily Rewards and shows what it gave", function()
+			local session, parts = startClient()
+			local root = hud(parts)
+			session.invokeHandlers.ClaimDaily = function()
+				return true, 2, rewardsState(session, false, 0)
+			end
+			session:fromServer("RewardsChanged", rewardsState(session, true, 0))
+			session:renderFrame(1 / 30)
+			expect.equal(tile(root, "Daily").Parent.Parent.Under.Text, "CLAIM!", "the tile says it is due")
+			session:fire(tile(root, "Daily"), "Activated")
+			session:renderFrame(1 / 30, 10)
+			local panel = root.DailyPanel
+			expect.equal(panel.Visible, true)
+			local button = panel:FindFirstChild("Claim", true).Button
+			expect.equal(button.Label.Text, "🎁 CLAIM DAY 2!")
+			session:fire(button, "Activated")
+			expect.truthy(session:lastSent("ClaimDaily", "server"))
+			session:renderFrame(1 / 30, 10)
+			local won = root.RewardWon
+			expect.equal(won.Visible, true, "a pop-up shows the prize")
+			expect.equal(won.Popup.Heading.Text, "DAY 2: POCKET MONEY")
+			session:fire(won.Popup:FindFirstChild("Ok", true), "Activated")
+			session:renderFrame(1 / 30)
+			expect.equal(won.Visible, false, "and closes")
+		end)
+	end)
+
+	describe("Client: the Plot button, the x2 Speed pass and the Titan Egg card's clock", function()
+		it("has a small Plot button at the top in the middle that asks to go to the player's plot", function()
+			local session, parts = startClient()
+			local root = hud(parts)
+			local holder = root.PlotButton
+			expect.equal(holder.Visible, true)
+			expect.equal(holder.Position.X.Scale, 0.5, "in the middle")
+			expect.equal(holder.Position.Y.Scale, 0, "at the top")
+			expect.truthy(holder.Size.Y.Offset < 60, "small")
+			local button = holder.Plot
+			expect.equal(button.Label.Text, "Plot")
+			expect.truthy(button.Face:FindFirstChild("HousePicture", true), "a house on it")
+			expect.truthy(
+				root.Announcements.Position.Y.Offset >= holder.Position.Y.Offset + holder.Size.Y.Offset,
+				"the rare-egg alert comes under it"
+			)
+			session:fire(button, "Activated")
+			expect.truthy(session:lastSent("GoToPlot", "server"), "asks the server")
+		end)
+
+		it("sells the x2 Speed pass in the shop's Passes", function()
+			local session, parts = startClient()
+			session:fire(hud(parts).Tabs.Shop, "Activated")
+			session:renderFrame(1 / 60)
+			local pass = shopBody(parts).Passes.List.DoubleSpeed
+			expect.equal(pass.Title.Text, "x2 SPEED")
+			expect.equal(pass.Seal.Icon.Text, "👟")
+			expect.truthy(pass.LayoutOrder > shopBody(parts).Passes.List.DoubleDollars.LayoutOrder)
+			session:fire(pass.Buy, "Activated")
+			expect.equal(session:lastSent("RequestPurchase", "server").args[1], "DoubleSpeed")
+		end)
+
+		it(
+			"moves the Titan Egg card only while the shop is open, adding nothing new to its clock each frame",
+			function()
+				local session, parts = startClient()
+				local client = session:service("StarterPlayer").StarterPlayerScripts.Client
+				local GolemEggCard = session:require(client.Ui.GolemEggCard)
+				local peek = session:require(client.Ui.UiState).Fusion.peek
+				session:renderFrame(1 / 60)
+				local shut = peek(GolemEggCard.clock)
+				task.wait(0.02)
+				session:renderFrame(1 / 60, 3)
+				expect.equal(peek(GolemEggCard.clock), shut, "still while the shop is shut")
+
+				session:fire(hud(parts).Tabs.Shop, "Activated")
+				session:renderFrame(1 / 60, 3)
+				local function dependents(): number
+					local count = 0
+					for _ in GolemEggCard.clock.dependentSet do
+						count += 1
+					end
+					return count
+				end
+				local before = dependents()
+				local moved = peek(GolemEggCard.clock)
+				task.wait(0.02)
+				session:renderFrame(1 / 60, 20)
+				expect.truthy(peek(GolemEggCard.clock) > moved, "moving while the shop is open")
+				-- Until 4 Dec 2026 each twinkling star added a new one every frame, so the shop slowed down the longer it
+				-- was open.
+				expect.equal(dependents(), before, "nothing new hangs on the clock")
+			end
+		)
+	end)
+
+	describe("Client: upgrade shows", function()
+		-- Builds plots on this device as the server would: plot 1 is the local player's, plot 2 someone else's.
+		local function buildPlots(session)
+			local PlotModels = session:require(session:service("ServerScriptService").Server.Map.PlotModels)
+			local map = roblox.Instance.new("Folder")
+			map.Name = "Map"
+			local plots = roblox.Instance.new("Folder")
+			plots.Name = "Plots"
+			plots.Parent = map
+			map.Parent = session:service("Workspace")
+			local mine = PlotModels.buildPlot(plots, 1)
+			mine:SetAttribute("Owner", LOCAL_USER_ID)
+			local theirs = PlotModels.buildPlot(plots, 2)
+			theirs:SetAttribute("Owner", 99)
+			return mine, theirs
+		end
+
+		local function modules(session)
+			local folder = session:service("ReplicatedStorage").Shared
+			local map = session:service("ServerScriptService").Server.Map
+			return {
+				PlotModels = session:require(map.PlotModels),
+				TrainingStand = session:require(map.TrainingStand),
+				Plots = session:require(folder.Plots),
+				StickModels = session:require(folder.StickModels),
+			}
+		end
+
+		local function splash(parts)
+			return parts.playerGui.UpgradeSplash.Card
+		end
+
+		-- A title's letters without their colours.
+		local function plain(text)
+			return (string.gsub(text, "<[^>]+>", ""))
+		end
+
+		-- How many effect parts are in the world now (only those with `name`, if given).
+		local function effects(session, name)
+			local count = 0
+			for _, part in session:service("Workspace").UpgradeFx:GetChildren() do
+				if name == nil or part.Name == name then
+					count += 1
+				end
+			end
+			return count
+		end
+
+		local function banners(session)
+			local count = 0
+			for _, gui in session:service("Workspace").UpgradeFx:GetDescendants() do
+				if gui.Name == "UpgradeBanner" then
+					count += 1
+				end
+			end
+			return count
+		end
+
+		it("brings the player's new roller up out of the pool, with a beam, a banner and a splash on screen", function()
+			local session, parts = startClient()
+			local mine = buildPlots(session)
+			local m = modules(session)
+			local stand = mine.TrainingStick
+			cameraAt(session, m.StickModels.standCFrame(1).Position)
+			session:renderFrame(1 / 60)
+			expect.equal(splash(parts).Visible, false)
+
+			-- The server puts up the next tier and marks the upgrade, and says how the purchase went.
+			m.TrainingStand.setLevel(stand, 1, 2)
+			local posts = {}
+			for _, part in stand.Frame:GetChildren() do
+				posts[part] = part.CFrame
+			end
+			stand:SetAttribute("UpgradedAt", session.clock)
+			session:fromServer("PurchaseResult", "StickUpgrade", true, "Your stick is now a Plank! +2 Stamina a roll")
+			expect.equal(hud(parts).Toast.Visible, true)
+			session:renderFrame(1 / 60)
+
+			-- On this screen: what was upgraded, the new tier, its level and what a roll gives, in place of the
+			-- purchase's one-line message (taken down, and one arriving just after never shows).
+			expect.equal(splash(parts).Visible, true)
+			expect.equal(hud(parts).Toast.Visible, false)
+			session:fromServer("PurchaseResult", "StickUpgrade", true, "Your stick is now a Plank! +2 Stamina a roll")
+			expect.equal(hud(parts).Toast.Visible, false)
+			expect.equal(plain(splash(parts).Title.Text), "STICK UPGRADED!")
+			expect.equal(splash(parts).Subtitle.Text, "Plank")
+			expect.equal(splash(parts).Level.Text.Text, "LEVEL 2")
+			expect.equal(splash(parts).Detail.Text, "+2 Stamina a roll")
+			expect.truthy(#parts.playerGui.UpgradeSplash.Confetti:GetChildren() > 10, "confetti")
+
+			-- In the world: the roller and its posts start down under the water, with a flash, a shockwave and a geyser.
+			local axle = m.StickModels.axleCFrame(1, 2)
+			local root = stand.Roller.PrimaryPart
+			expect.truthy(root.CFrame.Position.Y < axle.Position.Y - 2, "the roller starts in the pool")
+			for part, home in posts do
+				expect.truthy(part.CFrame.Position.Y < home.Position.Y - 1, part.Name .. " starts down")
+			end
+			expect.truthy(effects(session, "Flash") >= 1)
+			expect.truthy(effects(session, "Ring") >= 20)
+			expect.truthy(effects(session, "Holder") >= 2, "the geyser")
+
+			-- Half a second on: coming up under a beam of light, the banner over it.
+			session:renderFrame(0.05, 10)
+			expect.equal(effects(session, "Beam"), 1)
+			expect.equal(banners(session), 1)
+			expect.truthy(root.CFrame.Position.Y > axle.Position.Y - 2, "coming up")
+
+			-- Once it has stopped: on its axle, turned whole turns, the posts exactly where they were built.
+			session:renderFrame(0.1, 20)
+			expect.near((root.CFrame.Position - axle.Position).Magnitude, 0, 1e-4)
+			expect.truthy(root.CFrame.UpVector:Dot(axle.UpVector) > 0.9999, "at rest the way it was")
+			for part, home in posts do
+				expect.equal(part.CFrame, home, part.Name)
+			end
+			-- And then every effect and the splash are gone.
+			session:renderFrame(0.1, 15)
+			expect.equal(splash(parts).Visible, false)
+			expect.equal(#parts.playerGui.UpgradeSplash.Confetti:GetChildren(), 0)
+			expect.equal(effects(session), 0)
+		end)
+
+		it("raises the player's new pen behind two sparks round the fence, and ends it exactly as built", function()
+			local session, parts = startClient()
+			local mine = buildPlots(session)
+			local m = modules(session)
+			local x, z = m.Plots.center(1)
+			cameraAt(session, Vector3.new(x, 10, z))
+			session:renderFrame(1 / 60)
+
+			-- The server builds the bigger pen and marks the upgrade.
+			m.PlotModels.sizePen(mine, 1, 3)
+			local homes = {}
+			for _, part in mine.Pen:GetDescendants() do
+				if part:IsA("BasePart") then
+					homes[part] = { cframe = part.CFrame, size = part.Size, collide = part.CanCollide }
+				end
+			end
+			local gatePosts = {}
+			for _, child in mine:GetChildren() do
+				if child.Name == "GatePost" then
+					gatePosts[child] = child.CFrame
+				end
+			end
+			mine:SetAttribute("PenUpgradedAt", session.clock)
+			session:renderFrame(1 / 60)
+
+			expect.equal(plain(splash(parts).Title.Text), "PEN UPGRADED!")
+			expect.equal(splash(parts).Subtitle.Text, "Picket Pen")
+			expect.equal(splash(parts).Level.Text.Text, "LEVEL 3")
+			expect.equal(splash(parts).Detail.Text, "Room for 4 eggs and 12 pets")
+
+			-- At first the new fence is under the ground, the floor still the old pen's size, and the sparks at the gate.
+			local lowered = 0
+			for part, home in homes do
+				if part.CFrame.Position.Y < home.cframe.Position.Y - 1 then
+					lowered += 1
+				end
+			end
+			expect.truthy(lowered > 20, `{lowered} pieces start under the ground`)
+			for post, home in gatePosts do
+				expect.truthy(post.CFrame.Position.Y < home.Position.Y - 1, "the gate posts too")
+			end
+			local floor = mine.Pen.Floor
+			local floorHome = homes[floor]
+			expect.truthy(floor.Size.X + floor.Size.Z < floorHome.size.X + floorHome.size.Z - 5, "the old floor")
+			expect.equal(effects(session, "Spark"), 2)
+
+			-- Half way round: the gate is up, the back is still to come.
+			session:renderFrame(0.05, 15)
+			for post, home in gatePosts do
+				expect.equal(post.CFrame, home, "the gate posts are up")
+			end
+			local stillDown = 0
+			for part, home in homes do
+				if part.CFrame.Position.Y < home.cframe.Position.Y - 1 then
+					stillDown += 1
+				end
+			end
+			expect.truthy(stillDown > 0 and stillDown < lowered, `{stillDown} of {lowered} pieces still to come up`)
+			expect.truthy(banners(session) == 1, "the banner over the pen")
+
+			-- Once round: every piece exactly where the server built it, the floor its new size.
+			session:renderFrame(0.1, 15)
+			for part, home in homes do
+				expect.equal(part.CFrame, home.cframe, part.Name)
+				expect.equal(part.Size, home.size, part.Name)
+				-- Not solid while it came up (it never shoves a player over it), solid again now.
+				expect.equal(part.CanCollide, home.collide, part.Name)
+			end
+			-- Fireworks, confetti and the banner done, everything is cleared away.
+			session:renderFrame(0.1, 35)
+			expect.equal(effects(session), 0)
+			expect.equal(splash(parts).Visible, false)
+		end)
+
+		it("shows another player's upgrade in the world only, and never one already marked or a stale one", function()
+			local session, parts = startClient()
+			local mine, theirs = buildPlots(session)
+			local m = modules(session)
+			-- Marked before this device first looked: it happened before.
+			mine.TrainingStick:SetAttribute("UpgradedAt", session.clock)
+			mine:SetAttribute("PenUpgradedAt", session.clock)
+			cameraAt(session, m.StickModels.standCFrame(2).Position)
+			session:renderFrame(1 / 60)
+			expect.equal(splash(parts).Visible, false)
+			expect.equal(effects(session), 0)
+
+			-- A mark from long ago (a device catching up late) is not played either.
+			theirs.TrainingStick:SetAttribute("UpgradedAt", session.clock - 10)
+			session:renderFrame(1 / 60)
+			expect.equal(effects(session), 0)
+
+			-- Someone else's fresh upgrades: the shows in the world, but no splash on this screen.
+			m.TrainingStand.setLevel(theirs.TrainingStick, 2, 3)
+			theirs.TrainingStick:SetAttribute("UpgradedAt", session.clock)
+			m.PlotModels.sizePen(theirs, 2, 2)
+			theirs:SetAttribute("PenUpgradedAt", session.clock)
+			session:renderFrame(1 / 60)
+			expect.equal(effects(session, "Spark"), 2, "the pen's show")
+			expect.equal(effects(session, "Ring"), 40, "a shockwave for each")
+			expect.equal(splash(parts).Visible, false)
+			session:renderFrame(0.1, 55)
+			expect.equal(effects(session), 0)
 		end)
 	end)
 end

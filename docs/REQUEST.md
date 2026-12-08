@@ -48,6 +48,20 @@ Original theme, art, and creatures.
     - [ ] Anyone can ride into any zone (decided); the scenery, music, and obstacles change zone by zone
     - [ ] Runway 140 studs wide at the start with walls down both sides, and a painted "START ZONE" where it leaves
           the hub (proposed, from the owner's reference screenshots; it was 120)
+    - [x] The hub raised above the runway, with START ZONE painted along its edge and a short ramp down from it at
+          the start of the runway (decided 4 Dec 2026, from the owner's references: "raise the hub above the runway,
+          put a slight ramp like pictured", then, the same day, "the ramp you made is too big, use this reference and
+          copy it. You cant walk on the actual ramp, its just where eggs come from, and players automatically jump
+          when they go past the start zone"; built): the hub 6 studs above the runway and flat right to its edge, a
+          pale stone kerb along it, the ramp 20 studs long and as wide as the runway, studded and checkered like the
+          Forest's ground; the first zone's eggs roll down it, and stepping onto it launches a leap (the size
+          decided 4 Dec 2026, the owner: "Size is right"; `Runway.HUB_RISE`, `RAMP_LENGTH`). The first ramp (10 high, 60 long, cut into the hub with START
+          ZONE on it) was replaced the same day
+    - [x] One or two eggs at the start of the first zone at all times (decided 4 Dec 2026: "make it so theres 1-2
+          eggs spawning from the first zones starting point at all times"; built): whenever fewer than two eggs are
+          on its first 120 studs, the next lineup egg leaves at once (at most one every 1.2 s), and none leaves while
+          two are there (`Tuning.START_POOL`; the reach and gap proposed). The other zones keep "an egg leaves every
+          zone's start at least every 4 seconds"
     - [x] The runway gets wider the further it goes (decided): "wider everywhere" (decided 23 Nov 2026, built), so
           the Ocean, the fifth zone, is about as wide as the snow in the owner's reference: 140, 180, 200, 260, 320,
           400 and 500 studs (it was 120 growing to 400); the walls step out at each gate, and the last zone stays at
@@ -93,6 +107,14 @@ Original theme, art, and creatures.
               (ordinary ones stay 40-80) (amounts proposed)
     - [ ] Hub + all 8 plots at the start of the runway; players spawn at their plot (see Hub below)
     - [ ] Zone signposts show the stamina you'll want for that zone's eggs
+        - [x] Replaced by an on-screen pop-up (decided 2 Dec 2026, from the owner's reference: "instead of physical
+              signs at each zone, a pop up of information, the recommended stamina, title, emoji"; built,
+              `Ui/ZoneBanner`, `Controllers/ZoneController`): coming into a zone, its name in gold-to-orange letters
+              with its emoji on a dark band, and "Recommended: ⚡ 500 Stamina" under it. The arches with signs over each
+              zone's start are shelved (`Zones.GATES`)
+            - [ ] The recommended stamina is what the zone's easiest eggs need (proposed; the old signs showed the
+                  range, "Eggs need 500 - 1.8K stamina"); it stays up 4.5 s and does not come back for the same zone
+                  within 20 s (proposed); the emoji (🌲 🏜️ ❄️ 🌴 🌊 🌋 🦖) are proposed
 - [ ] Teleport pads at the hub, one per zone, bought with dollars (decided)
     - [ ] Bought in order (Desert, then Snow, then Ocean, then Volcano, then Prehistoric); prices rise steeply so
           they track progress
@@ -423,6 +445,12 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
       to 5 s, up for 2.5 s (proposed)
 - [ ] Upgradeable with dollars, and with Robux in the shop as well (decided); also from the sign beside it
       (proposed)
+    - [x] An animation every time the stick is upgraded, made to look excellent (decided 5 Dec 2026, with the pen's;
+          built, the look and timings proposed; README "Upgrade shows"): a flash, a shockwave and a fountain of water
+          from the trough, a beam of light, and the new roller rising out of the water spinning, its posts beside it,
+          landing on its axle with a splash and sparkles; a banner over it. On the owner's screen a big "STICK
+          UPGRADED!" card (the tier's name in its colour, its level, what a roll gives; confetti) in place of the
+          purchase message. A rider on it at the time stays on. No sound yet
 - [ ] Eight tiers to start, each dearer, stronger and better-looking (decided): Stick, Plank, Short Log, Tree Trunk,
       Metal Pipe, Steel Girder, Marble Column (decided), Rainbow Crystal (proposed). First-pass numbers (proposed;
       tune with the economy):
@@ -457,7 +485,13 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [ ] An egg that loses its rider during the closure disappears too (proposed)
 - [ ] During the 10 s closure every egg in the server hatches 30x faster (10 s = 5 min of hatch progress)
 - [ ] No runway timer or zone name across the top of the HUD (decided: removed); a short message when the runway is
-      about to close, and when it closes (built)
+      about to close, and when it closes (built). (A zone's name now pops up for a few seconds as the player comes
+      into it, decided 2 Dec 2026; see Runway & Zones)
+
+### Walking
+- [x] Everyone walks at 32 studs a second (decided 4 Dec 2026: "Give all players 32 speed base"; built,
+      `Tuning.WALK_SPEED`, `Logic/WalkSpeed`), 64 with the x2 Speed pass (see Monetization). An admin's pick on the
+      admin panel wins over both, for testing
 
 ### Riding & Claiming
 - [ ] Mount: anyone can jump onto any egg (decided) -> riding pose; one rider per egg (the Titan egg too, decided
@@ -471,7 +505,18 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
           pet rider alone, even one in the air off the top of an obstacle; they jump off their pet first
     - [ ] The egg's stamina requirement is shown on it; below it, you'll fall off before claiming (decided)
 - [ ] Riding is steering only (decided): move left/right across the runway width to dodge obstacles; no taps while riding
-    - [ ] Agility upgrade increases steering speed
+    - [x] Turning eggs (decided 4 Dec 2026: "players should also be able to steer and rotate eggs, if they so chose to
+          turn around they should. However, eggs and pets as well, should automatically accerelate whenever on the
+          runway, so yes players can always steer, but their pet and egg would always be moving forwards. This would
+          not apply in the hub, players can still ride pets freely there"; built): a ridden egg always rolls forward
+          at its own speed, the way it faces, and the rider turns it toward where they steer (as when walking: the
+          way they push, from the camera), up to 200 degrees a second, right round if they like (replacing
+          sideways-only steering). At a bank it bounces off, turned away from it; rolled back up the ramp to the hub's
+          edge it turns round. Let go, it rolls on straight down the runway from where it was (`Tuning.EGG_TURN_RATE`)
+    - [x] Pets always run forward on the runway (decided 4 Dec 2026, as above; built): past the START ZONE a
+          ridden pet runs on the way it faces, turning toward where its rider steers (260 degrees a second,
+          `PET_TURN_RATE`); at the hub it is ridden freely, like walking
+    - [ ] Agility upgrade increases steering speed (not built; turning is the same for everyone)
 - [ ] Stamina drains while riding (see table) and regenerates on foot or on a pet
 - [ ] Claim meter fills while you stay on; 100% = "CLAIMED!" -> egg goes straight into the inventory
     - [ ] The rider stays on and keeps rolling on the claimed egg, just for show (no stamina cost, can't be thrown off),
@@ -492,8 +537,15 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [x] Obstacles are solid to nobody, so a pet never climbs onto one or is launched into the air off one (the
           owner saw pets "go right over them, sometimes even being launched in the air", 26 Nov 2026; built). The
           rules spot every hit instead
+    - [x] Eggs nobody is riding roll straight through obstacles, as if they were not there (decided 2 Dec 2026: "Eggs
+          shouldnt move out of the way of obstacles while not being ridden, any unridden eggs would simply clip
+          through obstacles"; built): they neither steer round them nor knock them, however heavy. Only riders, on
+          eggs or pets, run into obstacles. Steering round them is shelved (Config/Obstacles RIDERLESS_PASS_THROUGH)
+    - [x] Climbing onto an egg halfway through an obstacle costs nothing: the obstacle the egg is in does not count for
+          that ride (proposed; built), so nobody is hit the moment they get on. One it has not reached yet still counts
     - [ ] Zone-themed obstacles fitting each zone's terrain (decided), in rows across the runway, every row
-          leaving a gap for the biggest egg; eggs without a rider steer round them on their own. Built so far:
+          leaving a gap for the biggest egg; eggs without a rider roll straight through them (decided 2 Dec 2026,
+          below; they steered round them on their own before). Built so far:
           Forest: fallen logs, stumps, bushes, toadstools (Bump), boulders, trees, giant stumps, rock outcrops (Crash);
           Desert: cacti, tumbleweeds, skulls (Bump), sandstone rocks, buttes, sand geysers (Crash);
           Snow: snowdrifts (Bump), frosted pines, ice crystals, walls of ice blocks (Crash);
@@ -510,11 +562,35 @@ First-pass stamina requirement per egg (base Max Stamina 100; Desert baseline 50
     - [ ] Eggs only bounce and crack when the rider runs out of stamina ("loses their balance"); see Egg lifecycle
     - [ ] Any other way of leaving an unclaimed egg leaves it rolling on the ground, and anyone can jump on (claim
           progress starts from 0)
+- [x] Leaps last at least 5 seconds (decided 4 Dec 2026: "the jumps must last at least 5 seconds, and players have
+      to be able to actually reach the eggs"; built): a leap is 5.2 seconds in the air from the runway's height
+      (higher off an egg), with 7.5 to land on an egg. The magnet reaches 36 studs up, and the landing circle looks 6
+      seconds ahead (proposed: `LEAP_*`, `JUMP_*` in `Tuning`)
+    - [x] A leap goes a little faster than the eggs it should catch (decided 5 Dec 2026: "jump speed being tied to
+          your top pets movement speed is far too much, make it so you jump slightly faster than the fastest egg in
+          a zone, if your pet is at least as fast as that egg. If not, then whatever egg your pet is as fast as or
+          faster, your jump would always be slightly faster to catch up"; built, replacing "players jump speed,
+          should match the speed of their pets" from 4 Dec and its 66 floor): 10 studs a second faster
+          (`LEAP_CATCH_UP`, proposed) than the fastest egg of the zone they leap in that their pet (picked with
+          Ride, else their fastest) is at least as fast as. With no pet, or one slower than every egg there, the
+          zone's slowest egg (proposed). Off an egg, never slower than it was rolling (proposed). Leaping off a pet
+          goes at the leap's speed, not the pet's. So 54 to 85 studs a second in the Forest, up to 98 in the
+          Prehistoric (it was up to 298)
+    - [x] Easier to steer (decided 5 Dec 2026: "make it easier to control as well"; built, the way and the numbers
+          proposed): the leap carries the player down the runway like the eggs; steering left or right moves them
+          across it (50 studs a second) without slowing them, steering back slows them by up to 60% so the eggs
+          behind catch up, and letting go carries them straight on. (It turned toward where they steered at 220
+          degrees a second before, losing its speed down the runway when they steered sideways.)
+    - [x] Easier to snap onto eggs (decided 5 Dec 2026: "make it easier to snap onto eggs"; built, the numbers
+          proposed): any egg they come within the magnet's reach of pulls them on, not only the one the circle
+          picked by where they would come down (but never the egg they just jumped off, during that leap); the reach
+          is 14 studs (was 10), the circle's 20 (was 14), the pull faster (up to 90 studs a second, was 70), and they
+          ask to get on 4 studs from the egg (was 2.5)
 - [ ] Players never walk on the runway (decided): walking past the start zone, or jumping off an egg, launches a
-      floaty leap with a few seconds (3.5 s) to land on an egg; touching the runway first, or running out of time,
+      floaty leap with a few seconds (7.5 s since 4 Dec 2026) to land on an egg; touching the runway first, or running out of time,
       kills them. Except on a pet (decided 23 Nov 2026, replacing "pets never go on the runway"; built): a pet
       carries its rider past the start zone and down the runway, its feet on the ground. Jumping on it there launches
-      the same leap, carried on at the pet's speed, and the pet goes away; a pet that bucks its rider off there
+      the same leap (at the leap's speed since 5 Dec 2026, not the pet's), and the pet goes away; a pet that bucks its rider off there
       (out of stamina) does the same (proposed)
     - [x] Revives (decided 21 Nov 2026: a boost bought in the shop to carry on a run after falling; built): a player
           who misses their leap and has a revive is held where they fell and asked "Use a revive and carry on?" for
@@ -584,9 +660,10 @@ Numbers in `Config/Weights.luau`, worked out by `Shared/Weight.luau`.
       million (proposed), never less than the zone's easiest egg needs nor more than the next zone's easiest
       (proposed reading of "within the zone's stamina range"; the last zone: 1.5 times its hardest). Riding drains it
       faster to match, and it sells for half its requirement, so heavier eggs sell for more
-- [x] Very large eggs trample obstacles instead of steering round them or being slowed (decided; built): from 5
-      million kg, Giant and up (proposed). They roll straight through obstacles, knocking each flat, ridden or not;
-      their rider is not slowed and loses no stamina. (Pets that heavy trampled too, until 27 Nov 2026: see below)
+- [x] Very large eggs trample obstacles instead of being slowed (decided; built): from 5 million kg, Giant and up
+      (proposed). Ridden, they roll straight through obstacles, knocking each flat; their rider is not slowed and
+      loses no stamina. Since 2 Dec 2026 a riderless egg, however heavy, rolls through without knocking anything (see
+      Obstacles); before, riderless giants knocked obstacles flat too. (Pets that heavy trampled too, until 27 Nov 2026: see below)
 - [x] Pets trample obstacles around their size or smaller (decided 27 Nov 2026: "Make it so pets can trample any
       obstacle that is around their size or smaller, any obstacles bigger, would have the normal effect it would on
       pets, so this means the largest of obstacles, such as the giant trees in prehistoric, would not have any pets
@@ -697,8 +774,15 @@ Numbers in `Config/Weights.luau`, worked out by `Shared/Weight.luau`.
 - [ ] Starter pet (a Forest Common) given during the tutorial so new players learn mounting early
 - [ ] 8 pets per zone (decided), one per egg, themed to their zone, more fantastic deeper down -> 40 core pets at
       launch; more zones and pets added later (decided)
-- [ ] 1 Robux egg on top of the core set (decided), event pets later. It is the **Giants Egg** (decided 26 Nov 2026
-      as the Golem Egg; renamed the Giants Egg 1 Dec 2026, decided: "maybe replace the name of it as Giants egg";
+- [ ] 1 Robux egg on top of the core set (decided), event pets later. It is the **Titan Egg** and its pets are
+      **titans** (decided 2 Dec 2026: "rename the golems to titans, and the egg to the titan egg, and change the name of
+      the titan egg event into titanic egg event"; built: the egg's name in `GolemEgg.NAME`, "titan" in
+      `GolemEgg.PET_WORD`, each titan's name in its design: the Coral, Mossy Ruins, Lava, Clockwork and Fortress Titans,
+      and the shelved Storm, Moon, Celestial, Rune, Glacier and Sand Titans and the shelved Lava Titan Egg; the code
+      still says GolemEgg and CoralGolem..., so saved pets and the developer products are unchanged; the Treant, the
+      Jade Temple Guardian and the Jungle's Titan Anaconda keep their names). Before that the **Giants Egg** (decided
+      26 Nov 2026 as the Golem Egg; renamed the Giants Egg 1 Dec 2026, decided: "maybe replace the name of it as Giants
+      egg";
       built: every name players see, in the shop, its card, its opening show, the Index and the server's messages,
       comes from `GolemEgg.NAME`. The code still calls it GolemEgg, so saved data, purchases and developer products
       are unchanged. Its golems keep their golem names (decided 1 Dec 2026: "Keep golem names"); the developer
@@ -809,6 +893,18 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
     stash. The Treant is in the egg; the Forest hatched it too until it had another Mythic to take
     its place (decided 26 Nov 2026). The Sand, Rune, Moon, Storm and Glacier Golems are shelved, not deleted (proposed:
     the project keeps retired pets; nobody can own one yet, so they could be deleted outright if the owner prefers).
+    Two more titans, then not (decided 3 Dec 2026). Asked "Draft up alternate designs for the clockwork titan" (2 Dec
+    2026), three new looks were drawn for the Clockwork Titan at its size and Eternal detail: a Clock Tower, an Orrery
+    and a Wind-Up. The owner: "make the clock tower and orrery models", built as the **Clock Tower Titan**
+    (`ClockTowerTitan`, a walking clock tower with glowing clock faces, a pendulum window, a belfry head with a bell
+    under a copper spire) and the **Orrery Titan** (`OrreryTitan`, a clockwork model of the sky: a sun in its chest
+    inside golden rings with planets, a zodiac wheel of stars, a starry globe head with a crescent moon), both Eternal
+    in the Titan Egg at 1.5% each beside the Clockwork Titan at 2%. Then, the same day: "remove the 2 new added titans
+    and keep clockwork one". Built: both are out of the egg; the egg has its six again and the Clockwork Titan its 5%.
+    Then (decided 3 Dec 2026), asked whether to delete them or keep them shelved: "Delete them". Built: the Clock
+    Tower and Orrery Titans and the Wind-Up are deleted; a save holding a Clock Tower or Orrery Titan (from that day
+    in the egg) gets a Clockwork Titan in its place as it loads, in the collection too, keeping its mutation and
+    weight.
     The Forest's new Mythic (decided 27 Nov 2026): offered a Glade Unicorn, Grove Dragon, Toadstool King, Bloom Lion
     and Moonwing Moth, the owner picked the **Toadstool King**. Built: a huge, round, warty olive toad (the low-slung
     skeleton, hopping like the Poison Dart Frog) with a cream belly, a wide grin, glowing golden eyes under sleepy lids,
@@ -839,12 +935,34 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 
 ### Plot & Pen
 - [ ] 8 plots around the hub; assigned on join, released on leave; plots can't be raided (built: four fenced pens
-      down each side of a plaza in front of the runway, the owner's name over the gate; players respawn at theirs)
-- [ ] Inventory (decided): claimed eggs go into the player's Roblox inventory (the hotbar: one tool per kind of egg,
+      down each side of a plaza in front of the runway; players respawn at theirs)
+    - [x] No name sign on the pen (decided 5 Dec 2026: "remove the players name sign on the pen"; built): the board
+          with "{name}'s Pen" over the gate is gone, removed outright (not shelved), and the gate is just its two posts
+          (the Golden Palace keeps its crowned golden arch across them; the Royal Garden's gold board frame went with
+          the board)
+    - [x] A small Plot button at the top of the screen takes the player to their plot (decided 4 Dec 2026; built:
+          in the middle, orange with a little house, to where they respawn facing into the pen; off any egg first; at
+          most once a second; hidden during the tutorial). At the top in the middle (decided 4 Dec 2026)
+- [ ] Inventory (decided): claimed eggs go into the player's Roblox inventory (the hotbar: one tool per stack of eggs,
       named with the count) (built)
-    - [x] Only there (decided 29 Nov 2026, built): no panel lists the eggs not yet put down. The Eggs tab on the
-          right shows only the eggs placed in the pen (the Growing Eggs menu; the old Eggs panel is gone), and its
-          "Put one down" button takes an egg from the Roblox inventory into the player's hand
+    - [x] Only there (decided 29 Nov 2026, built; replaced 5 Dec 2026 by the Inventory below): no panel listed the
+          eggs not yet put down. The Eggs tab on the right still shows only the eggs placed in the pen (the Growing
+          Eggs menu), and its "Put one down" button takes an egg from the Roblox inventory into the player's hand
+    - [x] Separate stacks (decided 5 Dec 2026: "they should be separately stacked unless somehow exactly the same";
+          built, `Shared/EggStacks`): eggs share a hotbar tool only when they have the same kind, mutation, weight,
+          zone and rarity (and both or neither are the tutorial's starter egg). Named "Molten Acorn Egg (1.2K kg) x3"
+    - [x] Held upright (decided 5 Dec 2026: "players hold eggs upside down, fix this"; built,
+          `EggToolService.gripFor`): the egg's top points up, its bottom in the palm
+    - [x] Held at its size (decided 5 Dec 2026: "make the eggs size scale depending on their size"; built,
+          `Shared/EggSizes`): half its size in the pen (a typical egg as big as every held egg was before), from a
+          radius of 0.45 studs for the lightest up to 2.4 for the heaviest, which is pushed out along the arm to
+          clear the body (the scale and limits are proposed)
+    - [x] An Inventory menu with Eggs, Pets and Items tabs (decided 5 Dec 2026: "add an egg/pet/items inventories";
+          built, `Ui/InventoryPanel`): opened by a Bag tile (a green backpack) at the top of the right edge, in the
+          reference style of the Sell stall with a golden title bar; a grid of dark cards and a column on the left
+          showing the picked one big with its button. Eggs: a card a stack, HOLD. Pets: in the pen first, PUT IN
+          PEN / TAKE OUT and RIDE. Items: zone saddles (EQUIP / TAKE OFF), trails (EQUIP), revives and Lucky Wheel
+          spins. One menu with tabs, beside the Pets and Eggs tabs that stay (proposed)
 - [ ] Eggs can only be put down on the player's own plot, anywhere in the pen: no nest area, just an open pen where
       pets roam and eggs hatch (decided, built). The player places each one by hand (decided): hold the egg, and
       click or tap the spot; a see-through egg on a ring shows where it would go (built)
@@ -876,8 +994,15 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
           corner towers with blue roofs and flags), 7 Royal Garden (marble balustrade, gold-capped pillars, red
           banners, golden urns, red carpet), 8 Crystal Sanctuary (marble walls grown over with glowing crystals,
           sparkling corner clusters), 9 Golden Palace (golden railings, gem-topped pillars, palace towers, a
-          crowned golden arch, a rainbow trim). The gate posts and name board change with each look
+          crowned golden arch, a rainbow trim). The gate posts change with each look
     - [x] The green button names the next pen ("Next: Farm Pen") over its price (built, proposed)
+    - [x] An animation every time the pen is upgraded, made to look excellent (decided 5 Dec 2026: "Create an
+          animation for every time you upgrade your rolling stick and pen space, make it look excellent"; built,
+          the look and timings proposed; README "Upgrade shows"): a flash and shockwave at the gate, two sparks racing
+          round the fence line with the new fence rising out of the ground behind them, the floor spreading out, then
+          a burst of light, sparkles, confetti and fireworks over the pen and a banner naming it. On the owner's
+          screen a big "PEN UPGRADED!" card in rainbow letters (the pen's name, level and room; confetti), in place
+          of the "Bigger pen!" message. Players nearby see the show in the world but not the card. No sound yet
     - [x] Nothing a pen adds blocks the gate or the ground where eggs go, or reaches into the next plot (built,
           checked by tests)
 - [ ] One pet pen per plot (decided)
@@ -888,18 +1013,43 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
     - [ ] Hatched pets pop out of the egg and start roaming (built: the egg bursts open; the 10 rarest pets roam,
           walked round by each player's device)
     - [ ] Dollars are paid straight to the player every second (built; replaces the collect pad)
-- [ ] Hatch times: Common 30 s, Uncommon 2 m, Rare 5 m, Epic 15 m, Legendary 45 m, Mythic 2 h, Secret 4 h, Eternal 6 h
-      (Titan/Robux eggs set per egg)
+- [x] Hatch times by rarity, zone and weight (decided 4 Dec 2026; built 4 Dec 2026). They were Common 30 s, Uncommon
+      2 m, Rare 5 m, Epic 15 m, Legendary 45 m, Mythic 2 h, Secret 4 h, Eternal 6 h. The owner: early eggs took too
+      long; "common eggs should take 10-20 seconds, uncommon no more than a minute, rare between 1-2 minutes, epic 3-6
+      minutes, legendaries should be 7-15 minutes, mythics 15-30 minutes, secrets 30 minutes - 2 hours, eternals 2
+      hours- 6 hours, divine 8 hours. This should vary between zones, and depend on size."
+    - [x] Each rarity's range runs from its first zone (the short end) to its last zone (the long end), longer by the
+          same share each zone along, for a typical egg (50,000 kg) (proposed how it spreads; README "Hatching" has
+          every zone's time). Divine has no runway egg yet: 8 h
+    - [x] Weight (decided): lighter eggs grow quicker, heavier ones slower. The owner's example: a typical Secret T-Rex
+          2 h, a Max size one "at least 5 times as long, so 10 hours for now". Then (decided 4 Dec 2026): the
+          heaviest runway eggs (just under 50M kg) stay at about 4.3x (8 h 36 m for a T-Rex), and the Titanic eggs of the
+          event go on from there to 7x at the heaviest, 99M kg (14 h for a T-Rex). Between (proposed): 0.5x at 100 kg,
+          0.65x at 1,000 kg, 0.85x at 10,000 kg, 1.9x at 1M kg, 3x at 10M kg (`Config/Weights.HATCH_TIME`)
+    - [x] The Titan Egg (Robux) opens at once, with no growing (built 29 Nov 2026)
     - [ ] Hatching continues offline at normal speed; 30x during each runway closure while you're in a server (decided);
-          that works out to ~2.6x faster while online (e.g., Legendary ~17 min)
+          that works out to ~2x faster while online with today's 5-minute cycles and 10-second closures (e.g., a 15 min
+          Prehistoric Legendary in ~8 min)
 - [x] Hatching is manual (decided; built 29 Nov 2026): when an egg's timer finishes, it waits, ready, in the pen;
       nothing hatches on its own. Its board says "Ready to open!"
     - [x] Open it in the pen (walk up to it and press Open), or from anywhere in the Growing Eggs menu (see UI/UX)
           (built 29 Nov 2026: the Open prompt shows only to the egg's owner, once it is ready)
-    - [ ] Hatch animation + rarity reveal when you open it (the egg bursts open and a message names the pet; no
-          reveal yet)
+    - [x] Hatch animation + rarity reveal when you open it, **where the egg lies, with no cutscene** (decided 6 Dec
+          2026: "Make it so hatching doesnt create any sort of cutscene, just when players open an egg either in their
+          eggs tab or in their plot, the egg shakes, cracks a couple times or however you can make it, and hatches
+          there in a good animation"; built, `HatchAnimationController`): everyone nearby sees the egg rock three times
+          on its bed, crack twice with chips and light in the pet's rarity colour leaking out, swell and burst (flying
+          blocks, flash, ground ring, sparkles; confetti and a light pillar for Legendary and rarer), and the pet
+          spring out, spinning and growing, land where the egg was under its name, rarity and weight, then join the
+          pen's pets. The "hatched!" message waits for it. The Hatch Animation setting turns it off (the egg just
+          bursts). The timings and which rarities get confetti are proposed. Replaces the hatch show of 5 Dec 2026 (a
+          cutscene on a stage of its own, `HatchShowController`), which is shelved. Opened from the Eggs tab,
+          nothing extra plays in the tab: the egg hatches in the pen only (decided 7 Dec 2026: "keep as is").
 - [ ] Skipping growth with Robux (decided): Skip on one growing egg (at the egg, or on its row in the Growing Eggs
       menu), or Grow All for every growing egg at once; skipped eggs become ready to open (see Monetization)
+    - [x] At the egg itself (decided 5 Dec 2026: "add the ability to skip egg timers on the egg itself while its
+          growing"; built, `HatchController`): a green SKIP button with the price under the egg's countdown board,
+          and a Skip Growth prompt at the egg, only for its owner and not during the tutorial (both proposed)
 - [ ] Getting home (decided): ride back up, or reset/die to respawn at your plot (~2 s)
     - [ ] Optional on-screen Reset shortcut, because Roblox's built-in reset is buried in the menu on mobile
 
@@ -994,16 +1144,165 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - [ ] Rebirth: on hold for now (decided); first candidate for a post-launch update
 
 ### Onboarding / FTUE
-- [ ] Guided first ride in the Forest on a slow tutorial egg (guaranteed claim) that teaches steering and stamina
+- [x] The tutorial (decided 3 Dec 2026: "Plan out a short tutorial for new players, it can be players spawning in their
+      own hub, and then a short playful explanation of how to jump on an egg, and where they would have to jump on a
+      starter egg themselves and catch it", then "Go on to hatching", then "Yes, build it"; built 4 Dec 2026; changed
+      the same day (decided): "Make new players start near the jump zone already, and make it so they cant see any
+      other eggs or players until the tutorial egg has been claimed, remove pip, keep the text bubbles but move them
+      somewhere or make it block less of the screen". The lines and numbers below are proposed; they are in
+      `Config/Tutorial.luau`). About two minutes, for brand-new players only. It replaces the earlier "guided first
+      ride on a slow tutorial egg" and "arrow to your plot -> place egg -> hatch -> starter pet" items:
+    - [x] No guide (decided 4 Dec 2026: Pip, the chick in a cracked shell, was taken out with its model, its hops and
+          its demo jump). The lines show in a small white bubble at the top right, just under the Skip button, that
+          grows only as tall as its words (decided: moved from the middle of the top of the screen, and made about
+          half as wide, so it blocks less; the top right confirmed by the owner, 4 Dec 2026: "Top right is fine");
+          they move on by themselves or with a tap
+    - [x] 1 Start at the runway (decided 4 Dec 2026): new players appear on the START ZONE facing the runway, not at
+          their plot (and appear there again if they respawn before the catch). The side tabs and the wallet stay
+          hidden until the end; only the stamina bar and a Skip button show (Skip asks "Sure? Tap again" first). The
+          walk from the pen along glowing footprints was taken out with it
+    - [x] Nothing else in sight before the catch (decided 4 Dec 2026): on the new player's screen only, other eggs are
+          not drawn, announced or landed on, and other players (and the pets they ride) are see-through, with their
+          name tags off and nothing to bump into; chat bubbles and Roblox's player list are put away too (proposed:
+          the chat window stays). Everything comes back the moment the egg is caught (or on Skip)
+    - [x] 2 How to jump: "Welcome! Eggs roll down this runway. Catch one and it's yours!"; "Don't step on the runway,
+          it's WAY too fast. SPLAT!"; "Run off the edge, then steer onto an egg with the A and D keys!" (or thumbstick,
+          or left stick); "You can float for 3 seconds. Make them count!"; "Your egg is waiting for you. GO!"
+    - [x] 3 Your starter egg: waits just past the START ZONE (30 studs past where the Forest's eggs land, in the middle
+          of the runway), rocking, with a glowing ring and a "YOURS!" sign over it. Only its player can get on it;
+          other players (not in the tutorial) see it but are not drawn to it (built that way, so every device shares
+          one list of eggs). A medium-sized Forest Common egg that starts rolling the moment they run off the edge, at
+          half a Common egg's speed (22 st/s). The wider jump pull was not needed: the egg waits in the middle and rolls
+          slowly, and the usual pull reaches it. A miss costs nothing: no splat, back on the START ZONE in a puff
+          ("Whoops! Eggs are slippery. Try again!"), the egg back where it waits
+    - [x] 4 Catching it: the claim meter and the stamina bar explained one at a time; obstacles still bump the egg but
+          can't throw the rider off; stamina stops at a quarter of Max Stamina instead of running out (the ride drains
+          more slowly when it has to); the gaps in the banks act like walls. "CAUGHT IT!" with confetti. (The rider's
+          air punch is not built)
+    - [x] 5 Home: jumping off brings a friendly puff (no splat) that puts them at their gate
+    - [x] 6 Growing it: "This pen is ALL yours! Pick your egg from the bar at the bottom." An arrow points at the egg in
+          the hotbar until they hold it, and a glowing spot in the middle of the pen shows where to put it down. It
+          grows in 10 s (as a typical Forest Common egg does since 4 Dec 2026; a Common took 30 s before) while the bubble
+          explains that rarer eggs take longer
+    - [x] 7 Hatching it: "It's ready! Walk up and press Open!" with an "OPEN ME!" sign over the egg. It bursts open as
+          every egg does, and "NEW PET!" and the pet's name come up big. No mutation on this one. (The egg's shake and
+          crack, the hatch reveal for every egg, are not built)
+    - [x] 8 Your first pet: it roams the pen as usual, and the side tabs and wallet (with the dollars counter) pop back
+          in with a bounce, all at once ("It lives in your pen and earns you dollars every second!"). Riding pets is
+          left for later
+    - [x] Rules: only players with no eggs or pets and nothing claimed get it (saves from before the tutorial count as
+          done if they have anything); Skip at any time. Leaving before the catch starts it over next time; leaving after
+          it picks up at planting, growing or hatching, so nobody gets two free eggs. An egg caught instead of the
+          starter egg leads them through just the same. It is done once the pet hatches. If the runway is closed, the
+          bubble says so ("The runway's closed for now. It opens again soon, wait right here!") and the starter egg
+          comes back when it opens. Magma Rain meteors and Titanic eggs leave a starter egg and its rider alone, and a
+          miss before the catch never offers a revive (retries are free). The admin panel's Me tab has Restart (which
+          puts you on the START ZONE) and Finish buttons for the tutorial
 - [ ] Practice duel against an NPC coach that teaches Perfect / Great / Good / Poor timing
-- [ ] Arrow to your plot -> place egg in your pen -> 30 s hatch -> open it -> starter pet -> teaches mounting and pet income
 - [ ] First runway closure explained with a quick popup ("Eggs hatch 30x faster right now!")
 - [ ] First time a player tries an egg above their stamina, a tip explains the requirement number
-- [ ] Tutorial unlocks HUD elements step by step; skippable for returning players
+- [ ] Tutorial unlocks HUD elements step by step; skippable for returning players (built in part with the tutorial,
+      4 Dec 2026: the side tabs and wallet hidden until the end, then all back at once; a Skip button throughout)
 
 ### Retention
-- [ ] Daily login streak rewards
-- [ ] Playtime gifts (5 / 10 / 20 / 30 min)
+- [x] Daily rewards (decided 5 Dec 2026: "create a daily reward system, 7 day loop"; built, Config/Rewards): one
+      reward a day, the day turning over at midnight UTC, opened from the gold calendar tile in the top right corner
+    - [x] The seven days (decided 7 Dec 2026: "change daily rewards to 5 min of 2x training, 10 min of income, 2x
+          luck for 5 min +1 revive, 2x training and money for 10 min, 2x hatch speed for 15 min, and lastly 7th day
+          reward should be 15min of income, 5min of 4x luck, 2 wheel spins"; then "make day 4 be +1 revive and +1
+          wheelspin"; built): day 1 x2 training for 5 minutes; day 2 10 minutes of income; day 3 x2 luck for 5
+          minutes; day 4 1 revive and 1 wheel spin; day 5 x2 training and x2
+          money for 10 minutes; day 6 x2 hatching speed for 15 minutes; day 7 15 minutes of income, x4 luck for 5
+          minutes and 2 Lucky Wheel spins. (Replaced the 5 Dec days: 5 min income, x2 luck, x2 money, training and
+          money, x4 luck, hatching, and a bigger chest.)
+    - [x] The x2 luck (day 3) and the revive (day 4) are two days (decided 7 Dec 2026, when the owner gave day 4 its
+          spin too)
+    - [ ] The days' names (proposed): 1 "Warm Up", 2 "Pocket Money", 3 "Lucky Day", 4 "Extra Life", 5 "Power Up",
+          6 "Quick Hatch", 7 "Treasure Chest"
+    - [ ] A missed day loses nothing (proposed): the next login gives the next day's reward; after day 7 it starts
+          again at day 1
+    - [x] Luck prizes boost the whole server, like the shop's luck (decided 5 Dec 2026: "Whole server"; built; eggs
+          on the runway are shared, so luck for one player only would change what everyone sees), with a message
+          saying who started it
+    - [ ] "Income" is minutes of what the player's pen earns a second when they claim it (proposed), at least $2 a
+          second, so a new player still gets something
+- [x] Playtime gifts (decided 5 Dec 2026: "gives rewards every 5 minutes up to an hour of playtime"; built): 12
+      gifts, one every 5 minutes of play, opened from the pink present tile in the top right corner
+    - [ ] They count play since the first login of the day (UTC), across servers, and start again on the first
+          session of a new day, never in the middle of one (proposed)
+    - [ ] The gifts (proposed): 5 min $ (2 minutes of income), 10 x2 training 5 min, 15 a revive, 20 $ (5 min),
+          25 x2 money 5 min, 30 a wheel spin, 35 x2 hatching 10 min, 40 $ (10 min), 45 x2 luck 5 min, 50 x2 money
+          10 min, 55 x2 training 10 min, 60 $ (15 min) and a wheel spin
+    - [x] Robux speeds them up (decided 5 Dec 2026); see Monetization
+- [x] The Lucky Wheel (decided 5 Dec 2026: "a daily free spin wheel. Player can use robux to get more spins"; built):
+      one free spin a day, opened from the violet wheel tile in the top right corner; more spins bought or won
+    - [x] Ten prizes (decided 7 Dec 2026: "change 10 min cash to 5 min cash, add 4x luck and 30 min cash, they should
+          be amongst the rarer rewards"; built; on 5 Dec the owner had cut the wheel to eight, "reduce the amount of
+          rewards in the wheel to 8", taking those two off). Chances (proposed, but the two new ones the rarest after
+          the egg, decided): $ 5 min of income 25%, x2 money 10 min 16.5%, x2 training 10 min 16.5%, x2 hatching 15
+          min 13.5%, x2 luck 10 min 10.5%, 2 revives 9%, +1 spin 4.5%, $ 30 min of income 2.5%, x4 luck 10 min 1.5%,
+          the Obsidian Drake's egg 0.5% (decided 5 Dec 2026: "It should be a .5% chance to pull from the wheel").
+          Every slice is drawn the same size and the panel lists every chance, as Roblox asks of paid random prizes
+    - [x] Ten slices are narrow, so each slice's words read along it (built, proposed), the two rare prizes in gold
+          (with a gold border and a twinkle in the prize list, which runs most likely first), and the Drake's egg wears
+          a DRAKE EGG tag
+    - [x] The Drake's egg shown in the wheel (decided 5 Dec 2026: "show the obsidian drake egg visual in the wheel";
+          built): the egg drawn in 3D in its own violet slice on a pale glow, upright as the wheel turns, the wheel
+          opening with it under the pointer; and turning on the jackpot card beside the wheel with its 0.5%
+    - [x] The Obsidian Drake (decided 5 Dec 2026, with three pictures of prowling, spiked, wingless drakes: "make the
+          pet obtainable from the wheel an obsidian drake, something like this, it should be dark, will be an
+          eternal"; built): an Eternal pet only the wheel gives, a dark drake of black volcanic glass with violet
+          cracks glowing through its hide, violet embers and a violet aura. It replaces the Jackpot Jackalope, which
+          was the wheel's pet for a few hours and is shelved (as a Secret)
+        - [x] Redrawn slimmer and more agile, its head unlike the Lava Dragon's (asked 5 Dec 2026: "the draks head
+              looks a little too similar to the current lava dragon, make it looks a bit different, maybe slimmer ...
+              its body could be a bit slimmer as well, should just look more agile overall"; built): a lean body with a
+              narrow waist on long legs, a long tail held up off the ground ending in a glass blade, thin blades
+              down its neck, back and tail, and a narrow arrowhead head (a pointed snout with a glass keel, a closed
+              mouth lined with violet light and two fangs, slanted slit eyes, two long straight horns lying back
+              along its neck). It walks rather than stomps. Asked to "Change it more", a third design was drawn the
+              same day (a cat-like sprinter on its toes, speed chevrons on its flanks, a short hornless head under
+              one tall glass crest), and turned down: "i much prefer the previous design, this one is way too sleek
+              and doesnt resemble a drake at all" (decided), so this one came back, until the fourth replaced it
+        - [x] A fourth design, more like the owner's first picture (asked 5 Dec 2026, with the picture of a spiky
+              wingless drake on the prowl: "if possible make one more iteration or change or new deisgn more akin
+              to the first pic i sent, after this last attempt ill decide on a final model"; built), chosen as the
+              Drake's final look after seeing all four side by side (decided 5 Dec 2026: "use the 4th, prowler
+              design, the others wont be needed"; the other three were not kept): a drake on the prowl,
+              high heavy shoulders, its head held low on a short thick neck, a long tail curling up to a point,
+              violet cracks, raised bands of armour, a ridge of great glass spines from brow to tail with smaller
+              ones down the sides of its neck, and a broad heavy-browed head with small glaring eyes, a crest of
+              spines, two ridged horns sweeping back and a shorter pair, and jaws open on white fangs and a violet
+              glow; front legs reaching forward on four-clawed hands
+    - [x] Its own egg, hatched as usual (decided: "It would have its own egg, and it would have to be hatched as
+          usual"; built): the wheel gives the Obsidian Drake Egg (black glass, violet cracks and eyes, a blade ridge,
+          swept-back horns, embers), which goes into the player's eggs to be put down in the pen and hatched like any
+          other, and hatches the Drake Normal or in a mutation like any egg
+    - [x] A random size (decided: "the size, would be random"; built): the egg's weight is rolled like a runway
+          egg's, and sets the Drake's size, income and riding cost
+    - [x] Magma (decided: "will have a chance to come out as magma only during the magma event ... when the magma
+          event is going on, it should have a 5% chance to come out as magma if pulled"; built): during Magma Rain,
+          5% of the Drake eggs the wheel gives are magma eggs, which hatch a Molten Drake; never at other times. The
+          pop-up says "Magma Obsidian Drake Egg"
+    - [x] The Drake's zone (decided 5 Dec 2026, asked whether its egg should count as the furthest zone the player
+          has reached or always the last: "Always Prehistoric"; built): its egg always counts as a Prehistoric egg, so
+          it grows, earns and rides like a Prehistoric Eternal whatever stage the player is at
+    - [ ] The Sell stall doesn't buy the Drake's egg, so it is never sold by mistake (proposed); everyone in the server
+          is told when someone wins one, in gold, or in orange for a magma one (proposed)
+- [x] The reward panels redrawn "much better and way cooler" (asked 5 Dec 2026; built): bright cards with thick dark
+      outlines, whatever waits to be claimed on a gold card that pulses over turning light rays, claimed ones green
+      under a big tick; a drawn treasure chest for day 7 and drawn presents for the gifts, with a bar filling over the
+      hour of play; a big bright wheel with blinking bulbs, a clicking pointer, a SPIN hub and gold rays behind it, a
+      jackpot card and a chip for each prize; a YOU GOT! pop-up over a dimmed screen and a burst of rays (the look
+      and layout proposed)
+    - [x] The Daily, Gifts and Spin tiles moved up into the top right corner, away from the middle (asked 5 Dec 2026:
+          "move the buttons already high up on the screen higher up and less near the middle"; built); the admin
+          button, which only admins see, moved under them
+- [x] Personal boosts (built with the rewards above): x2 money (multiplies the pen's income, on top of the x2 Dollars
+      pass and the Friend Boost), x2 training (each rep on the training stick, on top of its 2x bubbles) and x2
+      hatching (eggs in the pen grow twice as fast), shown as timers at the top left under the luck timer
+    - [ ] Winning one that is running adds its time; the strongest running one counts; they stop while the player is
+          offline and carry on when they come back; offline earnings don't count the money boost (proposed)
 - [ ] Daily quests (e.g., claim 5 eggs, win 2 duels, claim a Desert egg, hatch 2 Rares, get 3 Perfects in one duel)
 - [x] Offline earnings (decided; built): you get the dollars your pets would have earned in your first hour offline,
       and no dollars at all beyond that hour; a "Welcome back" summary shows what you got (eggs keep growing the whole
@@ -1021,19 +1320,31 @@ Roster, one pet per egg (edit freely; Robux-egg pets designed during the art pha
 - [ ] Global leaderboards (decided 21 Nov 2026, from the owner's reference: the same three boards, in the game's
       own design; built): every server's best players, on three boards in a row beside the start zone facing into
       the hub
+    - [x] Clear of the first zone's cliff (decided 2 Dec 2026: "the walls clip in the leaderboards"; built): the row
+          stands 25 studs into the hub instead of 9, in front of the cliff blocks that reach about 18 studs in where
+          the runway's mouth widens
     - [x] Top Stamina (Max Stamina), Top Collectors (different pets ever had, each variant counting: a Gold Fox and a
           Fox are two; selling a pet does not take it off the count; proposed reading of the reference's "variants"),
           Top Earners (dollars a second from the pen) (built)
-    - [x] The look (built): a stone plinth, a white rim between two banded pillars topped with glowing lamps in the
-          board's colour, and a big blocky egg on top bearing its emblem (a lightning bolt, a paw, a coin); the
-          screen drawn like the game's panels (glossy title band, indigo body, a row a player with their face, gold,
-          silver and bronze for the top three); 8 rows; under it, each player's own score and place ("#100+" past
-          the top 100)
+    - [x] The look (decided 2 Dec 2026: "make the leaderboards look much better"; the arcade style proposed;
+          built): an arcade hall of fame. A two-step stone plinth with a gold edge; a deep cabinet framed by a bezel in
+          the board's colour, gems at its corners and marquee bulbs all round it chasing two lit, one dim; a banded
+          pillar each side topped with a glowing lamp; a big blocky egg crest on top bearing its emblem (a lightning
+          bolt, a paw, a coin). The screen is drawn like the game's panels: a glossy title band with an EVERY SERVER
+          tag, column labels, a card a player with their face, glossy gold, silver and bronze for the top three, a
+          crown for the first, and dim numbered places where nobody is yet; 8 rows. Under it, each player's own line:
+          a YOU badge, their face, their score, and their place in a pill ("#100+" past the top 100). (Before: a stone
+          plinth, a white rim between two banded pillars, the same crest, plain rows)
     - [ ] "Top Egg Claimers", the first board, is shelved (kept in Config/Leaderboards); eggs stolen and rarest hatch
           boards still to come
 - [ ] Community-join reward; opt-in Roblox experience notifications ("Your Mythic egg is ready to open!")
 
 ### Server Events (decided 1 Dec 2026: the Titan Egg and Magma Rain; Egg Avalanche removed; Shiny Hour on hold)
+
+The Titan Egg event is called the **Titanic Egg** (decided 2 Dec 2026: "change the name of the titan egg event into
+titanic egg event", when the Robux egg became the Titan Egg; built: every name on screen, `CycleClock.EVENT_NAMES`,
+the warning, splashes, timer, the egg's TITANIC label, the knock-off and trample messages and the admin buttons; the
+code still calls it "Titan"). Below, "Titan Egg" and "Titan egg" mean this event and its egg.
 
 The owner, 1 Dec 2026: "Create the titanic egg event, and magma rain event. They would interchange every 30 minutes,
 would have an announcement on screen, perhaps a timer as well showing the next event starting." Numbers in
@@ -1044,9 +1355,12 @@ would have an announcement on screen, perhaps a timer as well showing the next e
       (Titan Egg on cycle 0 of every 12, Magma Rain on cycle 6, where the Egg Avalanche was); each lasts its one cycle
       (5 minutes: from sunrise until the runway closes) (built)
 - [x] On screen (built): a timer bottom right, just above the day and night clock, always counting down to the next
-      event ("MAGMA RAIN in 12:34"), or showing the one on in its colour with the time it has left ("TITAN EGG  Snow
-      3:12 left"); a line in the shiny announcements a minute before one begins (proposed); a big splash as it begins
+      event, or showing the one on in its colour with the time it has left; a line in the shiny announcements a minute before one begins (proposed); a big splash as it begins
       (TITAN EGG! / MAGMA RAIN!) and when the Titan egg is won (TITAN EGG WON!); a line when one ends
+    - [x] The timer restyled after the owner's reference (decided 2 Dec 2026: "a timer somewhere so players know when
+          next events starting or ending"; built): like the day and night clock, a band fading out to the left,
+          tinted the event's colour, with the event's picture, its name small ("MAGMA RAIN") and the time big ("in 6m
+          16s"); while one is on, "TITAN EGG • Snow" and "3m 12s left" on a stronger band
 - [x] The admin panel's Events section starts and stops each event (built). Both can be on at once, and several
       Titan eggs: each Start a Titan Egg lands one more (decided 1 Dec 2026: "Make it so in the admin panel i can
       activate both events at once ... Make it so i can create multiple titanic egg events at the same time"); the
@@ -1082,26 +1396,43 @@ would have an announcement on screen, perhaps a timer as well showing the next e
     - [x] Claimed, it goes into the inventory like any egg, and its pet hatches Titanic (the only eggs that can
           hatch Titanic-size pets, with the fuse machine: decided)
 - [x] Magma Rain (built): a volcanic atmosphere everywhere, the hub too (decided 1 Dec 2026: "turn the skies into a
-      dark volcanic atmosphere"; the hub as well), blended in over 3 seconds: the light dims a little and warms, a smoky
-      red-brown haze hangs in the distance, a touch of ember-red tint, ash and embers drift down
+      dark volcanic atmosphere"; the hub as well), blended in over 3 seconds: the light dims a little and warms, a
+      thick ember-red haze hangs in the distance, ash and embers drift down
+    - [x] Made "much cooler" (decided 2 Dec 2026: "make the meteor event look much cooler as well, from the actual
+          meteor, the landings, color of the sky"; the looks proposed; built):
+        - [x] The sky turns volcanic: near-black crimson overhead, glowing ember red towards the horizon, dark blocky
+              ash clouds drifting across it. Each device hangs a shell of glowing parts round its camera out past the
+              fog, which the fog paints its colour (Roblox's own sky cannot change colour by day, and an Atmosphere
+              would switch off the place's fog)
+        - [x] The marker: a scorched disc with a glowing rim and a ring of glowing blocks turning round it, filling
+              with orange, pulsing faster and closing in as the moment comes, embers rising from it
+        - [x] The meteor: a lumpy blocky rock 7 studs across, cracked with glowing magma, wrapped in a hot glow, with
+              a ribbon of fire and a trail of smoke that hangs in the sky
+        - [x] The landing: a blinding flash, a shockwave across the ground, a pillar of fire, embers and chunks of
+              rock flung out, and a crater of broken rock round a lava pool that cools from white-hot to black and
+              smokes, sinking away after 8 seconds; the camera shakes within 120 studs
     - [x] It stays day, and the map only a little darker (decided 1 Dec 2026, after the first play test: "magma rain
           makes the sky turn to night, it shouldnt, it also makes the map just a bit too dark, reduce that"; it had sunk
-          the sun to dusk). Roblox's sky only changes colour with the time of day (dusk turns to night at once), an
-          Atmosphere (which this place does not draw: checked in Studio) or pictures of a sky, so the sky stays blue
+          the sun to dusk). The sky stayed blue until 2 Dec 2026 (above)
     - [x] Small meteors rain down on the runway (decided), where players can see them (decided 1 Dec 2026, after the
           first play test: "i couldnt see any meteors falling or landing ... either i cant see them, or theyre too
-          infrequent"): each is aimed near a player picked at random, one near each player about every 2 seconds
-          (proposed), on the runway 30 to 320 studs in front of them (from the start of the runway for a player at the
-          hub): a quarter at the egg or pet they ride, nearly half at an egg nobody is riding there, the rest anywhere
-          there (proposed). With nobody in the game, at eggs anywhere
-    - [x] A small marker shows where each will land (decided): a dark red disc with a glowing rim, filling with glow
-          and lighting the ground round it over the 2.6 seconds before it lands (proposed), so a rider who sees it can
-          steer away; the meteor, 6 studs across, streaks in from high in the sky for its last 2.2 seconds, trailing
-          fire, and lands with a flash, a ring of fire, embers and a scorch mark
+          infrequent"): one near each player about every 2 seconds (proposed), 30 to 320 studs in front of them (from
+          the start of the runway for a player at the hub)
+    - [x] They land at random on the paths eggs roll (decided 2 Dec 2026: "have the meteors land randomly on the
+          paths eggs travel"; built): each is aimed at an egg picked at random, landing on its path up to 16 studs
+          ahead of or behind where it will be and 2 across (proposed). Three in four at an egg in front of a player
+          picked at random, the fourth at any egg on the runway (decided 2 Dec 2026: the "middle option" of near
+          players, anywhere, or both, so the rain falls all down the runway and magma eggs turn up in other zones too).
+          With nobody about, or no egg in front of them, any egg on the runway; with no egg on the runway, none falls.
+          (Before: a quarter at the egg or pet a player rode, nearly half at a riderless egg, the rest anywhere)
+    - [x] A small marker shows where each will land (decided), over the 2.6 seconds before it lands (proposed), so a
+          rider who sees it can steer away; the meteor streaks in from high in the sky for its last 2.2 seconds (their
+          looks: above)
     - [x] Meteors knock players off their eggs and pets (decided): a knocked-off rider tumbles into a leap (they can
           still land on another egg) and their egg rolls on; 9 studs' reach (proposed)
     - [x] An egg nobody is riding that a meteor hits may turn into a magma egg (decided: "the only way for an egg to
-          turn magma is one that is not being ridden"): a 30% chance (proposed). A magma egg is drawn jet black with its
+          turn magma is one that is not being ridden"): a 40% chance (decided 2 Dec 2026: first "increase mutation
+          chance to 50% after being hit", then "lower the chance to 40%"; it was 30%). A magma egg is drawn jet black with its
           pattern glowing and glowing cracks, labelled "Magma"; a lineup egg stays magma lap after lap; claimed, it
           is a magma egg in the inventory and the pen, and its pet hatches Molten (read as the game's Molten mutation)
     - [x] A magma egg needs no more stamina and sells for no more than the same egg without it (decided 1 Dec 2026)
@@ -1111,6 +1442,13 @@ would have an announcement on screen, perhaps a timer as well showing the next e
 ### Social
 - [ ] Egg duels + steal announcements (above)
 - [ ] Friends-in-server luck bonus
+    - [x] Built instead as a Friend Boost (decided 2 Dec 2026, from the owner's reference: "a friend boost line and a
+          button to invite friends"; built): "Friend Boost: 0%" at the bottom of the wallet, bottom left, with a green "+"
+          that opens Roblox's own invite window (`Services/FriendService`, `Logic/Friends`)
+        - [x] It raises what the pen earns (decided 2 Dec 2026: "Pen income", over luck or Max Stamina; built)
+            - [ ] Each Roblox friend in the same server adds +10% to it, up to +50% for five friends (proposed;
+                  `Tuning.FRIEND_BOOST_*`); offline earnings leave it out; both friends get a message when the other
+                  joins (proposed)
 - [ ] Trading: not planned (decided)
 
 ### Monetization
@@ -1124,7 +1462,7 @@ would have an announcement on screen, perhaps a timer as well showing the next e
           and prices should be the same as what you see here"; built): a card at the top of the shop's Featured
           section like the reference ("New!", "GOLEM EGG", "Limited Time!", "Ends in ...", a tile per golem with its
           chance, the rarest big and shown Molten, gift buttons) and its egg model (`Designs.GolemEgg`, mossy carved
-          stone with glowing amber runes and a golem face)
+          stone with glowing amber runes and a golem face). The rarest is no longer shown Molten (3 Dec 2026, below)
     - [x] Made "100x better" (decided 29 Nov 2026: "make the Golem egg and its shop UI 100x better"; built, the look
           proposed): the card a night scene (moon, stars, mountains, ruins, floating rune stones) with the egg turning
           on a glowing pedestal over turning rays (tap a golem to stand it there instead), a gold title with a light
@@ -1141,8 +1479,15 @@ would have an announcement on screen, perhaps a timer as well showing the next e
           Ruins Golem 14%, Lava Golem 8% (these four proposed), Clockwork Golem (Eternal) 5%, Fortress Golem (Divine)
           1%. Were 38, 24, 18, 11, 8 and 1% (29 Nov 2026)
     - [ ] Mutations (decided 29 Nov 2026: the rarest can roll "in magma mutation or any other mutation as well";
-          odds proposed): every golem rolls Molten 1%, Rainbow 1%, Diamond 4%, Gold 8%; the card shows the Fortress
-          Golem in Molten. "Magma" read as the game's Molten mutation
+          odds proposed): every golem rolls Molten 1%, Rainbow 1%, Diamond 4%, Gold 8%. "Magma" read as the game's
+          Molten mutation. The card showed the Fortress Golem in Molten until 3 Dec 2026
+    - [x] The Molten tile (decided 3 Dec 2026: "the fortress one has the molten look, it shouldnt be like that. The
+          molten mutation should have its own square next to the fortress golem, showing all the titans 1 by 1 with
+          the molten mutation. And it should still remain a 1% chance"; built): the Fortress Titan's tile shows it as
+          it is, and beside it a tile as big shows every titan in turn, Molten, each for 2.5 seconds (proposed), under
+          "★ MOLTEN ★" in a fiery frame with embers, the titan's name under it and "1%" (Molten's chance) in the
+          corner; tapping it stands that titan on the pedestal, Molten. The row of seven tiles is drawn a little
+          smaller (about 0.82) to fit the card
     - [ ] Bought eggs open at once into golems, without the pen (proposed: 50 eggs would fill the pen for hours), with
           a popup of what came out; golems count as zone 7 pets of their rarity for income, price and speed
           (proposed); refused before the prompt with no room under the 100-pet limit; an Eternal or Molten golem is
@@ -1151,6 +1496,9 @@ would have an announcement on screen, perhaps a timer as well showing the next e
           new purchases. Gifting (the gift buttons) is not built: they say "Gifting is coming soon!"
 - [ ] Game passes: VIP (tag + x1.5 dollars), x2 Dollars, +2 egg spots, Auto-Collect, Faster Hatch, Lucky (better Golden/Rainbow
       chance on hatches)
+    - [x] x2 Speed (decided 4 Dec 2026, 30 Robux; built): walk twice as fast, 64 studs a second instead of 32
+          (`Shop.PassesById.DoubleSpeed`, `Tuning.SPEED_PASS_MULTIPLIER`); needs its `gamePassId` from the Creator
+          Dashboard
 - [ ] Developer products: Next Pen Level (decided), Next Training Stick tier (decided; one product per tier), Skip
       Growth (below), Server Luck boost (helps everyone),
       Call the Titan (an extra Titan Egg for the server, limited frequency), dollar packs
@@ -1165,9 +1513,24 @@ would have an announcement on screen, perhaps a timer as well showing the next e
               owner's own prices: 54, 99, 139, 199, 279, 329, and 499 for the last, x512 to x1024. 1,637 Robux for
               all ten. Tripling all the way (up to 59,049) and then a 40% rise a step (up to 285) were tried first
               and dropped
+        - [x] A quick-buy always on screen (decided 2 Dec 2026, from the owner's reference "x2 Lasso Power ONLY 9";
+              built in `Ui/Hud`): a rainbow banner with a lightning bolt and "ONLY <Robux> 3" (the next step's
+              price) under it; one tap buys the next doubling. Gone once stamina is doubled all the way
+            - [x] On top of the wallet at the bottom left, above Max Stamina (decided 2 Dec 2026; it was at the top
+                  left first)
+            - [x] It names the multiplier the next purchase reaches: "x2 Stamina", then "x4 Stamina" once x2 is bought,
+                  up to "x1024 Stamina" (decided 2 Dec 2026: "If someone bought the 2x, they should see it as 4x")
+        - [x] The wallet (decided 2 Dec 2026: "This takes up too much space"): slimmer rows, the count of eggs held
+              taken out ("unlikely that its needed at all"), and the Friend Boost at the bottom; from the top: the
+              quick-buy, Max Stamina, dollars, Friend Boost
     - [x] Revives (decided; built): +1, +5 and +15 (see Riding & Claiming)
     - [x] Claim x3 on the Welcome Back popup: triples the offline earnings (decided 21 Nov 2026, from the owner's
           reference; built; see Retention)
+    - [x] Lucky Wheel spins and playtime gifts sooner (decided 5 Dec 2026: "use robux to get more spins, or to
+          accelerate the playtime rewards"; built; see Retention). Prices proposed: 1 spin 29 Robux, 5 for 119, 15
+          for 299; the next gift now 19 Robux, every gift now 99. Five developer products, `productId = 0` until made
+          on the Creator Dashboard (Studio grants them free). Spins are paid random prizes, so they are refused where
+          PolicyService reports those restricted
 - [x] Packs (decided 21 Nov 2026, from the owner's reference; built), at the top of the shop: one developer product
       each, a bundle at a big discount. Contents and prices proposed:
 
@@ -1187,7 +1550,8 @@ would have an announcement on screen, perhaps a timer as well showing the next e
     - [ ] Not built: the reference's gift button (buying a pack for someone else)
 - [x] Skip Growth (decided): Grow All finishes every growing egg; Skip finishes one egg (built 29 Nov 2026: one
       developer product per price step in `Shop.SkipGrowthSteps`, all `productId = 0` until the owner creates them;
-      free test purchases in Studio). Skip is on each growing egg's row in the Growing Eggs menu, not yet at the egg
+      free test purchases in Studio). Skip is on each growing egg's row in the Growing Eggs menu, and at the egg
+      itself since 5 Dec 2026 (its SKIP button and Skip Growth prompt)
     - [ ] Price scales with the time left, worked out automatically (decided): Grow All adds up the time left on
           every growing egg, Skip uses that one egg's time left; the button always shows the current price, and it
           keeps scaling past 24 hours (decided)
@@ -1215,6 +1579,11 @@ would have an announcement on screen, perhaps a timer as well showing the next e
       players"). Kept apart for touch devices and computers (proposed). On the player's own device: no shadows or
       bloom, fog 20% closer, thinner egg clouds, eggs vanish without fading, the Ocean's light still (all proposed,
       `Config/Performance.MODE`). A slow computer is told once that it exists (below 30 fps for 20 s, proposed)
+- [x] No lag opening the shop (owner, 4 Dec 2026: "whenever i open the shop i notice lag, especially on the titan
+      eggs page"; fixed): the Titan Egg card's stars no longer pile up a new animation every frame, its animations run
+      only while it is on screen, its Molten tile keeps the titans it has drawn, and its moving parts are built in
+      small scopes of their own so Fusion's checks no longer look through the whole HUD every frame (README, The
+      Titan Egg)
 - [ ] Premium player perk + Premium payouts
 - [ ] Nothing sold affects duels; they're decided by timing alone
 
@@ -1357,7 +1726,9 @@ would have an announcement on screen, perhaps a timer as well showing the next e
           gates; and the hub: its stations and the terraced cliffs round it)
 - [ ] Runway closure moment: horn, eggs without riders pop and vanish in a wave, eggs in pens glow and pulse during the 30x hatch
 - [ ] UI/UX: mobile-first, large touch targets; main HUD = dollars, stamina, inventory, growing eggs, shop, index, mount,
-      Reset shortcut, next-event timer (built 1 Dec 2026: Ui/EventBanner; the runway-closing timer was removed, decided)
+      Reset shortcut, next-event timer (built 1 Dec 2026: Ui/EventBanner; the runway-closing timer was removed, decided;
+      restyled 2 Dec 2026), the Friend Boost and the "x2 Stamina" quick-buy (built 2 Dec 2026), the Plot button at the
+      top (built 4 Dec 2026; see Plot & Pen)
     - [ ] The Eggs and Pets tabs show pictures (decided, built): an egg in a nest, and a paw print
     - [x] The HUD tabs look like the owner's two references (decided 30 Nov 2026, built in `Ui/IconButton` and
           `Ui/HudIcons`; this replaced the floating pictures over their names, earlier the same day, and the boxed
@@ -1405,6 +1776,12 @@ would have an announcement on screen, perhaps a timer as well showing the next e
         - [ ] The HUD button shows how many eggs are ready to open (proposed, built)
     - [ ] Riding HUD (only while riding): stamina bar, claim meter, obstacle warning markers; leap countdown while
           leaping
+    - [x] A green stamina ring out on the runway (decided 4 Dec 2026, from the owner's reference: "add a sort of
+          stamina tracker in the form of this green circle when on the runway"; built): a ring floating beside the
+          player, filling clockwise from the top with the stamina they have left, the amount on a green disk in its
+          middle; yellow then red when low, and it throbs while the egg being ridden will tire them out before it is
+          caught. Shown leaping, riding an egg or a pet down the runway; hidden at the hub (placement and colours
+          proposed; `Shared/StaminaRing`, `Controllers/StaminaRingController`)
     - [ ] Marker above every egg: its stamina requirement, green if you have enough and red if not;
           above ridden eggs: crossed swords = you can challenge, gold lock = Locked In (75%+)
     - [ ] Duel UI: both players shown wrestling on the egg; beat track at center screen; Perfect/Great/Good/Poor pop-ups;
@@ -1440,10 +1817,12 @@ would have an announcement on screen, perhaps a timer as well showing the next e
   are told the result; never prices, dollars or stamina; per-player rate limit
 - Closure hatch boost: at each closure the server adds 290 s of bonus progress (29 x 10 s) to every hatching egg of players
   in that server; stored on the egg, so hatch math stays timestamp-based
-- Egg motion (decided): down-runway position = EggMotion(serverTime - spawnTime), fixed by time; side-to-side position is
-  steered by the rider: the rider's client predicts it and sends updates ~10x/s, the server caps them at the rider's
-  Agility speed and replicates them; riderless eggs follow a path round the obstacles from where they were left,
-  worked out the same way on the server and every client (Shared/Obstacles); eggs never leave the ground except for
+- Egg motion (decided): down-runway position = EggMotion(serverTime - spawnTime), fixed by time; a ridden egg is
+  driven by its rider (since 4 Dec 2026): it rolls the way it faces as far as the clock says it rolls
+  (EggMotion.driveAt), the rider's client turns it and sends where it is, which way it faces and when ~10x/s, the
+  server caps each report at the distance it could have rolled since the last and replicates it; riderless eggs follow a path from where they were left, straight through the
+  obstacles since 2 Dec 2026 (kept off the banks), worked out the same way on the server and every client
+  (Shared/Obstacles); eggs never leave the ground except for
   the crack bounce, recorded as a timed event so every client plays the same one; clients only render eggs in zones
   near them
 - Riders on eggs: each client attaches rider characters to its own local copy of the egg (the server publishes who rides

@@ -26,6 +26,7 @@ local Shop = require(Shared.Config.Shop)
 local StickModels = require(Shared.StickModels)
 local Sticks = require(Shared.Config.Sticks)
 
+local RewardRules = require(script.Parent.Parent.Logic.Rewards)
 local Training = require(script.Parent.Parent.Logic.Training)
 local TrainingStand = require(script.Parent.Parent.Map.TrainingStand)
 
@@ -140,7 +141,7 @@ function TrainingService.RefreshStand(player: Player)
 		TrainingStand.setSign(stand, text)
 	end
 	-- What others' devices show over the rider's head for each rep.
-	stand:SetAttribute("RepGain", Training.gainPerRep(data))
+	stand:SetAttribute("RepGain", Training.gainPerRep(data, false, (RewardRules.boost(data, "Training", now()))))
 end
 
 ----------------------------------------------------------------------------------------------------------------
@@ -278,8 +279,10 @@ local function stepTrainer(player: Player, trainer: Trainer, time: number)
 
 	local result = Training.step(trainer.session, time)
 	if #result.reps > 0 then
+		-- A Training boost won as a reward (Config/Rewards) multiplies every rep.
+		local extra = RewardRules.boost(data, "Training", time)
 		for _, boosted in result.reps do
-			Net.TrainingRep:FireClient(player, Training.addRep(data, boosted), boosted)
+			Net.TrainingRep:FireClient(player, Training.addRep(data, boosted, extra), boosted)
 		end
 		RunwayService.RefreshMaxStamina(player)
 	end
@@ -308,7 +311,13 @@ end
 
 local function upgraded(player: Player, data): string
 	local tier = Sticks.tier(Training.levelOf(data))
+	local stand = PlotService.GetStand(player)
+	local before = if stand then stand:GetAttribute("Level") else nil
 	TrainingService.RefreshStand(player)
+	-- A better stick puts on a show on every device near it (UpgradeController).
+	if stand and typeof(before) == "number" and tier.level > before then
+		stand:SetAttribute("UpgradedAt", now())
+	end
 	local trainer = trainers[player]
 	if trainer then
 		-- The new roller is a different size: stand on top of it.

@@ -2,7 +2,8 @@
 --     Land           the plot's whole room, enough for the biggest pen: the hub's bright studded grass
 --     Pen            the pen at its current level (Map/PenModels): a sandy floor and that level's own kind of fence
 --                    and dressing, with a gate onto the plaza, and the checkered grass behind it
---     GatePost, Sign the posts of the gate and the owner's name over it, restyled for each level
+--     GatePost       the posts of the gate, restyled for each level (there is no name board over the gate: the
+--                    owner had it taken off, 5 Dec 2026)
 --     UpgradeButton  a big green button in front of the pen, beside the gate, that buys a bigger pen (a
 --                    ProximityPrompt), with its price above it
 --     Eggs           the eggs hatching in the pen, each on a little straw bed with a countdown board above it
@@ -14,11 +15,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local EggRig = require(Shared.EggRig)
+local EggSizes = require(Shared.EggSizes)
 local NumberFormat = require(Shared.NumberFormat)
 local PenLooks = require(Shared.Config.PenLooks)
 local PetWorth = require(Shared.PetWorth)
 local Plots = require(Shared.Plots)
-local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
 local Weight = require(Shared.Weight)
 
@@ -30,18 +31,13 @@ local PlotModels = {}
 
 -- Eggs in the pen are shown smaller than on the runway: a typical Common egg at this pen-friendly size, a lighter or
 -- heavier one (or a rarer one) smaller or bigger in step with how it rolls on the runway (Shared/EggSpec), never bigger
--- than Config/Weights.PEN_EGG_MAX_RADIUS so it fits on its bed.
-PlotModels.PEN_EGG = { radius = 2.2, halfLength = 2.9 }
+-- than Config/Weights.PEN_EGG_MAX_RADIUS so it fits on its bed. Worked out in Shared/EggSizes, which the client's
+-- see-through egg (EggToolController) shares.
+PlotModels.PEN_EGG = EggSizes.PEN_EGG
 
 -- The size an egg of this weight (and rarity) is drawn in the pen.
 function PlotModels.penEggSize(kg: number?, rarity: string?): { radius: number, halfLength: number }
-	local typical = Weight.eggRadius(Weight.Config.TYPICAL_KG)
-	local info = if rarity then Rarities.Info[rarity] else nil
-	local radius = math.min(
-		PlotModels.PEN_EGG.radius * Weight.eggRadius(Weight.clean(kg)) * (if info then info.size else 1) / typical,
-		Weight.Config.PEN_EGG_MAX_RADIUS
-	)
-	return { radius = radius, halfLength = radius * PlotModels.PEN_EGG.halfLength / PlotModels.PEN_EGG.radius }
+	return EggSizes.pen(kg, rarity)
 end
 local BED_SIZE = 7
 
@@ -79,29 +75,11 @@ local function textLabel(parent: Instance, name: string, text: string, size: UDi
 	return label
 end
 
-function PlotModels.signText(sign: BasePart, text: string)
-	for _, gui in sign:GetChildren() do
-		if gui:IsA("SurfaceGui") then
-			(gui:FindFirstChildOfClass("TextLabel") :: TextLabel).Text = text
-		end
-	end
-end
-
-local function addSignGui(sign: BasePart, face: Enum.NormalId)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 24
-	gui.LightInfluence = 0
-	gui.Parent = sign
-	textLabel(gui, "Text", "Free plot", UDim2.fromScale(1, 1), UDim2.new())
-end
-
 -- A world CFrame on the ground at a point of a plot, turned with the plot: its X axis points inward (from the gate
 -- into the pen) and its Z axis runs along the fence, so part sizes can be given as (inward, height, along).
 local function ground(index: number, inward: number, along: number, height: number?): CFrame
 	local x, z = Plots.point(index, inward, along)
-	return CFrame.new(x, Runway.BASE_Y + 0.4 + (height or 0), z) * CFrame.Angles(0, Plots.yaw(index), 0)
+	return CFrame.new(x, Runway.HUB_Y + 0.4 + (height or 0), z) * CFrame.Angles(0, Plots.yaw(index), 0)
 end
 
 ----------------------------------------------------------------------------------------------------------------
@@ -201,6 +179,7 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 	model.Name = "Egg_" .. entry.uid
 	model:SetAttribute("Uid", entry.uid)
 	model:SetAttribute("EggKind", entry.kind)
+	model:SetAttribute("Zone", entry.zone)
 	model:SetAttribute("Rarity", entry.rarity)
 	model:SetAttribute("Kg", Weight.clean(entry.kg))
 	model:SetAttribute("PlacedAt", entry.placedAt)
@@ -281,6 +260,19 @@ function PlotModels.buildEgg(parent: Instance, index: number, entry): Model
 	open.MaxActivationDistance = 14
 	open.RequiresLineOfSight = false
 	open.Parent = bed
+
+	-- Skip Growth, while the egg grows (decided 5 Dec 2026: skip it at the egg itself). Off here: the owner's device
+	-- shows it on their own growing eggs with the price, and asks the shop when it is used (HatchController); the
+	-- server works the price out again (ShopService).
+	local skip = Instance.new("ProximityPrompt")
+	skip.Name = "Skip"
+	skip.ActionText = "Skip Growth"
+	skip.ObjectText = "Egg"
+	skip.HoldDuration = 0
+	skip.MaxActivationDistance = 14
+	skip.RequiresLineOfSight = false
+	skip.Enabled = false
+	skip.Parent = bed
 	return model
 end
 
@@ -307,7 +299,7 @@ function PlotModels.buildPlot(parent: Instance, index: number): Model
 	land.TopSurface = Enum.SurfaceType.Studs
 	model.PrimaryPart = land
 
-	-- The owner's name over the gate (each pen level restyles the posts and the board, and may dress them up).
+	-- The gate posts (each pen level restyles them, and may dress them up).
 	for _, along in { -1, 1 } do
 		local post = newPart(
 			model,
@@ -318,16 +310,6 @@ function PlotModels.buildPlot(parent: Instance, index: number): Model
 		)
 		post.Material = Enum.Material.Wood
 	end
-	local sign = newPart(
-		model,
-		"Sign",
-		Vector3.new(0.6, 4, Plots.GATE_HALF_WIDTH * 2 + 6),
-		ground(index, 0, 0, 11.6),
-		Color3.fromRGB(96, 66, 40)
-	)
-	sign.Material = Enum.Material.WoodPlanks
-	addSignGui(sign, Enum.NormalId.Left)
-	addSignGui(sign, Enum.NormalId.Right)
 	PlotModels.sizePen(model, index, 1)
 
 	buildButton(model, index)

@@ -12,9 +12,11 @@
 --     Sign       a signboard at the stand's front corner: what the next tier is, what it gives, and what it costs, with
 --                an "Upgrade" prompt that opens the upgrade panel on the owner's device
 --
--- Attributes on the stand: Level (the tier shown), Rider (the UserId of the player rolling on it, 0 for nobody), and
--- BoostUntil (server time a 2x boost ends). Clients read them to spin the roller and play its effects
--- (TrainingController). The server builds the stands (PlotService) and TrainingService keeps them up to date.
+-- Attributes on the stand: Level (the tier shown), Rider (the UserId of the player rolling on it, 0 for nobody),
+-- BoostUntil (server time a 2x boost ends), and UpgradedAt (server time its owner last upgraded it: TrainingService
+-- sets it, and every device near it puts on a show, UpgradeController). Clients read them to spin the roller and play
+-- its effects (TrainingController). The server builds the stands (PlotService) and TrainingService keeps them up to
+-- date.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

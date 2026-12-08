@@ -13,6 +13,7 @@
 local Designs = require(script.Designs)
 local GolemEgg = require(script.Parent.Config.GolemEgg)
 local Rarities = require(script.Parent.Config.Rarities)
+local Rewards = require(script.Parent.Config.Rewards)
 local Zones = require(script.Parent.Config.Zones)
 
 export type Color = { number }
@@ -486,10 +487,11 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Public
 
--- Which egg each pet hatches from: kind -> { zone, rarity }. The Golem Egg's pets are zone 0; a pet in a zone's egg
--- counts as that zone's, even if the Golem Egg lists it too.
+-- Which egg each pet hatches from: kind -> { zone, rarity }. The Golem Egg's pets and the Lucky Wheel's pet
+-- (Config/Rewards) are zone 0; a pet in a zone's egg counts as that zone's, even if the Golem Egg lists it too.
 local function hatchPlaces(): { [string]: { zone: number, rarity: string } }
 	local map = {}
+	map[Rewards.WHEEL_PET.kind] = { zone = 0, rarity = Rewards.WHEEL_PET.rarity }
 	for _, entry in GolemEgg.pets do
 		map[entry.pet] = { zone = 0, rarity = entry.rarity }
 	end
@@ -641,7 +643,8 @@ function PetModels.extent(box: Box): ({ number }, { number })
 	return low, high
 end
 
--- Every pet that has a model, in the order their eggs appear in the zones, then the Golem Egg's.
+-- Every pet that has a model, in the order their eggs appear in the zones, then the Golem Egg's, then the Lucky
+-- Wheel's.
 function PetModels.all(): { string }
 	local list = {}
 	for _, zone in Zones.List do
@@ -655,6 +658,10 @@ function PetModels.all(): { string }
 		if Designs[entry.pet] and not table.find(list, entry.pet) then
 			table.insert(list, entry.pet)
 		end
+	end
+	-- Last, the Lucky Wheel's pet (Config/Rewards).
+	if Designs[Rewards.WHEEL_PET.kind] and not table.find(list, Rewards.WHEEL_PET.kind) then
+		table.insert(list, Rewards.WHEEL_PET.kind)
 	end
 	return list
 end
@@ -697,8 +704,12 @@ function PetModels.describe(kind: string): { name: string }?
 	return { name = design.name }
 end
 
--- The pet that hatches from an egg (its design name), or nil.
+-- The pet that hatches from an egg (its design name), or nil. The Lucky Wheel's pet has an egg of its own
+-- (Config/Rewards.WHEEL_PET).
 function PetModels.fromEgg(eggKind: string): string?
+	if eggKind == Rewards.WHEEL_PET.egg then
+		return Rewards.WHEEL_PET.kind
+	end
 	for _, zone in Zones.List do
 		for _, entry in zone.eggs do
 			if entry.egg == eggKind then

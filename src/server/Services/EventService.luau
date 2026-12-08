@@ -151,12 +151,12 @@ function EventService.StartEvent(event: string, zoneId: number?): (boolean, stri
 			if not already then
 				setOn("Titan", false)
 			end
-			return false, "No zone has eggs for a Titan egg."
+			return false, "No zone has eggs for a Titanic egg."
 		end
 		local count = #RunwayService.GetTitans()
-		local more = if count > 1 then ` ({count} Titan eggs on now)` else ""
+		local more = if count > 1 then ` ({count} Titanic eggs on now)` else ""
 		return true,
-			`A Titan egg landed in the {Zones.List[zone].name}{more}. Each is on until claimed or the runway closes.`
+			`A Titanic egg landed in the {Zones.List[zone].name}{more}. Each is on until claimed or the runway closes.`
 	end
 	if on.MagmaRain then
 		return false, "Magma Rain is already on."

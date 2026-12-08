@@ -1,7 +1,8 @@
 -- 3D pictures of pets and eggs for the panels' cards (the Sell stall, the fuse machine, the Index, the Golem Egg's shop
 -- card): a ViewportFrame each, whose model is built only once the card is on screen (in its scrolling list's window,
--- with its panel open), a couple a frame, so a long list never stalls the game. A model is kept once built, and built
--- again only when the card shows something else.
+-- with its panel open), a few milliseconds' worth a frame, so a long list never stalls the game. A model is kept once
+-- built, and built again only when the card shows something else. A picture that takes turns showing a few things
+-- (the Titan Egg card's Molten tile and pedestal) can keep the last few it drew (`Keep`) and show them again at once.
 --
 -- Pets are seen three-quarters on from the front, eggs standing up. A pet not found yet in the Index is drawn as a
 -- dark silhouette (`Locked`).
@@ -17,8 +18,9 @@ local UiState = require(script.Parent.UiState)
 local Fusion = UiState.Fusion
 local Children = Fusion.Children
 
--- Models built a frame at most, and how often the cards on screen are looked for (seconds).
-local BUILDS_PER_FRAME = 2
+-- Models are built until this many seconds have gone in a frame (at least one is built), and how often the cards on
+-- screen are looked for (seconds). A big titan takes 5-20 ms to build: two in one frame was a stutter (4 Dec 2026).
+local BUILD_BUDGET = 0.006
 local CHECK_EVERY = 0.12
 -- How far outside a scrolling list's window a card may be and still count as on screen (pixels): a little ahead, so a
 -- picture is there as it scrolls in.
@@ -59,7 +61,14 @@ type Job = {
 	height: number,
 	-- Whether it was on screen when last looked (turning only happens then).
 	seen: boolean,
+	-- How many models it drew before, besides the one it shows, it keeps to show again (`Keep`), and those models with
+	-- their camera fits, by what they show (`want`), oldest first in `keptOrder`.
+	keep: number,
+	kept: { [string]: Kept },
+	keptOrder: { string },
 }
+
+type Kept = { model: Model, focus: Vector3?, distance: number, height: number, cframe: CFrame }
 
 local jobs: { [ViewportFrame]: Job } = {}
 local started = false
@@ -213,19 +222,69 @@ local function turn(job: Job, now: number)
 	job.camera.CFrame = CFrame.lookAt(target + view * job.distance, target)
 end
 
-local function build(job: Job)
-	if job.model then
-		job.model:Destroy()
-		job.model = nil
+-- Takes the model it shows now out of the picture: kept to show again later if it keeps any (the oldest kept one goes
+-- when there are too many), otherwise destroyed.
+local function putAside(job: Job)
+	local model = job.model
+	if model == nil then
+		return
 	end
+	job.model = nil
+	if job.keep <= 0 or job.kept[job.shown] ~= nil then
+		model:Destroy()
+		return
+	end
+	model.Parent = nil
+	job.kept[job.shown] = {
+		model = model,
+		focus = job.focus,
+		distance = job.distance,
+		height = job.height,
+		cframe = job.camera.CFrame,
+	}
+	table.insert(job.keptOrder, job.shown)
+	while #job.keptOrder > job.keep do
+		local oldest = table.remove(job.keptOrder, 1) :: string
+		local entry = job.kept[oldest]
+		job.kept[oldest] = nil
+		if entry then
+			entry.model:Destroy()
+		end
+	end
+end
+
+-- Shows the model it kept for what it should show now, if it kept one. Returns whether it did.
+local function takeBack(job: Job): boolean
+	local entry = job.kept[job.want]
+	if entry == nil then
+		return false
+	end
+	job.kept[job.want] = nil
+	local index = table.find(job.keptOrder, job.want)
+	if index then
+		table.remove(job.keptOrder, index)
+	end
+	entry.model.Parent = job.viewport
+	job.model = entry.model
+	job.focus, job.distance, job.height = entry.focus, entry.distance, entry.height
+	job.camera.CFrame = entry.cframe
+	return true
+end
+
+local function build(job: Job)
+	putAside(job)
 	job.shown = job.want
+	if takeBack(job) then
+		return
+	end
 	local kind = job.kind
 	if kind == nil or kind == "" then
 		return
 	end
 	local model: Model? = nil
 	if job.egg then
-		local ok, built = pcall(EggRig.build, kind, EGG_SPEC)
+		-- A magma egg (Magma Rain) is drawn as one.
+		local ok, built = pcall(EggRig.build, kind, EGG_SPEC, if job.variant == "Molten" then "Molten" else nil)
 		if ok and built then
 			model = built
 			built:PivotTo(CFrame.Angles(0, 0, math.pi / 2))
@@ -263,6 +322,7 @@ local function step(deltaTime: number)
 	end
 	sinceCheck = 0
 	local built = 0
+	local buildStart = os.clock()
 	for viewport, job in jobs do
 		if viewport.Parent == nil then
 			continue
@@ -273,7 +333,7 @@ local function step(deltaTime: number)
 		end
 		local ok, visible = pcall(onScreen, viewport)
 		job.seen = ok and visible == true
-		if wanted and job.seen and built < BUILDS_PER_FRAME then
+		if wanted and job.seen and (built == 0 or os.clock() - buildStart < BUILD_BUDGET) then
 			built += 1
 			local done, problem = pcall(build, job)
 			if not done then
@@ -298,8 +358,10 @@ local EGG_LIGHT = Vector3.new(-0.6, -1.4, -0.9)
 
 -- A 3D picture. props: Name, Size, Position, AnchorPoint, ZIndex, LayoutOrder, Visible, Rotation, and what it shows
 -- (each a value or Fusion state): Kind (a pet or egg design name, or nil for nothing), Variant (a pet's mutation), Egg
--- (true for an egg), Locked (a silhouette), Saddle (a plain true: Kind is a zone saddle's id, Config/Saddles), Zoom (1 fills the frame; more is closer). Plain values: Spin (radians a
--- second it turns round, 0 for still), Bob (how far it floats up and down, a share of its height).
+-- (true for an egg), Locked (a silhouette), Saddle (a plain true: Kind is a zone saddle's id, Config/Saddles), Zoom
+-- (1 fills the frame; more is closer). Plain values: Spin (radians a second it turns round, 0 for still), Bob (how far
+-- it floats up and down, a share of its height), Keep (how many models it drew before it keeps, to show again at
+-- once; 0, the default, for none).
 function PetPictures.view(scope, props)
 	local camera = scope:New("Camera")({ FieldOfView = FIELD_OF_VIEW })
 	local isEgg = scope:Computed(function(use)
@@ -343,6 +405,9 @@ function PetPictures.view(scope, props)
 		distance = 0,
 		height = 0,
 		seen = false,
+		keep = props.Keep or 0,
+		kept = {},
+		keptOrder = {},
 	}
 	local wanted = scope:Computed(function(use)
 		return {
@@ -367,10 +432,19 @@ function PetPictures.view(scope, props)
 	jobs[viewport] = job
 	table.insert(scope, function()
 		jobs[viewport] = nil
+		for _, entry in job.kept do
+			entry.model:Destroy()
+		end
+		table.clear(job.kept)
+		table.clear(job.keptOrder)
 	end)
 	start()
 	return viewport
 end
+
+-- Whether a GUI object can be seen now: it has a size, it and every frame round it are visible, it is inside the window
+-- of any scrolling list it is in, and it is under an enabled ScreenGui (needs the layout engine: not in the tests).
+PetPictures.onScreen = onScreen
 
 -- Whether a picture has its model yet (for tests and the preview pages).
 function PetPictures.isDrawn(viewport: ViewportFrame): boolean

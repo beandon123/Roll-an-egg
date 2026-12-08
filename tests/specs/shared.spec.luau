@@ -13,6 +13,7 @@ return function(harness)
 	local RiderPose = harness.load("src/shared/RiderPose")
 	local Runway = harness.load("src/shared/Runway")
 	local StaminaMath = harness.load("src/shared/StaminaMath")
+	local StaminaRing = harness.load("src/shared/StaminaRing")
 	local ZoneMoods = harness.load("src/shared/ZoneMoods")
 
 	describe("CycleClock", function()
@@ -234,11 +235,32 @@ return function(harness)
 	end)
 
 	describe("Runway", function()
-		it("is level and wide all the way from the hub to the end", function()
-			expect.equal(Runway.surfaceY(-50), Runway.BASE_Y)
-			expect.equal(Runway.surfaceY(0), Runway.BASE_Y)
+		it("is level all the way to the end past the short ramp at its start, below the raised hub", function()
+			expect.equal(Runway.surfaceY(Runway.RAMP_LENGTH), Runway.BASE_Y)
 			expect.equal(Runway.surfaceY(1800), Runway.BASE_Y)
 			expect.equal(Runway.surfaceY(Runway.LENGTH), Runway.BASE_Y)
+			-- The hub stands higher, flat right to its front edge (z = 0), and the runway begins with a short ramp down
+			-- from it where the first zone's eggs roll down (decided 4 Dec 2026, from the owner's references).
+			expect.truthy(Runway.HUB_Y > Runway.BASE_Y, "the hub is raised")
+			expect.truthy(Runway.RAMP_LENGTH <= 30, "a short ramp")
+			expect.truthy(Runway.HUB_RISE / Runway.RAMP_LENGTH <= 0.4, "a slope, not a cliff")
+			expect.equal(Runway.surfaceY(0), Runway.HUB_Y)
+			expect.equal(Runway.surfaceY(-10), Runway.HUB_Y)
+			expect.equal(Runway.surfaceY(-Runway.HUB_LENGTH / 2), Runway.HUB_Y)
+			expect.near(Runway.surfaceY(Runway.RAMP_LENGTH / 2), (Runway.BASE_Y + Runway.HUB_Y) / 2)
+			expect.truthy(Runway.surfaceY(5) > Runway.surfaceY(10), "downhill along the runway")
+			-- The ramp is as wide as the start of the runway, and part of it.
+			expect.truthy(Runway.onRamp(0, 0))
+			expect.truthy(Runway.onRamp(Runway.START_WIDTH / 2 - 1, Runway.RAMP_LENGTH - 1))
+			expect.falsy(Runway.onRamp(Runway.START_WIDTH / 2 + 1, 10), "beside it")
+			expect.falsy(Runway.onRamp(0, Runway.RAMP_LENGTH + 1), "past its foot")
+			expect.falsy(Runway.onRamp(0, -1), "on the hub")
+			-- The ground: the hub, all at one height, everywhere behind the runway.
+			expect.equal(Runway.groundY(0, -5), Runway.HUB_Y)
+			expect.equal(Runway.groundY(Runway.START_WIDTH / 2 + 10, -5), Runway.HUB_Y)
+			expect.equal(Runway.groundY(100, -200), Runway.HUB_Y)
+			expect.near(Runway.groundY(0, 10), Runway.surfaceY(10))
+			expect.equal(Runway.groundY(0, 100), Runway.BASE_Y)
 		end)
 
 		it("gets wider zone by zone, then keeps the last zone's width through its endless repeats", function()
@@ -388,6 +410,70 @@ return function(harness)
 			expect.near(EggMotion.rollAngle(2 * math.pi * 3, 3), 2 * math.pi)
 		end)
 
+		it("carries a ridden egg on the way it faces, as far as it rolls (decided 4 Dec 2026)", function()
+			local Tuning = harness.load("src/shared/Config/Tuning")
+			local drive = { z = 100, lateral = 5, heading = 0, time = 10 }
+			-- Straight down the runway: just like an egg nobody rides.
+			local z, lateral = EggMotion.driveAt(drive, 0, 20, 12)
+			expect.near(z, 140)
+			expect.near(lateral, 5)
+			-- Turned a quarter, towards +lateral: across the runway.
+			drive.heading = math.pi / 2
+			z, lateral = EggMotion.driveAt(drive, 0, 20, 12)
+			expect.near(z, 100, 1e-9)
+			expect.near(lateral, 45)
+			-- Turned right round: back up toward the hub, still rolling forward.
+			drive.heading = math.pi
+			z, lateral = EggMotion.driveAt(drive, 0, 20, 12)
+			expect.near(z, 60)
+			expect.near(lateral, 5, 1e-9)
+			-- Slowed by an obstacle, it covers less ground.
+			local slow = EggMotion.addSlow(nil, 10, 2)
+			z = EggMotion.driveAt({ z = 100, lateral = 0, heading = 0, time = 10 }, 0, 20, 12, slow)
+			expect.near(z, 100 + 20 * 2 * Tuning.SLOW_FACTOR)
+		end)
+
+		it("turns a ridden egg toward where its rider steers, the shorter way round, a little at a time", function()
+			expect.near(EggMotion.turnToward(0, 1, 0.25), 0.25)
+			expect.near(EggMotion.turnToward(0, -1, 0.25), -0.25)
+			expect.near(EggMotion.turnToward(0, 0.1, 0.25), 0.1)
+			-- From just short of pi round to just past -pi is the short way, across the back.
+			expect.near(EggMotion.turnToward(3, -3, 0.1), 3.1)
+			expect.near(EggMotion.turnToward(3, -3, 0.5), -3)
+			expect.near(EggMotion.wrapAngle(2 * math.pi + 0.5), 0.5)
+			expect.near(EggMotion.wrapAngle(-2 * math.pi - 0.5), -0.5)
+		end)
+
+		it("bounces a ridden egg off the start of the runway and off its sides", function()
+			-- Rolling back into the foot of the ramp, it turns to roll away from it, keeping its drift across.
+			expect.near(EggMotion.bounceOffStart(math.pi), 0, 1e-9)
+			expect.near(EggMotion.bounceOffStart(math.pi * 0.75), math.pi * 0.25)
+			expect.near(EggMotion.bounceOffStart(0.3), 0.3)
+			-- Into the +lateral side it is mirrored away from it; heading away already, it is left alone.
+			expect.near(EggMotion.bounceOffSide(0.5, 1), -0.5)
+			expect.near(EggMotion.bounceOffSide(-0.5, 1), -0.5)
+			expect.near(EggMotion.bounceOffSide(-0.5, -1), 0.5)
+			expect.near(EggMotion.bounceOffSide(math.pi * 0.75, 1), -math.pi * 0.75)
+		end)
+
+		it("lets an egg its rider left roll on from where it was, without a jump", function()
+			local startZ = EggMotion.startZFrom(250, 0, 20, 10)
+			expect.near(EggMotion.zAt(0, startZ, 20, 10), 250)
+			expect.near(EggMotion.zAt(0, startZ, 20, 11), 270)
+		end)
+
+		it("reaches further along the runway, and less far across it, when turned across it", function()
+			local across, along = EggMotion.footprint(6, 3, 0)
+			expect.near(across, 6)
+			expect.near(along, 3)
+			across, along = EggMotion.footprint(6, 3, math.pi / 2)
+			expect.near(across, 3, 1e-9)
+			expect.near(along, 6, 1e-9)
+			across, along = EggMotion.footprint(6, 3, math.pi)
+			expect.near(across, 6)
+			expect.near(along, 3)
+		end)
+
 		it("flickers an egg for its last few seconds before it disappears, faster and faster", function()
 			local Tuning = harness.load("src/shared/Config/Tuning")
 			local window = Tuning.EGG_FLICKER_TIME
@@ -499,6 +585,40 @@ return function(harness)
 			expect.near(hz, way[2][2], 1e-6)
 			expect.near(dirX, frame.inX, 1e-6)
 			expect.near(dirZ, frame.inZ, 1e-6)
+		end)
+	end)
+
+	describe("StaminaRing", function()
+		it("fills clockwise from the top: the right half first, then the left", function()
+			local right, left = StaminaRing.rotations(0)
+			expect.equal(right, 0)
+			expect.equal(left, 180)
+			right, left = StaminaRing.rotations(0.25)
+			expect.near(right, 90)
+			expect.equal(left, 180)
+			right, left = StaminaRing.rotations(0.5)
+			expect.near(right, 180)
+			expect.near(left, 180)
+			right, left = StaminaRing.rotations(0.75)
+			expect.near(right, 180)
+			expect.near(left, 270)
+			right, left = StaminaRing.rotations(1)
+			expect.near(right, 180)
+			expect.near(left, 360)
+			-- Out of range, or not a number: an empty or a full ring.
+			expect.equal((StaminaRing.rotations(-2)), 0)
+			expect.equal(select(2, StaminaRing.rotations(5)), 360)
+			expect.equal((StaminaRing.rotations(0 / 0)), 0)
+		end)
+
+		it("is green, turning yellow and then red as stamina runs low", function()
+			local r, g, b = StaminaRing.color(1)
+			expect.truthy(g > r and g > b, "green when full")
+			expect.equal(select(2, StaminaRing.color(StaminaRing.LOW)), g, "still green")
+			local yellowR, yellowG, yellowB = StaminaRing.color(StaminaRing.LOW / 2)
+			expect.truthy(yellowR > 200 and yellowG > 180 and yellowB < 100, "yellow on the way down")
+			local redR, redG = StaminaRing.color(0)
+			expect.truthy(redR > 200 and redG < 100, "red when empty")
 		end)
 	end)
 
@@ -1050,6 +1170,24 @@ return function(harness)
 			-- An egg picked last frame that has gone (or is out of range) is dropped.
 			expect.equal(JumpAim.pick(here, { left }, 2, 14, 3, 3), 1)
 			expect.equal(JumpAim.pick(here, { left, egg(2, 40, 100) }, 2, 14, 3, 3), 1)
+		end)
+
+		it("catches a jumper passing close by an egg, ahead of one they would only come down on later", function()
+			-- Rising high over the runway, beside an egg rolling with them; coming down 57 studs on (after 2.84 s), right
+			-- on another egg standing there.
+			local rising = jumper(8, 30, 100, 0, 10, 20, 10)
+			local beside = egg(1, 0, 100, 20)
+			local later = egg(2, 8, 157, 0)
+			local reach = { range = 10, height = 20 }
+			expect.equal(JumpAim.pick(rising, { beside, later }, nil, 14, 3, 6), 2, "by where they come down")
+			expect.equal(JumpAim.pick(rising, { beside, later }, nil, 14, 3, 6, reach), 1, "the egg they pass")
+			-- And it keeps it, even when the other is where they would come down.
+			expect.equal(JumpAim.pick(rising, { beside, later }, 1, 14, 3, 6, reach), 1)
+			-- Of two eggs within reach, the nearer; out of reach, by where they come down, as before.
+			local nearer = egg(3, 12, 100, 20)
+			expect.equal(JumpAim.pick(rising, { beside, nearer, later }, nil, 14, 3, 6, reach), 3)
+			local far = jumper(40, 30, 100, 0, 10, 20, 10)
+			expect.equal(JumpAim.pick(far, { beside, later }, nil, 14, 3, 6, reach), nil)
 		end)
 
 		it("takes hold of a jumper close to the egg, not far off, far above it, or below its middle", function()

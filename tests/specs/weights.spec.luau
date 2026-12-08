@@ -136,12 +136,20 @@ return function(harness)
 					EGG_STAMINA = Weights.EGG_STAMINA,
 					PET_INCOME = Weights.PET_INCOME,
 					PET_RIDE_COST = Weights.PET_RIDE_COST,
+					HATCH_TIME = Weights.HATCH_TIME,
 				}
 			do
 				expect.near(Weight.slide(points, Weights.TYPICAL_KG), 1, 1e-9, name)
 			end
 			for _, points in
-				{ Weights.EGG_RADIUS, Weights.EGG_STAMINA, Weights.PET_INCOME, Weights.PET_RIDE_COST, Weights.PET_BULK }
+				{
+					Weights.EGG_RADIUS,
+					Weights.EGG_STAMINA,
+					Weights.PET_INCOME,
+					Weights.PET_RIDE_COST,
+					Weights.PET_BULK,
+					Weights.HATCH_TIME,
+				}
 			do
 				local last = -math.huge
 				for step = 0, 200 do
@@ -244,16 +252,25 @@ return function(harness)
 			expect.truthy(Weight.tramples(5_000_000))
 			expect.falsy(EggSpec.get(1, "Common", 1_000_000).tramples)
 			expect.truthy(EggSpec.get(1, "Common", 20_000_000).tramples)
-			-- Where an ordinary egg swerves round a row of obstacles, a trampling one carries straight on.
+			-- Under the rule from before 2 Dec 2026 (eggs without a rider steer round obstacles: now they roll straight
+			-- through, Config/Obstacles.RIDERLESS_PASS_THROUGH), where an ordinary egg swerves round a row of obstacles,
+			-- a trampling one carries straight on.
+			Obstacles.Config.RIDERLESS_PASS_THROUGH = false
 			local swerved = false
-			for _, obstacle in Obstacles.all() do
-				if obstacle.zone == 1 and obstacle.timing == nil then
-					local from = obstacle.z - 80
-					local ordinary = Obstacles.planPath(obstacle.x, from, obstacle.z + 40, 4.5, 3.5)
-					local trampling = Obstacles.planPath(obstacle.x, from, obstacle.z + 40, 22, 17, true)
-					expect.equal(#trampling.moves, 0)
-					swerved = swerved or #ordinary.moves > 0
+			local ok, problem = pcall(function()
+				for _, obstacle in Obstacles.all() do
+					if obstacle.zone == 1 and obstacle.timing == nil then
+						local from = obstacle.z - 80
+						local ordinary = Obstacles.planPath(obstacle.x, from, obstacle.z + 40, 4.5, 3.5)
+						local trampling = Obstacles.planPath(obstacle.x, from, obstacle.z + 40, 22, 17, true)
+						expect.equal(#trampling.moves, 0)
+						swerved = swerved or #ordinary.moves > 0
+					end
 				end
+			end)
+			Obstacles.Config.RIDERLESS_PASS_THROUGH = true
+			if not ok then
+				error(problem, 0)
 			end
 			expect.truthy(swerved, "an ordinary egg swerves")
 		end)

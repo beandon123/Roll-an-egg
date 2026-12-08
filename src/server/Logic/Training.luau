@@ -59,16 +59,18 @@ function Training.multiplier(data): number
 	return (data.StaminaMultiplier or 1) * (data.PackStamina or 1) * Stats.trailMultiplier(data)
 end
 
--- How much Max Stamina one rep on the player's stick adds, multipliers and all (doubled if `boosted`).
-function Training.gainPerRep(data, boosted: boolean?): number
-	local gain = Sticks.tier(Training.levelOf(data)).perRep * Training.multiplier(data)
+-- How much Max Stamina one rep on the player's stick adds, multipliers and all (doubled if `boosted`, and times
+-- `extra`: a Training boost won as a reward, Config/Rewards).
+function Training.gainPerRep(data, boosted: boolean?, extra: number?): number
+	local gain = Sticks.tier(Training.levelOf(data)).perRep * Training.multiplier(data) * (extra or 1)
 	return if boosted then gain * Sticks.BOOST_MULTIPLIER else gain
 end
 
--- One rep: adds its Max Stamina for good. Returns how much the player's Max Stamina went up.
-function Training.addRep(data, boosted: boolean): number
+-- One rep: adds its Max Stamina for good. Returns how much the player's Max Stamina went up. `extra` multiplies it (a
+-- Training boost won as a reward), on top of the "2x" bubble's boost.
+function Training.addRep(data, boosted: boolean, extra: number?): number
 	local before = Stats.maxStamina(data)
-	local base = Sticks.tier(Training.levelOf(data)).perRep
+	local base = Sticks.tier(Training.levelOf(data)).perRep * math.max(1, extra or 1)
 	data.TrainedStamina = (data.TrainedStamina or 0) + (if boosted then base * Sticks.BOOST_MULTIPLIER else base)
 	data.Stats.TrainingReps = (data.Stats.TrainingReps or 0) + 1
 	return Stats.maxStamina(data) - before

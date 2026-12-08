@@ -32,7 +32,7 @@ local StickModels = {}
 -- The middle of a plot's stand on the plaza, turned with the plot: X points into the pen, Z runs along the fence.
 function StickModels.standCFrame(index: number): CFrame
 	local x, z = Plots.stickSpot(index)
-	return CFrame.new(x, Runway.BASE_Y, z) * CFrame.Angles(0, Plots.yaw(index), 0)
+	return CFrame.new(x, Runway.HUB_Y, z) * CFrame.Angles(0, Plots.yaw(index), 0)
 end
 
 -- The roller's axle on a plot's stand, at rest: the roller turns about this CFrame's Z axis.

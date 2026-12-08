@@ -12,7 +12,8 @@
 --     Dressing  what makes each zone its own (Map/ZoneDressing): frozen ponds, grass patches, vines strung across
 --               the Jungle, the Ocean's walls of water, the Volcano's glowing cracks, the Prehistoric zone's footprints
 --     Backdrop  big blocky hills, mesas, mountains or volcanoes in the distance
---     Gate      an arch over the start of the zone with its name and the stamina its eggs need
+--     Gate      an arch over the start of the zone with its name and the stamina its eggs need (shelved 2 Dec 2026:
+--               built only while Zones.GATES is on; players see a pop-up instead, Ui/ZoneBanner)
 --     Repeats   the last zone again past the end of the runway, which never ends (Shared/Runway)
 -- Nothing here affects play: eggs and obstacles are worked out from Shared/Runway and Shared/Obstacles. Invisible
 -- walls along the banks keep leaps off them; the gaps are open.
@@ -1224,7 +1225,10 @@ function Scenery.buildZone(map: Instance, zoneId: number)
 	local random = Build.random(4241 * zoneId + 17)
 
 	buildGround(folder, zoneId, palette, PALETTES[zoneId + 1], random)
-	buildGate(folder, zoneId)
+	-- (Shelved 2 Dec 2026 for the on-screen pop-up, Ui/ZoneBanner: built only while Zones.GATES is on.)
+	if Zones.GATES then
+		buildGate(folder, zoneId)
+	end
 
 	local banks = Instance.new("Folder")
 	banks.Name = "Banks"

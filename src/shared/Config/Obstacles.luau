@@ -11,12 +11,13 @@
 --              Bump   small things: a little stamina lost, and slowed for a moment
 --              Crash  big, solid things: more stamina lost, and slowed for longer
 --              Slow   lava, tar and the like: a little stamina lost, and slowed for longer still
--- hx, hz:  half its footprint in studs: hx across the runway, hz along it. Eggs without a rider steer round it.
+-- hx, hz:  half its footprint in studs: hx across the runway, hz along it. Eggs without a rider roll through it
+--          (RIDERLESS_PASS_THROUGH below).
 -- grow:    how much this kind can grow, so no two look alike: each one is from SIZE_MIN times its footprint up to
 --          grow + GROW_BONUS times it (see sizeScale), most of them near the small end, a few of them huge.
 -- timing:  for obstacles that go off now and then (a geyser, a lava vent, a snapping clam or flytrap): every `period`
 --          seconds it gives `warn` seconds of warning, then is in the way for `active` seconds. The rest of the
---          time it is harmless. Eggs without a rider steer round it all the same.
+--          time it is harmless.
 -- flat:    lies in the ground rather than standing on it (a pool or a vent).
 -- name:    how a toast refers to it ("Crashed into a boulder!").
 -- hitText: what the toast says instead, for kinds that need their own words ("Stuck in the tar pit!").
@@ -196,6 +197,15 @@ Obstacles.ROW_JITTER = 4
 Obstacles.MIN_GAP = 28
 -- Room kept between an egg without a rider and an obstacle it steers round, in studs.
 Obstacles.STEER_MARGIN = 1.5
+
+-- Eggs nobody is riding roll straight on through obstacles, as if they were not there (decided 2 Dec 2026: "Eggs
+-- shouldnt move out of the way of obstacles while not being ridden, any unridden eggs would simply clip through
+-- obstacles"): they neither steer round them nor knock them, however heavy. Only a rider (on an egg or a pet) runs into
+-- obstacles. false brings back the rule from before: eggs without a rider steer round obstacles (Shared/Obstacles
+-- planPath), and those heavy enough to trample roll straight through them, knocking them flat. Either way, the
+-- obstacles an egg is touching as someone gets on it do not count for that ride (Shared/Obstacles touching), so
+-- nobody is hit the moment they climb onto an egg halfway through a rock.
+Obstacles.RIDERLESS_PASS_THROUGH = true
 
 -- What happens to an obstacle someone runs into (decided 26 Nov 2026: "they should also shake and then disappear after
 -- being hit, regardless whether on an egg or riding a pet"; the times are proposed): it shakes for KNOCK_SHAKE seconds,

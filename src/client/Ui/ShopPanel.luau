@@ -889,7 +889,7 @@ local function revivesNote(scope)
 end
 
 -- Icons for pass seals, by pass id.
-local PASS_ICONS = { DoubleDollars = "💵" }
+local PASS_ICONS = { DoubleDollars = "💵", DoubleSpeed = "👟" }
 
 local function passCard(scope, pass)
 	local accent = Theme.Sections.Passes

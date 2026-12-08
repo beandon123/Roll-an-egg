@@ -69,6 +69,15 @@ local TEMPLATE = {
 	-- latest earnings from time away: what they earned, how much has been paid, and how long they were away.
 	LastSeen = 0,
 	Offline = { amount = 0, given = 0, away = 0 },
+	-- How far the player got through the tutorial (Config/Tutorial: "" not looked at yet, "Started", "Caught", "Done"). A
+	-- save from before the tutorial gets "", and Logic/Tutorial.onLoad makes it "Done" unless the player is brand new.
+	Tutorial = "",
+	-- The reward systems (Config/Rewards; shapes in Logic/Rewards): the daily rewards' loop, today's playtime gifts,
+	-- the Lucky Wheel's spins, and personal boosts (Money, Training, Hatch) with their timers.
+	Daily = { claims = 0, lastDay = -1 },
+	Playtime = { day = -1, played = 0, claimed = {} },
+	Wheel = { freeDay = -1, freeUsed = 0, spins = 0 },
+	Boosts = {},
 	Stats = {
 		EggsClaimed = 0,
 		EggsSold = 0,

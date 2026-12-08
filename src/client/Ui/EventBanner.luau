@@ -1,10 +1,11 @@
 -- The server events on screen (decided 1 Dec 2026: "would have an announcement on screen, perhaps a timer as well
 -- showing the next event starting"; Config/Events).
 --
---     Timer   bottom right, just above the day and night clock, always up: the next event and the time until it
---             ("MAGMA RAIN in 12:34"), or, while one is on, its name glowing in its colour and the time it has left
---             ("TITAN EGG  Snow  3:12 left").
---     Splash  a big title across the upper middle of the screen when an event begins (TITAN EGG! / MAGMA RAIN!) or the
+--     Timer   bottom right, just above the day and night clock, always up: the next event's picture and name and
+--             the time until it ("MAGMA RAIN", "in 12m 34s"), or, while one is on, its name and the time it has left
+--             ("TITANIC EGG • Snow", "3m 12s left"), on a band tinted the event's colour (restyled 2 Dec 2026 after the
+--             owner's reference).
+--     Splash  a big title across the upper middle of the screen when an event begins (TITANIC EGG! / MAGMA RAIN!) or the
 --             Titan egg is won, with a line under it saying what is happening. It pops in larger than it settles,
 --             with a dark band behind it, and fades away after a few seconds.
 -- A minute before an event begins, and when one ends, a line in the shiny announcements across the top says so
@@ -33,7 +34,7 @@ EventBanner.Colors = {
 	Both = { text = Color3.fromRGB(255, 180, 60), glow = Color3.fromRGB(255, 110, 30) },
 }
 EventBanner.Icons = { Titan = "🥚", MagmaRain = "☄️", Both = "🥚☄️" }
-EventBanner.Titles = { Titan = "TITAN EGG", MagmaRain = "MAGMA RAIN", Both = "TITAN EGG + MAGMA RAIN" }
+EventBanner.Titles = { Titan = "TITANIC EGG", MagmaRain = "MAGMA RAIN", Both = "TITANIC EGG + MAGMA RAIN" }
 
 -- What the timer shows (EventController sets these every few frames): the event it is about, whether it is on now,
 -- the zone (for the Titan Egg while it is on), and whole seconds until it begins (or, while on, until it ends).
@@ -65,74 +66,136 @@ local function colorsOf(event: string)
 	return EventBanner.Colors[event] or EventBanner.Colors.Titan
 end
 
--- The timer's text: "MAGMA RAIN in 12:34", or while it is on, "TITAN EGG  Snow  3:12 left" (`zone`: where the Titan
--- eggs are, "Snow, Jungle" for two).
-function EventBanner.timerText(event: string, running: boolean, zone: string, seconds: number): string
+-- The timer's two lines: the event's name, with where the Titanic eggs are while it is on ("TITANIC EGG • Snow", `zone`
+-- being "Snow, Jungle" for two), and the time: "in 6m 16s" until it begins, or "3m 12s left" while it is on.
+function EventBanner.timerTitle(event: string, running: boolean, zone: string): string
 	local title = EventBanner.Titles[event] or event
-	local clock = NumberFormat.clock(math.max(0, seconds))
-	if running then
-		local place = if zone ~= "" then `  {zone}` else ""
-		return `{title}{place}  {clock} left`
+	if running and zone ~= "" then
+		return `{title} • {zone}`
 	end
-	return `{title} in {clock}`
+	return title
 end
 
+function EventBanner.timerCountdown(running: boolean, seconds: number): string
+	local time = NumberFormat.countdown(math.max(0, seconds))
+	return if running then `{time} left` else `in {time}`
+end
+
+-- The timer, after the owner's reference (2 Dec 2026): like the day and night clock under it, a band that fades out to
+-- the left, here tinted the event's colour (stronger while it is on), the event's picture, its name small in its
+-- colour, and the time big ("in 6m 16s"), white shading to the event's colour.
+EventBanner.Bands = {
+	Titan = Color3.fromRGB(196, 124, 14),
+	MagmaRain = Color3.fromRGB(206, 40, 58),
+	Both = Color3.fromRGB(204, 70, 32),
+}
+
 local function timer()
-	local glow = scope:Computed(function(use)
-		return colorsOf(use(EventBanner.event)).glow
+	local colors = scope:Computed(function(use)
+		return colorsOf(use(EventBanner.event))
 	end)
 	return scope:New("Frame")({
 		Name = "EventTimer",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -6, 1, -74),
-		Size = UDim2.fromOffset(330, 44),
-		BackgroundColor3 = Theme.BACKDROP,
-		BackgroundTransparency = 0.25,
+		Position = UDim2.new(1, 0, 1, -74),
+		Size = UDim2.fromOffset(310, 64),
+		BackgroundTransparency = 1,
 		[Children] = {
-			Widgets.corner(scope, 12),
-			-- A rim in the event's colour while it is on, dark otherwise.
-			scope:New("UIStroke")({
-				Thickness = 2.5,
-				Color = scope:Computed(function(use)
-					return if use(EventBanner.running) then use(glow) else Theme.INK
+			scope:New("Frame")({
+				Name = "Band",
+				Size = UDim2.fromScale(1, 1),
+				BorderSizePixel = 0,
+				ZIndex = 0,
+				BackgroundColor3 = scope:Computed(function(use)
+					return EventBanner.Bands[use(EventBanner.event)] or EventBanner.Bands.Titan
 				end),
-				Transparency = scope:Computed(function(use)
-					return if use(EventBanner.running) then 0 else 0.3
+				BackgroundTransparency = scope:Computed(function(use)
+					return if use(EventBanner.running) then 0 else 0.2
 				end),
+				[Children] = {
+					-- Strongest at the right-hand end, gone by the left.
+					scope:New("UIGradient")({
+						Rotation = 180,
+						Transparency = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0.2),
+							NumberSequenceKeypoint.new(0.55, 0.5),
+							NumberSequenceKeypoint.new(1, 1),
+						}),
+					}),
+					-- A fine light line along its top edge, fading the same way.
+					scope:New("Frame")({
+						Name = "Line",
+						Size = UDim2.new(1, 0, 0, 2),
+						BackgroundColor3 = Theme.WHITE,
+						BorderSizePixel = 0,
+						[Children] = {
+							scope:New("UIGradient")({
+								Rotation = 180,
+								Transparency = NumberSequence.new({
+									NumberSequenceKeypoint.new(0, 0.35),
+									NumberSequenceKeypoint.new(1, 1),
+								}),
+							}),
+						},
+					}),
+				},
 			}),
 			Widgets.text(scope, {
 				Name = "Icon",
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 8, 0.5, 0),
-				Size = UDim2.fromOffset(36, 36),
+				Position = UDim2.new(0, 34, 0.5, 0),
+				Size = UDim2.fromOffset(48, 46),
 				Text = scope:Computed(function(use)
 					return EventBanner.Icons[use(EventBanner.event)] or "⭐"
 				end),
-				TextSize = 28,
-				-- (Two emoji while both events are on.)
+				TextSize = 38,
+				-- (Two pictures while both events are on.)
 				TextScaled = true,
+				MaxTextSize = 38,
 			}),
 			Widgets.text(scope, {
-				Name = "Label",
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 50, 0.5, 0),
-				Size = UDim2.new(1, -58, 1, -6),
+				Name = "Title",
+				Position = UDim2.fromOffset(92, 3),
+				Size = UDim2.new(1, -100, 0, 22),
 				Font = Theme.FONT,
 				Text = scope:Computed(function(use)
-					return EventBanner.timerText(
+					return EventBanner.timerTitle(
 						use(EventBanner.event),
 						use(EventBanner.running),
-						use(EventBanner.zone),
-						use(EventBanner.seconds)
+						use(EventBanner.zone)
 					)
 				end),
 				TextColor3 = scope:Computed(function(use)
-					return if use(EventBanner.running) then colorsOf(use(EventBanner.event)).text else Theme.WHITE
+					return use(colors).text
 				end),
 				TextScaled = true,
-				MaxTextSize = 24,
-				Stroke = 2.5,
+				MaxTextSize = 20,
+				Stroke = 2,
 				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			scope:New("TextLabel")({
+				Name = "Label",
+				Position = UDim2.fromOffset(92, 23),
+				Size = UDim2.new(1, -100, 0, 38),
+				BackgroundTransparency = 1,
+				Font = Theme.FONT,
+				Text = scope:Computed(function(use)
+					return EventBanner.timerCountdown(use(EventBanner.running), use(EventBanner.seconds))
+				end),
+				TextColor3 = Theme.WHITE,
+				TextScaled = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				[Children] = {
+					scope:New("UITextSizeConstraint")({ MaxTextSize = 34 }),
+					scope:New("UIStroke")({ Color = Theme.INK, Thickness = 3 }),
+					-- White at the top, shading to a light tint of the event's colour at the bottom.
+					scope:New("UIGradient")({
+						Rotation = 90,
+						Color = scope:Computed(function(use)
+							return ColorSequence.new(Theme.WHITE, Theme.WHITE:Lerp(use(colors).text, 0.4))
+						end),
+					}),
+				},
 			}),
 		},
 	})

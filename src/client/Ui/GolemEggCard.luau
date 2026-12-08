@@ -1,21 +1,23 @@
--- The Golem Egg's card at the top of the shop's Featured section, and the show when bought eggs open (redesigned 29 Nov
--- 2026: the owner asked to make "the Golem egg and its shop UI 100x better"; the layout keeps their limited-time egg
--- reference: sticker, big title, "Limited Time!", the time left, a tile per golem with its chance, the rarest big, and
--- four buy buttons with gift buttons).
+-- The Titan Egg's card (the Golem Egg's, then the Giants Egg's, until 2 Dec 2026) at the top of the shop's Featured
+-- section, and the show when bought eggs open (redesigned 29 Nov 2026: the owner asked to make "the Golem egg and its
+-- shop UI 100x better"; the layout keeps their limited-time egg reference: sticker, big title, "Limited Time!", the
+-- time left, a tile per titan with its chance, the rarest big, and four buy buttons with gift buttons).
 --
 -- The card is a little night scene: a sky from deep indigo to a warm glow, a moon with its halo, twinkling stars,
 -- blocky mountains and ruined pillars on the skyline, and rune stones floating in the air. On the left the egg turns
 -- slowly on a stone pedestal over turning golden rays; tap a golem's tile and the pedestal shows that golem instead
--- (tap again to go back). On the right "GIANTS EGG" in gold with a light sweeping across it, a red "LIMITED TIME!"
--- ribbon, a line about the Divine golem and three small facts. Below, on a dark stone strip, the six golems' tiles in
--- their rarities' colours with their chances, the Divine Fortress Golem biggest, turning, in a shimmering frame under
--- "DIVINE", shown Molten with sparkles round it; then the buttons, "SAVE 36%" on the 50.
+-- (tap again to go back). On the right "TITAN EGG" in gold with a light sweeping across it, a red "LIMITED TIME!"
+-- ribbon, a line about the Divine titan and three small facts. Below, on a dark stone strip, the titans' tiles in
+-- their rarities' colours with their chances, the Divine Fortress Titan biggest, turning, in a shimmering frame under
+-- "DIVINE" with sparkles round it, as it is; beside it, as big, the Molten mutation's tile (decided 3 Dec 2026): every
+-- titan in turn, Molten, under "MOLTEN" in a fiery frame with embers, its 1% in the corner (tap it to see the titan it
+-- shows on the pedestal). The row is drawn a little smaller to fit (rowScale). Then the buttons, "SAVE 36%" on the 50.
 --
 -- When eggs are bought, the screen dims, the egg shakes harder and harder, there is a flash, and the best golem stands
 -- turning in a burst of light with its name and rarity, the rest under it.
 --
--- Everything that moves follows GolemEggCard.clock, which ShopController moves every frame only while the shop or the
--- show is open.
+-- Everything that moves follows GolemEggCard.clock, which ShopController moves every frame only while the card is in
+-- view in the open shop, or the show is up.
 
 local Load = require(script.Parent.Parent.Load)
 local GolemEgg = Load.shared("Config", "GolemEgg")
@@ -36,13 +38,26 @@ local OnEvent = Fusion.OnEvent
 
 local GolemEggCard = {}
 
+-- The card's moving parts read the clock every frame, and on every read Fusion checks that what is read lives at least
+-- as long as what reads it, by looking through the scopes both were made in. So the clock and the card's other state
+-- have a small scope of their own, and each part of the card and the show is built in a small scope of its own
+-- (Fusion.innerScope, which the bigger scope round it cleans up). Built in the HUD's one big scope (until 4 Dec 2026),
+-- every read looked through thousands of things, and the shop lost about 11 ms a frame while the card was in view.
+local stateScope = Fusion.scoped(Fusion)
+
 -- os.clock(), moved every frame while the shop or the opening show is up.
-GolemEggCard.clock = UiState.scope:Value(0)
--- The golem shown on the pedestal instead of the egg (its design name), or nil for the egg.
-GolemEggCard.selected = UiState.scope:Value(nil :: string?)
+GolemEggCard.clock = stateScope:Value(0)
+-- The golem shown on the pedestal instead of the egg (its design name), MUTATION_TILE for the titan the Molten tile
+-- shows, or nil for the egg.
+GolemEggCard.selected = stateScope:Value(nil :: string?)
+-- The Molten tile's name, and what `selected` holds while it is picked.
+GolemEggCard.MUTATION_TILE = "Mutation_" .. GolemEgg.SHOWN_MUTATION
 -- The golems the last purchase opened into (the server's pets), and when the show began (os.clock()); nil when closed.
-GolemEggCard.opened = UiState.scope:Value(nil :: { any }?)
+GolemEggCard.opened = stateScope:Value(nil :: { any }?)
 GolemEggCard.openedAt = 0
+
+-- The card's frame once built (GolemEggCard.card), to tell whether it is on screen (isLive).
+local cardFrame: GuiObject? = nil
 
 local CARD_HEIGHT = 556
 local HERO_SIZE = 232
@@ -79,6 +94,16 @@ local DIVINE = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.75, rgb(255, 255, 240)),
 	ColorSequenceKeypoint.new(1, rgb(255, 214, 90)),
 })
+-- The Molten tile's fire: gold, orange and ember red, round and round.
+local FIRE = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, rgb(255, 222, 100)),
+	ColorSequenceKeypoint.new(0.25, rgb(255, 128, 40)),
+	ColorSequenceKeypoint.new(0.5, rgb(214, 42, 20)),
+	ColorSequenceKeypoint.new(0.75, rgb(255, 128, 40)),
+	ColorSequenceKeypoint.new(1, rgb(255, 222, 100)),
+})
+local MOLTEN_TEXT = rgb(255, 196, 110)
+local MOLTEN_HEX = "#FF9A3C"
 local RIBBON = { rgb(255, 84, 84), rgb(196, 24, 52) }
 local GIFT = { rgb(232, 110, 255), rgb(156, 40, 220) }
 local BIG_BUY = { rgb(255, 80, 120), rgb(140, 56, 236) }
@@ -196,6 +221,7 @@ local ROCKS = { { 0.44, 0.33, 18, 0 }, { 0.93, 0.47, 14, 1.4 }, { 0.37, 0.48, 11
 local SKYLINE = 0.56
 
 local function scenery(scope)
+	scope = Fusion.innerScope(scope)
 	local items = {}
 	-- A warm glow on the horizon behind the egg.
 	table.insert(
@@ -263,6 +289,9 @@ local function scenery(scope)
 		})
 	)
 	for index, star in STARS do
+		-- Made once, outside the Computed below: made inside it (until 4 Dec 2026), every frame added a new one
+		-- that was never freed, so the shop got slower the longer it stayed open.
+		local twinkle = pulse(scope, 2.4, star[4])
 		table.insert(
 			items,
 			block(scope, {
@@ -273,7 +302,7 @@ local function scenery(scope)
 				Rotation = 45,
 				Color = Theme.WHITE,
 				Transparency = scope:Computed(function(use)
-					return 0.1 + 0.75 * use(pulse(scope, 2.4, star[4]))
+					return 0.1 + 0.75 * use(twinkle)
 				end),
 			})
 		)
@@ -404,6 +433,7 @@ end
 
 -- Golden rays fanning out behind whatever stands on the pedestal, turning slowly.
 local function rays(scope, count: number, length: number, speed: number)
+	scope = Fusion.innerScope(scope)
 	local list = {}
 	for index = 1, count do
 		table.insert(
@@ -444,9 +474,17 @@ local function rays(scope, count: number, length: number, speed: number)
 end
 
 local function pedestal(scope)
+	scope = Fusion.innerScope(scope)
 	local selected = GolemEggCard.selected
+	local mutationPicked = scope:Computed(function(use)
+		return use(selected) == GolemEggCard.MUTATION_TILE
+	end)
+	-- The titan on the pedestal: the one picked, or the one the Molten tile shows now.
 	local entry = scope:Computed(function(use)
 		local kind = use(selected)
+		if kind == GolemEggCard.MUTATION_TILE then
+			return GolemEgg.shownAt(use(GolemEggCard.clock))
+		end
 		return if kind then GolemEgg.entryOf(kind) else nil
 	end)
 	local glow = pulse(scope, 2.2)
@@ -523,18 +561,20 @@ local function pedestal(scope)
 				Position = UDim2.new(0.5, 0, 1, -40),
 				Size = UDim2.fromOffset(HERO_SIZE - 20, HERO_SIZE - 30),
 				Kind = scope:Computed(function(use)
-					return use(selected) or GolemEgg.EGG
+					local now = use(entry)
+					return if now then now.pet else GolemEgg.EGG
 				end),
 				Egg = scope:Computed(function(use)
-					return use(selected) == nil
+					return use(entry) == nil
 				end),
 				Variant = scope:Computed(function(use)
-					local now = use(entry)
-					return if now and now.rarity == "Divine" then GolemEgg.SHOWN_MUTATION else nil
+					return if use(mutationPicked) then GolemEgg.SHOWN_MUTATION else nil
 				end),
 				Spin = 0.7,
 				Bob = 0.04,
 				Zoom = 1.18,
+				-- The egg, and the titans tapped (or cycled through by the Molten tile), are drawn once and kept.
+				Keep = 2 * #GolemEgg.pets + 1,
 			}),
 			-- What a picked golem is, over the pedestal.
 			scope:New("Frame")({
@@ -552,7 +592,11 @@ local function pedestal(scope)
 						Size = UDim2.new(1, 0, 0, 28),
 						Text = scope:Computed(function(use)
 							local now = use(entry)
-							return if now then CardBits.petName(now.pet) else ""
+							if now == nil then
+								return ""
+							end
+							local name = CardBits.petName(now.pet)
+							return if use(mutationPicked) then `{GolemEgg.SHOWN_MUTATION} {name}` else name
 						end),
 						TextScaled = true,
 						MaxTextSize = 26,
@@ -567,6 +611,11 @@ local function pedestal(scope)
 							local now = use(entry)
 							if now == nil then
 								return ""
+							end
+							if use(mutationPicked) then
+								local mutation = string.upper(GolemEgg.SHOWN_MUTATION)
+								local chance = GolemEgg.percent(GolemEgg.mutationChance(GolemEgg.SHOWN_MUTATION))
+								return `<font color="{MOLTEN_HEX}">{mutation}</font>  {chance}`
 							end
 							local color = CardBits.hex(CardBits.rarityColor(now.rarity))
 							return `<font color="{color}">{string.upper(now.rarity)}</font>  {GolemEgg.percent(
@@ -587,6 +636,7 @@ end
 
 -- The egg's name ("GIANTS EGG", Config/GolemEgg) in gold, a band of light sweeping across it every few seconds.
 local function title(scope)
+	scope = Fusion.innerScope(scope)
 	return scope:New("TextLabel")({
 		Name = "Title",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -613,6 +663,7 @@ end
 
 -- The red "LIMITED TIME!" ribbon, with folded ends.
 local function ribbon(scope)
+	scope = Fusion.innerScope(scope)
 	local ends = {}
 	for index, side in { -1, 1 } do
 		table.insert(
@@ -696,6 +747,7 @@ local function chip(scope, order: number, text: string)
 end
 
 local function header(scope)
+	scope = Fusion.innerScope(scope)
 	return scope:New("Frame")({
 		Name = "Header",
 		Position = UDim2.fromOffset(HERO_SIZE + 16, 0),
@@ -710,7 +762,7 @@ local function header(scope)
 				Position = UDim2.new(0.5, 0, 0, 166),
 				Size = UDim2.new(1, -10, 0, 44),
 				Font = StudPanel.BLACK_FONT,
-				Text = `Ancient golems awaken! Hatch the <font color="#FFE38C">DIVINE</font> Fortress Golem, `
+				Text = `Ancient {GolemEgg.PETS_WORD} awaken! Hatch the <font color="#FFE38C">DIVINE</font> Fortress Titan, `
 					.. `<font color="#FFE38C">1%</font>`,
 				TextSize = 17,
 				TextWrapped = true,
@@ -728,7 +780,7 @@ local function header(scope)
 						Padding = 8,
 						HorizontalAlignment = Enum.HorizontalAlignment.Center,
 					}),
-					chip(scope, 1, `🗿 {#GolemEgg.pets} GOLEMS`),
+					chip(scope, 1, `🗿 {#GolemEgg.pets} {string.upper(GolemEgg.PETS_WORD)}`),
 					chip(scope, 2, "⚡ OPENS AT ONCE"),
 					chip(scope, 3, `✨ {#GolemEgg.MUTATIONS} MUTATIONS`),
 				},
@@ -739,6 +791,7 @@ end
 
 -- The time left, on a dark pill in the card's corner; it glows red in the last day.
 local function timer(scope)
+	scope = Fusion.innerScope(scope)
 	local left = scope:Computed(function(use)
 		return GolemEgg.secondsLeft(use(UiState.clock))
 	end)
@@ -781,8 +834,13 @@ end
 -- The golems
 
 local SPARKLES = { { -0.06, 0.18, 0 }, { 1.05, 0.3, 0.8 }, { -0.04, 0.72, 1.6 }, { 1.06, 0.82, 2.3 } }
+local EMBERS = { { 1.06, 0.16, 0 }, { 1.04, 0.5, 0.7 }, { 1.06, 0.84, 1.4 } }
+-- The tiles' sizes: the Divine titan's and the Molten tile are the big ones.
+local SMALL_TILE = UDim2.fromOffset(94, 124)
+local BIG_TILE = UDim2.fromOffset(132, 160)
 
 local function golemTile(scope, entry, order: number)
+	scope = Fusion.innerScope(scope)
 	local divine = entry.rarity == "Divine"
 	local face = CardBits.rarityFace(entry.rarity)
 	local picked = scope:Computed(function(use)
@@ -806,7 +864,8 @@ local function golemTile(scope, entry, order: number)
 						Font = StudPanel.FONT,
 						Text = "★ DIVINE ★",
 						TextColor3 = Theme.WHITE,
-						TextSize = 24,
+						-- 22 leaves room between it and "★ MOLTEN ★" over the tile beside it.
+						TextSize = 22,
 						[Children] = {
 							scope:New("UIGradient")({
 								Color = DIVINE,
@@ -818,21 +877,6 @@ local function golemTile(scope, entry, order: number)
 						},
 					}),
 				},
-			})
-		)
-		table.insert(
-			extras,
-			Widgets.tag(scope, {
-				Name = "Mutation",
-				Text = string.upper(GolemEgg.SHOWN_MUTATION),
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(-10, 16),
-				Size = UDim2.fromOffset(76, 24),
-				Rotation = -10,
-				Color = rgb(255, 150, 50),
-				Deep = rgb(200, 60, 20),
-				TextSize = 15,
-				ZIndex = 3,
 			})
 		)
 		for index, sparkle in SPARKLES do
@@ -860,7 +904,7 @@ local function golemTile(scope, entry, order: number)
 	return scope:New("TextButton")({
 		Name = "Golem_" .. entry.pet,
 		LayoutOrder = order,
-		Size = if divine then UDim2.fromOffset(132, 160) else UDim2.fromOffset(94, 124),
+		Size = if divine then BIG_TILE else SMALL_TILE,
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.WHITE,
 		Text = "",
@@ -899,7 +943,6 @@ local function golemTile(scope, entry, order: number)
 				Position = UDim2.fromOffset(4, 6),
 				Size = UDim2.new(1, -8, 1, -34),
 				Kind = entry.pet,
-				Variant = if divine then GolemEgg.SHOWN_MUTATION else nil,
 				Spin = if divine then 0.9 else 0,
 				Zoom = 1.04,
 			}),
@@ -954,10 +997,172 @@ local function golemTile(scope, entry, order: number)
 	})
 end
 
+-- The Molten mutation's tile, as big as the Divine titan's and beside it: every titan in turn, Molten and turning,
+-- its name under it, in a fiery frame under "MOLTEN" with embers round it and the mutation's chance in the corner.
+local function mutationTile(scope, order: number)
+	scope = Fusion.innerScope(scope)
+	local key = GolemEggCard.MUTATION_TILE
+	local mutation = GolemEgg.SHOWN_MUTATION
+	local shown = scope:Computed(function(use)
+		return GolemEgg.shownAt(use(GolemEggCard.clock))
+	end)
+	local picked = scope:Computed(function(use)
+		return use(GolemEggCard.selected) == key
+	end)
+	-- Embers down its outer side only: the Divine tile's sparkles are on the other.
+	local embers = {}
+	for index, ember in EMBERS do
+		local flicker = pulse(scope, 1.1, ember[3])
+		table.insert(
+			embers,
+			Widgets.text(scope, {
+				Name = "Ember" .. index,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(ember[1], ember[2]),
+				Size = UDim2.fromOffset(22, 22),
+				Text = "✦",
+				TextColor3 = rgb(255, 170, 60),
+				TextSize = scope:Computed(function(use)
+					return 10 + 12 * use(flicker)
+				end),
+				ZIndex = 3,
+				Stroke = 1.5,
+				StrokeColor = rgb(110, 24, 8),
+			})
+		)
+	end
+
+	return scope:New("TextButton")({
+		Name = key,
+		LayoutOrder = order,
+		Size = BIG_TILE,
+		AutoButtonColor = false,
+		BackgroundColor3 = Theme.WHITE,
+		Text = "",
+		[OnEvent("Activated")] = function()
+			local now = Fusion.peek(GolemEggCard.selected)
+			GolemEggCard.selected:set(if now == key then nil else key)
+		end,
+		[Children] = {
+			scope:New("UIScale")({
+				Scale = scope:Computed(function(use)
+					return if use(picked) then 1.06 else 1
+				end),
+			}),
+			Widgets.corner(scope, 10),
+			Widgets.gradient(scope, rgb(255, 150, 64), rgb(110, 22, 12)),
+			scope:New("UIStroke")({
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Color = Theme.WHITE,
+				Thickness = 5,
+				[Children] = {
+					scope:New("UIGradient")({
+						Color = FIRE,
+						Rotation = scope:Computed(function(use)
+							return (use(GolemEggCard.clock) * 90) % 360
+						end),
+					}),
+				},
+			}),
+			TrailCards.grid(scope, Vector2.new(140, 170), 0.88, 0.8, 14),
+			PetPictures.view(scope, {
+				Name = "Picture",
+				Position = UDim2.fromOffset(4, 6),
+				Size = UDim2.new(1, -8, 1, -34),
+				Kind = scope:Computed(function(use)
+					return use(shown).pet
+				end),
+				Variant = mutation,
+				Spin = 0.9,
+				Zoom = 1.04,
+				-- Every titan it shows in turn is drawn once and kept, not drawn again every 2.5 seconds.
+				Keep = #GolemEgg.pets,
+			}),
+			-- "★ MOLTEN ★" over it, the fire running through the letters.
+			scope:New("Frame")({
+				Name = "Banner",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 0, -4),
+				Size = UDim2.new(1, 24, 0, 26),
+				BackgroundTransparency = 1,
+				[Children] = {
+					scope:New("TextLabel")({
+						Name = "Label",
+						Size = UDim2.fromScale(1, 1),
+						BackgroundTransparency = 1,
+						Font = StudPanel.FONT,
+						Text = `★ {string.upper(mutation)} ★`,
+						TextColor3 = Theme.WHITE,
+						TextSize = 22,
+						[Children] = {
+							scope:New("UIGradient")({
+								Color = FIRE,
+								Offset = scope:Computed(function(use)
+									return Vector2.new(math.sin(use(GolemEggCard.clock) * 1.5) * 0.5, 0)
+								end),
+							}),
+							scope:New("UIStroke")({ Color = rgb(70, 16, 6), Thickness = 3 }),
+						},
+					}),
+				},
+			}),
+			-- The titan it shows now, on a dark band.
+			block(scope, {
+				Name = "NameBand",
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, 28),
+				Color = Color3.new(0, 0, 0),
+				Transparency = 0.45,
+				Children = {
+					Widgets.corner(scope, 10),
+					CardBits.label(scope, {
+						Name = "GolemName",
+						Position = UDim2.fromOffset(4, 0),
+						Size = UDim2.new(1, -8, 1, 0),
+						Text = scope:Computed(function(use)
+							return CardBits.petName(use(shown).pet)
+						end),
+						TextColor3 = MOLTEN_TEXT,
+						TextScaled = true,
+						MaxTextSize = 18,
+						Stroke = 2,
+					}),
+				},
+			}),
+			scope:New("Frame")({
+				Name = "Chance",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -4, 0, 4),
+				Size = UDim2.fromOffset(50, 24),
+				BackgroundColor3 = rgb(255, 150, 56),
+				[Children] = {
+					Widgets.corner(scope, 6),
+					scope:New("UIStroke")({
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+						Color = EDGE,
+						Thickness = 2,
+					}),
+					CardBits.label(scope, {
+						Name = "Label",
+						Font = StudPanel.BLACK_FONT,
+						Text = GolemEgg.percent(GolemEgg.mutationChance(mutation)),
+						TextColor3 = rgb(90, 24, 0),
+						TextSize = 16,
+						Stroke = 0,
+					}),
+				},
+			}),
+			embers,
+		},
+	})
+end
+
 ----------------------------------------------------------------------------------------------------------------
 -- The buttons
 
 local function buyGroup(scope, bundle)
+	scope = Fusion.innerScope(scope)
 	local big = bundle.was ~= nil
 	local save = if bundle.was then math.floor((1 - bundle.robux / bundle.was) * 100 + 0.5) else 0
 	return scope:New("Frame")({
@@ -1041,18 +1246,34 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- The card
 
+-- How wide the row of tiles may be: the six it was laid out for (29 Nov 2026), five tiles and the Divine one, 8 apart.
+local ROW_FITS = 5 * 94 + 132 + 5 * 8
+
+-- How much smaller the row of tiles is drawn so it fits the card: the six titans' and the Molten tile (since 3 Dec
+-- 2026) each keep their look, a little smaller.
+function GolemEggCard.rowScale(): number
+	-- The Molten tile.
+	local width = BIG_TILE.X.Offset
+	for _, entry in GolemEgg.pets do
+		width += (if entry.rarity == "Divine" then BIG_TILE else SMALL_TILE).X.Offset + 8
+	end
+	return math.min(1, ROW_FITS / width)
+end
+
 function GolemEggCard.card(scope, layoutOrder: number)
+	scope = Fusion.innerScope(scope)
 	local tiles = {}
 	for order, entry in GolemEgg.pets do
 		table.insert(tiles, golemTile(scope, entry, order))
 	end
+	table.insert(tiles, mutationTile(scope, #GolemEgg.pets + 1))
 	local buttons = {}
 	for _, bundle in GolemEgg.bundles do
 		table.insert(buttons, buyGroup(scope, bundle))
 	end
 	local newPulse = pulse(scope, 0.9)
 
-	return scope:New("Frame")({
+	local frame = scope:New("Frame")({
 		Name = "GolemEgg",
 		LayoutOrder = layoutOrder,
 		Size = UDim2.new(1, -8, 0, CARD_HEIGHT),
@@ -1106,12 +1327,15 @@ function GolemEggCard.card(scope, layoutOrder: number)
 				TextSize = 24,
 				ZIndex = 5,
 			}),
+			-- Drawn smaller round its bottom middle when there are more tiles than fit (rowScale).
 			scope:New("Frame")({
 				Name = "Golems",
-				Position = UDim2.fromOffset(8, 262),
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 0, 262 + 168),
 				Size = UDim2.new(1, -16, 0, 168),
 				BackgroundTransparency = 1,
 				[Children] = {
+					scope:New("UIScale")({ Scale = GolemEggCard.rowScale() }),
 					Widgets.list(scope, {
 						FillDirection = Enum.FillDirection.Horizontal,
 						Padding = 8,
@@ -1141,8 +1365,8 @@ function GolemEggCard.card(scope, layoutOrder: number)
 				Position = UDim2.new(0.5, 0, 1, -4),
 				Size = UDim2.new(1, -20, 0, 16),
 				Font = Theme.SMALL_FONT,
-				Text = "Tap a golem to see it up close • Every golem can hatch Gold 8%, Diamond 4%, Rainbow 1% or "
-					.. "Molten 1%",
+				Text = `Tap a {GolemEgg.PET_WORD} to see it up close • Every {GolemEgg.PET_WORD} can hatch Gold 8%, Diamond 4%, `
+					.. "Rainbow 1% or Molten 1%",
 				TextColor3 = rgb(214, 204, 236),
 				TextScaled = true,
 				MaxTextSize = 13,
@@ -1167,6 +1391,8 @@ function GolemEggCard.card(scope, layoutOrder: number)
 			}),
 		},
 	})
+	cardFrame = frame
+	return frame
 end
 
 ----------------------------------------------------------------------------------------------------------------
@@ -1215,6 +1441,7 @@ local function grouped(golems: { any }): { any }
 end
 
 function GolemEggCard.opening(scope)
+	scope = Fusion.innerScope(scope)
 	local groups = scope:Computed(function(use)
 		return grouped(use(GolemEggCard.opened) or {})
 	end)
@@ -1511,9 +1738,25 @@ function GolemEggCard.show(golems: { any })
 	GolemEggCard.opened:set(golems)
 end
 
--- Whether anything on the card or the show is moving now (ShopController moves the clock only then).
+-- Whether anything on the card or the show is moving now (ShopController moves the clock only then): the show is up,
+-- or the shop is open with the card in view. Scrolled away to another section, the card stands still (4 Dec 2026:
+-- its animations, run every frame the shop was open, were most of the shop's lag).
 function GolemEggCard.isLive(): boolean
-	return Fusion.peek(UiState.openPanel) == "Shop" or Fusion.peek(GolemEggCard.opened) ~= nil
+	if Fusion.peek(GolemEggCard.opened) ~= nil then
+		return true
+	end
+	if Fusion.peek(UiState.openPanel) ~= "Shop" then
+		return false
+	end
+	local frame = cardFrame
+	if frame == nil or frame.Parent == nil then
+		return true
+	end
+	-- Without a layout engine (the tests) nothing has a size; the card counts as in view there.
+	local ok, visible = pcall(function()
+		return frame.AbsoluteSize.X == 0 or PetPictures.onScreen(frame)
+	end)
+	return not ok or visible
 end
 
 return GolemEggCard

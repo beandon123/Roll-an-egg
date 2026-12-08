@@ -60,7 +60,7 @@ function OfflineService.Welcome(player: Player)
 	end
 	welcomed[player] = true
 	local leftOver = Offline.unpaid(data)
-	local amount, away = Offline.welcome(data, InventoryService.GetIncome(player), now())
+	local amount, away = Offline.welcome(data, InventoryService.GetAwayIncome(player), now())
 	if leftOver > 0 then
 		InventoryService.RefreshDollars(player)
 	end

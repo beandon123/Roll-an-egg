@@ -1,7 +1,10 @@
 -- The pictures on the HUD's tab buttons (Ui/IconButton), drawn from frames in a glossy cartoon style after the
 -- owner's references (30 Nov 2026: big illustrated icons with thick dark outlines), in the game's own art: a shopping
 -- bag with an egg on it (Shop), an open book with an egg and a paw on its pages (Index), a gear (Settings), a cracked
--- spotted egg in a straw nest (Eggs), a coral paw print (Pets) and a saddle (Ride). Each fills its parent (drawn for
+-- spotted egg in a straw nest (Eggs), a coral paw print (Pets), a saddle (Ride) and a little red-roofed house with an
+-- egg by its door (the Plot button); and for the reward tiles at the top right (Ui/RewardPanels), a calendar page
+-- with a gold star (Daily), a pink present with a gold bow (Gifts) and a prize wheel with its pointer (Spin). Each
+-- fills its parent (drawn for
 -- about 100 x 100 pixels) and is named for what it shows ("BagPicture").
 --
 -- Every piece is placed in fractions of the picture, so a picture can be drawn at any size. Pieces are stacked in
@@ -310,6 +313,33 @@ function HudIcons.bag(scope)
 	})
 end
 
+-- Inventory: a chunky green backpack with a loop on top, a spotted egg peeking out of its open top, a big front
+-- pocket under a darker flap with a gold buckle, two straps down its front, a shine and a sparkle.
+function HudIcons.backpack(scope)
+	local green = { rgb(120, 222, 84), rgb(42, 150, 54) }
+	local deep = { rgb(70, 170, 64), rgb(28, 112, 46) }
+	return picture(scope, "BackpackPicture", {
+		ring(scope, "Loop", 0.5, 0.16, 0.3, 0.24, rgb(46, 128, 50), 4),
+		egg(scope, "Egg", 0.6, 0.27, 0.3, 0.36),
+		blob(scope, "Body", 0.5, 0.6, 0.78, 0.7, { gradient = green, corner = 0.28, outline = OUTLINE_WIDTH }),
+		blob(scope, "StrapLeft", 0.3, 0.6, 0.09, 0.62, { color = rgb(36, 110, 44), corner = 0.3 }),
+		blob(scope, "StrapRight", 0.7, 0.6, 0.09, 0.62, { color = rgb(36, 110, 44), corner = 0.3 }),
+		blob(scope, "Pocket", 0.5, 0.73, 0.56, 0.34, { gradient = deep, corner = 0.24, outline = OUTLINE_WIDTH }),
+		blob(scope, "Flap", 0.5, 0.6, 0.6, 0.16, {
+			gradient = { rgb(62, 150, 58), rgb(30, 104, 42) },
+			corner = 0.4,
+			outline = OUTLINE_WIDTH,
+		}),
+		blob(scope, "Buckle", 0.5, 0.67, 0.16, 0.12, {
+			gradient = { rgb(255, 236, 120), rgb(240, 168, 40) },
+			corner = 0.25,
+			outline = 2,
+		}),
+		gloss(scope, 0.22, 0.48, 0.09, 0.24, 8),
+		sparkle(scope, 0.86, 0.2, 0.2),
+	})
+end
+
 -- Index: an open book, a blue cover behind two cream pages, a spotted egg drawn on the left page and a paw on the
 -- right, a red ribbon hanging below, and a sparkle.
 function HudIcons.book(scope)
@@ -385,6 +415,44 @@ function HudIcons.gear(scope)
 	table.insert(pieces, blob(scope, "Hole", 0.5, 0.5, 0.14, 0.14, { color = OUTLINE }))
 	table.insert(pieces, gloss(scope, 0.33, 0.27, 0.22, 0.1, -35))
 	return picture(scope, "GearPicture", pieces)
+end
+
+-- Plot: a little cream house with a red roof and a chimney, a round window, a brown door, and a spotted egg by the
+-- door.
+function HudIcons.house(scope)
+	local roof = { rgb(255, 104, 88), rgb(206, 40, 52) }
+	local wall = { rgb(255, 246, 222), rgb(236, 206, 156) }
+	return picture(scope, "HousePicture", {
+		blob(scope, "Chimney", 0.71, 0.26, 0.12, 0.22, { color = rgb(190, 90, 60), corner = 0.15, outline = 2.5 }),
+		-- The wall under the roof's peak: a square turned on its corner, its bottom half hidden by the wall below.
+		blob(scope, "Gable", 0.5, 0.47, 0.44, 0.44, { gradient = wall, corner = 0.08, rotation = 45, outline = 2.5 }),
+		blob(scope, "Wall", 0.5, 0.7, 0.66, 0.44, { gradient = wall, corner = 0.12, outline = OUTLINE_WIDTH }),
+		blob(scope, "RoofLeft", 0.33, 0.39, 0.56, 0.15, {
+			gradient = roof,
+			corner = 0.4,
+			rotation = -38,
+			outline = OUTLINE_WIDTH,
+		}),
+		blob(scope, "RoofRight", 0.67, 0.39, 0.56, 0.15, {
+			gradient = roof,
+			corner = 0.4,
+			rotation = 38,
+			outline = OUTLINE_WIDTH,
+		}),
+		blob(scope, "Peak", 0.5, 0.22, 0.15, 0.15, { gradient = roof, outline = OUTLINE_WIDTH }),
+		blob(scope, "Window", 0.5, 0.45, 0.15, 0.15, {
+			gradient = { rgb(150, 230, 255), rgb(60, 160, 236) },
+			outline = 2.5,
+		}),
+		blob(scope, "Door", 0.42, 0.78, 0.18, 0.28, {
+			gradient = { rgb(196, 120, 70), rgb(140, 76, 40) },
+			corner = 0.3,
+			outline = 2.5,
+		}),
+		blob(scope, "Knob", 0.47, 0.8, 0.04, 0.04, { color = rgb(255, 214, 90) }),
+		egg(scope, "Egg", 0.7, 0.8, 0.2, 0.25),
+		gloss(scope, 0.27, 0.62, 0.06, 0.16, 0),
+	})
 end
 
 -- Eggs: a cracked, spotted egg sitting in a straw nest, with sparkles round it.
@@ -617,6 +685,104 @@ function HudIcons.saddle(scope)
 		gloss(scope, 0.76, 0.24, 0.05, 0.14, 22),
 		sparkle(scope, 0.9, 0.12, 0.18),
 	})
+end
+
+-- Daily rewards: a cream calendar page under a red top with two gold rings, rows of little day squares (the last
+-- one gold), and a big gold star over its corner.
+function HudIcons.calendar(scope)
+	local pieces = {
+		blob(scope, "Page", 0.5, 0.56, 0.8, 0.72, {
+			gradient = { rgb(255, 252, 240), rgb(232, 220, 196) },
+			corner = 0.14,
+			outline = OUTLINE_WIDTH,
+		}),
+		blob(scope, "Top", 0.5, 0.3, 0.8, 0.2, {
+			gradient = { rgb(255, 104, 110), rgb(214, 40, 70) },
+			corner = 0.3,
+			outline = OUTLINE_WIDTH,
+		}),
+		blob(scope, "RingLeft", 0.32, 0.2, 0.09, 0.2, { color = rgb(255, 214, 90), corner = 0.5, outline = 2.5 }),
+		blob(scope, "RingRight", 0.68, 0.2, 0.09, 0.2, { color = rgb(255, 214, 90), corner = 0.5, outline = 2.5 }),
+	}
+	for row = 0, 1 do
+		for column = 0, 2 do
+			local last = row == 1 and column == 2
+			table.insert(
+				pieces,
+				blob(scope, `Day{row * 3 + column + 1}`, 0.28 + column * 0.2, 0.52 + row * 0.2, 0.14, 0.13, {
+					color = if last then rgb(255, 196, 40) else rgb(196, 182, 156),
+					corner = 0.25,
+					outline = if last then 2 else nil,
+				})
+			)
+		end
+	end
+	table.insert(pieces, gloss(scope, 0.2, 0.58, 0.06, 0.24, 0))
+	table.insert(pieces, sparkle(scope, 0.82, 0.76, 0.34, rgb(255, 210, 60)))
+	return picture(scope, "CalendarPicture", pieces)
+end
+
+-- Playtime gifts: a pink present, its lid a little wider, a gold ribbon down its front and over the lid, a gold bow
+-- of two loops on top, a shine and a sparkle.
+function HudIcons.gift(scope)
+	local gold = { rgb(255, 230, 100), rgb(244, 160, 30) }
+	return picture(scope, "GiftPicture", {
+		blob(scope, "LoopLeft", 0.36, 0.2, 0.26, 0.2, { gradient = gold, corner = 0.5, rotation = -24, outline = 2.5 }),
+		blob(scope, "LoopRight", 0.64, 0.2, 0.26, 0.2, { gradient = gold, corner = 0.5, rotation = 24, outline = 2.5 }),
+		blob(scope, "Box", 0.5, 0.66, 0.7, 0.5, {
+			gradient = { rgb(255, 130, 190), rgb(220, 50, 130) },
+			corner = 0.1,
+			outline = OUTLINE_WIDTH,
+		}),
+		blob(scope, "Lid", 0.5, 0.38, 0.84, 0.18, {
+			gradient = { rgb(255, 160, 206), rgb(236, 80, 150) },
+			corner = 0.2,
+			outline = OUTLINE_WIDTH,
+		}),
+		blob(scope, "RibbonDown", 0.5, 0.66, 0.16, 0.5, { gradient = gold, corner = 0.05, outline = 2 }),
+		blob(scope, "RibbonLid", 0.5, 0.38, 0.18, 0.18, { gradient = gold, corner = 0.1, outline = 2 }),
+		blob(scope, "Knot", 0.5, 0.27, 0.14, 0.12, { gradient = gold, corner = 0.5, outline = 2 }),
+		gloss(scope, 0.26, 0.64, 0.07, 0.26, 0),
+		sparkle(scope, 0.88, 0.5, 0.22),
+	})
+end
+
+-- The Lucky Wheel: a round wheel in red with white spokes inside a gold rim, a gold hub, and a red pointer over its
+-- top.
+function HudIcons.wheel(scope)
+	local pieces = {
+		blob(scope, "Rim", 0.5, 0.55, 0.86, 0.86, {
+			gradient = { rgb(255, 228, 100), rgb(240, 150, 20) },
+			outline = OUTLINE_WIDTH,
+		}),
+		blob(scope, "Face", 0.5, 0.55, 0.7, 0.7, { gradient = { rgb(255, 96, 110), rgb(206, 30, 64) } }),
+	}
+	for k = 0, 3 do
+		table.insert(
+			pieces,
+			blob(scope, `Spoke{k + 1}`, 0.5, 0.55, 0.1, 0.66, {
+				color = if k % 2 == 0 then rgb(255, 250, 240) else rgb(120, 200, 255),
+				corner = 0.5,
+				rotation = k * 45,
+			})
+		)
+	end
+	table.insert(
+		pieces,
+		blob(scope, "Hub", 0.5, 0.55, 0.2, 0.2, { gradient = { rgb(255, 236, 130), rgb(230, 150, 20) }, outline = 2.5 })
+	)
+	table.insert(pieces, gloss(scope, 0.3, 0.38, 0.12, 0.2, -30))
+	table.insert(
+		pieces,
+		blob(scope, "Pointer", 0.5, 0.12, 0.18, 0.18, {
+			gradient = { rgb(255, 250, 240), rgb(220, 220, 230) },
+			corner = 0.12,
+			rotation = 45,
+			outline = 2.5,
+		})
+	)
+	table.insert(pieces, sparkle(scope, 0.88, 0.2, 0.2))
+	return picture(scope, "WheelPicture", pieces)
 end
 
 return HudIcons

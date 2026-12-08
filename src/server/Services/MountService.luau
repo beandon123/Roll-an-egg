@@ -51,6 +51,9 @@ local MountService = {}
 -- Told when a player gets on (true) or off (false) their pet, and on getting on, what riding it costs a second;
 -- returns false to keep them off (too tired). Set by RunwayService, which keeps everyone's stamina.
 local ridingChanged: ((Player, boolean, number?) -> boolean)? = nil
+-- The rider's own walking speed, given back to their character when they get off (WalkSpeedService). Without it, the
+-- speed they had when they got on is put back.
+local ownWalkSpeed: ((Player) -> number)? = nil
 
 type Riding = {
 	-- The player wants to be on their pet (they pressed Ride and have not got off).
@@ -153,7 +156,7 @@ local function unsummon(player: Player, left: boolean?)
 		state.model = nil
 		if humanoid then
 			humanoid.HipHeight = state.hipHeight
-			humanoid.WalkSpeed = state.walkSpeed
+			humanoid.WalkSpeed = if ownWalkSpeed then ownWalkSpeed(player) else state.walkSpeed
 		end
 		if ridingChanged then
 			ridingChanged(player, false)
@@ -310,6 +313,11 @@ end
 -- Tells this service who to ask before a player gets on a pet, and to tell when they get off. `changed(player, on,
 -- drain)` (drain: the stamina a second riding this pet costs, when getting on) returns false to keep them off (too
 -- tired).
+-- How fast a rider walks on their own feet, to give back to their character when they get off (WalkSpeedService).
+function MountService.OwnWalkSpeed(speedOf: (Player) -> number)
+	ownWalkSpeed = speedOf
+end
+
 function MountService.OnRidingChanged(changed: (Player, boolean, number?) -> boolean)
 	ridingChanged = changed
 end

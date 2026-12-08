@@ -7,6 +7,7 @@
 -- pet that hatches from it keeps that weight. The weight is a slide on a scale:
 --     the egg's size   about half a player at 100 kg, many times a player at the top
 --     its stamina      heavier eggs need more stamina to ride and claim, within the zone's range (see EggSpec)
+--     its grow time    heavier eggs take longer to grow in the pen, lighter ones less (Shared/HatchMath)
 --     trampling        eggs of TRAMPLE_KG and up roll straight through obstacles and knock them flat, without
 --                      swerving round them or being slowed (a pet tramples the obstacles around its size or smaller,
 --                      so its weight counts through its size: Config/Obstacles PET_TRAMPLE_MARGIN)
@@ -98,6 +99,23 @@ Weights.EGG_STAMINA = {
 	{ kg = 99_000_000, value = 2.5 },
 } :: { Point }
 Weights.LAST_ZONE_CEILING = 1.5
+
+-- How many times its zone and rarity's grow time (Config/Rarities.hatchTime) an egg takes to grow in the pen (decided
+-- 4 Dec 2026: lighter eggs grow quicker, heavier ones slower). The heaviest runway eggs (just under 50 million kg) take
+-- about 4.3 times as long, and the Titanic eggs of the event go on from there up to 7 times for the heaviest, 99 million
+-- kg (both decided 4 Dec 2026: a typical T-Rex egg takes 2 hours, the heaviest runway one about 8.6, the heaviest
+-- Titanic one 14). Proposed below the typical weight: the same shares as stamina, income and riding cost, so a 100 kg
+-- egg grows in half the time.
+Weights.HATCH_TIME = {
+	{ kg = 100, value = 0.5 },
+	{ kg = 1_000, value = 0.65 },
+	{ kg = 10_000, value = 0.85 },
+	{ kg = 50_000, value = 1 },
+	{ kg = 1_000_000, value = 1.9 },
+	{ kg = 10_000_000, value = 3 },
+	{ kg = 50_000_000, value = 4.3 },
+	{ kg = 99_000_000, value = 7 },
+} :: { Point }
 
 -- Eggs this heavy or heavier trample obstacles: they roll straight through, knocking them flat, and are neither slowed
 -- nor cost their rider stamina. Giant and bigger. (Pets trample by size instead, decided 27 Nov 2026.)

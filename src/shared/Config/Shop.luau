@@ -22,6 +22,8 @@ export type Grant =
 	| { kind: "GolemEggs", count: number }
 	-- Skip Growth: finishes the egg (or eggs) the player asked to skip (ShopService remembers which).
 	| { kind: "SkipGrowth" }
+	-- Lucky Wheel spins or playtime gifts sooner: one of Config/Rewards' products, by its id (RewardService).
+	| { kind: "Rewards", product: string }
 
 -- "Claim x3" on the Welcome Back popup (Logic/Offline): pays a player's offline earnings three times over instead of
 -- once. A developer product, like the rest, but never shown in the shop itself.
@@ -106,6 +108,7 @@ export type Pack = {
 
 local Economy = require(script.Parent.Economy)
 local GolemEgg = require(script.Parent.GolemEgg)
+local Rewards = require(script.Parent.Rewards)
 local Sticks = require(script.Parent.Sticks)
 local Zones = require(script.Parent.Zones)
 
@@ -243,6 +246,16 @@ local passes: { Pass } = {
 		description = "Every pet in your pen earns double",
 		gamePassId = 0,
 		robux = 199,
+	},
+	-- Walk twice as fast (Tuning.SPEED_PASS_MULTIPLIER; decided 4 Dec 2026, 30 Robux).
+	{
+		id = "DoubleSpeed",
+		order = 2,
+		title = "x2 SPEED",
+		tagline = "FOREVER!",
+		description = "Walk twice as fast everywhere",
+		gamePassId = 0,
+		robux = 30,
 	},
 }
 
@@ -426,6 +439,11 @@ function Shop.rewardForProductId(productId: number): (Grant?, string?)
 	for _, step in Shop.SkipGrowthSteps do
 		if step.productId == productId then
 			return { kind = "SkipGrowth" }, Shop.GROW_ALL_ID
+		end
+	end
+	for _, product in Rewards.Products do
+		if product.productId == productId then
+			return { kind = "Rewards", product = product.id }, product.id
 		end
 	end
 	return nil, nil

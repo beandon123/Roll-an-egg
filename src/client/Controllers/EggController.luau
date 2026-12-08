@@ -22,7 +22,7 @@
 -- its trail one loop back ("echo" dust), ready for when the player arrives there.
 --
 -- Server events (decided 1 Dec 2026; Config/Events): a Titan egg (50 million kg or more: Shared/EggSpec) is drawn huge,
--- labelled TITAN, and comes down out of the sky where it lands, with a thud of dust and a ring across the ground; a
+-- labelled TITANIC, and comes down out of the sky where it lands, with a thud of dust and a ring across the ground; a
 -- magma egg (one a meteor turned, Molten) is drawn black with glowing cracks (Shared/EggModels), and is rebuilt that
 -- way the moment the server says a meteor turned it, with a burst of embers.
 --
@@ -47,6 +47,10 @@
 -- An egg about to disappear flickers for its last few seconds first (Shared/EggMotion.flickerOut): a riderless egg
 -- nearing its fade line, and every riderless egg as the runway closes. Each device works out when from the shared
 -- clock (where the egg is, and Shared/CycleClock), so nothing is sent.
+--
+-- A tutorial starter egg (Config/Tutorial) rolls slower (Shared/EggSpec.forStarter) and only its player can land on
+-- it; everyone else passes through it. While it waits for its player to leap, it rocks gently from side to side, and
+-- it sets off (or goes back to wait) when the server says so (Net.EggRestarted).
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -152,6 +156,9 @@ local OFFSET_SETTLE = 6
 
 -- How long a bumped egg wobbles.
 local WOBBLE_TIME = 0.6
+-- A starter egg waiting for its player rocks from side to side this far (radians), this many times a second.
+local WAIT_ROCK = 0.14
+local WAIT_ROCK_RATE = 0.7
 
 -- The red circle round the egg a jumping local player is heading for: how far it runs outside the egg's ends, and
 -- how much closer it draws in once the magnet has hold of them. Until then it gently swells and shrinks, by
@@ -186,11 +193,21 @@ export type ClientEgg = {
 	targetLateral: number,
 	path: any,
 	offset: number,
+	-- While it is ridden: where its rider last had it and which way it faced (Shared/EggMotion.driveAt; decided 4 Dec
+	-- 2026, ridden eggs are turned by their riders). The local rider's device moves it every frame (RideController);
+	-- another rider's egg is carried on from the last report, drawn `driveOffsetX` and `driveOffsetZ` studs off it
+	-- while it eases onto each new one. `drawHeading` is the way it is drawn facing.
+	drive: Drive?,
+	driveOffsetX: number,
+	driveOffsetZ: number,
+	drawHeading: number,
 	riderUserId: number?,
 	-- Who claimed it, once someone has. Nobody else can get on it, and it disappears when they get off.
 	ownerUserId: number?,
 	-- Its mutation: "Molten" for a magma egg, else nil.
 	variant: string?,
+	-- A tutorial starter egg: the UserId of the only player who can get on it.
+	starterFor: number?,
 	-- Set while it bounces before cracking (its rider ran out of stamina).
 	bounceTime: number?,
 	cracking: boolean,
@@ -242,6 +259,9 @@ export type ClientEgg = {
 -- gravity pulls them down.
 export type Jumper = { x: number, y: number, z: number, vx: number, vy: number, vz: number, gravity: number }
 
+-- Where a ridden egg was and which way it faced (as Shared/EggMotion's Drive).
+export type Drive = { z: number, lateral: number, heading: number, time: number }
+
 local EggController = {}
 
 local eggs: { [number]: ClientEgg } = {}
@@ -261,6 +281,16 @@ local lastJumpFrame = 0
 local targetRing: BillboardGui? = nil
 local targetStroke: UIStroke? = nil
 local targetOutline: UIStroke? = nil
+-- The tutorial hides every egg but a new player's own starter egg until they have caught it (HideOthers, from
+-- TutorialController): whether it does now, and the egg still shown.
+local othersHidden = false
+local keptEggId: number? = nil
+
+-- Whether an egg is hidden on this device by the tutorial: not drawn, not announced and not to land on. The egg the
+-- local player is riding always shows.
+local function hiddenHere(egg: ClientEgg): boolean
+	return othersHidden and egg.id ~= keptEggId and egg.riderUserId ~= localPlayer.UserId
+end
 
 local function rgb(color: { number }): Color3
 	return Color3.fromRGB(color[1], color[2], color[3])
@@ -345,7 +375,7 @@ local function getTemplate(spec, kind: string, variant: string?): Model
 end
 
 -- A copy of the egg's model, with the label that shows its rarity, weight and stamina requirement. A Titan egg's label
--- is much bigger, reads from much further off and says TITAN; a magma egg's says MAGMA.
+-- is much bigger, reads from much further off and says TITANIC; a magma egg's says MAGMA.
 local function buildModel(spec, kind: string, rarity: string, id: number, variant: string?): (Model, Part, TextLabel)
 	local rarityColor = rgb(Rarities.Info[rarity].color)
 
@@ -370,7 +400,7 @@ local function buildModel(spec, kind: string, rarity: string, id: number, varian
 		rarityColor = MAGMA_COLOR
 	end
 	if spec.titan then
-		name = "TITAN " .. name
+		name = "TITANIC " .. name
 		rarityColor = TITAN_COLOR
 	end
 	newLabel(billboard, name, rarityColor, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.4))
@@ -495,8 +525,21 @@ local function addDust(name: string, model: Model, spec): (BasePart, { ParticleE
 	return dust, emitters
 end
 
+-- Where a ridden egg is, as on the server (Logic/RunwaySim): carried on from its drive the way it faces, no further
+-- back than the start of the runway, on the runway, and carried back in the endless last zone.
+local function drivePosition(egg: ClientEgg, drive: Drive, now: number): (number, number)
+	local z, lateral = EggMotion.driveAt(drive, egg.spawnTime, egg.spec.rollSpeed, now, egg.slow)
+	z = Runway.wrapZ(math.max(z, EggMotion.minDriveZ(egg.spec.radius)))
+	return z, Runway.clampLateral(lateral, egg.spec.halfLength, z)
+end
+
 -- Where an egg is down the runway (carried back in the endless last zone: Runway.wrapZ), as on the server.
 local function eggZ(egg: ClientEgg, now: number): number
+	local drive = egg.drive
+	if drive then
+		local z = drivePosition(egg, drive, now)
+		return z
+	end
 	return Runway.wrapZ(EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, now, egg.slow))
 end
 
@@ -507,6 +550,11 @@ end
 
 -- Where an egg is drawn side to side: where its rider has it, or along its path round the obstacles.
 local function currentLateral(egg: ClientEgg, now: number): number
+	local drive = egg.drive
+	if drive then
+		local _, lateral = drivePosition(egg, drive, now)
+		return lateral + egg.driveOffsetX
+	end
 	if egg.riderUserId ~= nil then
 		return egg.lateral
 	end
@@ -556,7 +604,7 @@ end
 -- it really is, so it carries them back one loop when it gets there; every other egg is drawn at its copy nearest
 -- them.
 local function eggPosition(egg: ClientEgg, now: number, referenceZ: number): (number, number, number, number)
-	local z = eggZ(egg, now) + egg.zNudge
+	local z = eggZ(egg, now) + egg.zNudge + egg.driveOffsetZ
 	if egg.riderUserId ~= localPlayer.UserId then
 		z = Runway.nearestImage(z, referenceZ)
 	end
@@ -594,7 +642,7 @@ end
 -- anyone near.
 local function titanImpact(egg: ClientEgg)
 	local x, z = egg.drawnX, egg.drawnZ
-	if eggs[egg.id] ~= egg or x == nil or z == nil then
+	if eggs[egg.id] ~= egg or x == nil or z == nil or hiddenHere(egg) then
 		return
 	end
 	if egg.dustEmitters and egg.puffs then
@@ -799,14 +847,15 @@ local function standHeight(character: Model, root: BasePart): number
 	return (if leg and leg:IsA("BasePart") then leg.Size.Y else 2) + root.Size.Y / 2
 end
 
--- Holds a rider's character on top of an egg, standing on it, facing along the runway.
-local function pinRider(userId: number, x: number, y: number, z: number, radius: number)
+-- Holds a rider's character on top of an egg, standing on it, facing the way it rolls (`heading`: turned from
+-- straight down the runway, which winds).
+local function pinRider(userId: number, x: number, y: number, z: number, radius: number, heading: number)
 	local player = Players:GetPlayerByUserId(userId)
 	local character = player and player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if character and root and root:IsA("BasePart") then
 		root.CFrame = CFrame.new(x, y + radius + standHeight(character, root), z)
-			* CFrame.Angles(0, Runway.heading(z), 0)
+			* CFrame.Angles(0, Runway.heading(z) + heading, 0)
 			* FACE_FORWARD
 	end
 end
@@ -830,15 +879,19 @@ local function draw(
 		else
 			egg.wobbleAt = nil
 		end
+	elseif egg.starterFor ~= nil and now < egg.spawnTime then
+		-- A starter egg waiting for its player to leap rocks gently.
+		wobble = CFrame.Angles(0, 0, math.sin(now * WAIT_ROCK_RATE * 2 * math.pi) * WAIT_ROCK)
 	end
 	local angle = EggMotion.rollAngle(rolled(egg, now), egg.spec.radius)
-	-- Turned to face along the runway (it winds), then rolled about its own axis across it.
-	local heading = CFrame.Angles(0, Runway.heading(z), 0)
+	-- Turned to face along the runway (it winds) and the way its rider has turned it, then rolled about its own axis
+	-- across that.
+	local heading = CFrame.Angles(0, Runway.heading(z) + egg.drawHeading, 0)
 	setPose(egg, CFrame.new(x, y, z) * heading * wobble * CFrame.Angles(angle, 0, 0) * egg.facing)
 	egg.drawnX, egg.drawnZ = x, z
 	updateDust(egg, x, z, cameraPosition, echoing)
 	if egg.riderUserId ~= nil then
-		pinRider(egg.riderUserId, x, y, z, egg.spec.radius)
+		pinRider(egg.riderUserId, x, y, z, egg.spec.radius, egg.drawHeading)
 	end
 end
 
@@ -912,6 +965,11 @@ local function addEgg(data): ClientEgg?
 	if spec == nil then
 		return nil
 	end
+	-- A tutorial starter egg rolls slower.
+	local starterFor = if typeof(data.starter) == "number" then data.starter else nil
+	if starterFor then
+		spec = EggSpec.forStarter(spec)
+	end
 	-- The egg must be one of that zone's eggs of that rarity; fall back to the first one if not.
 	local kind = data.kind
 	if typeof(kind) ~= "string" or not table.find(EggSpec.eggsOf(data.zone, data.rarity), kind) then
@@ -926,6 +984,17 @@ local function addEgg(data): ClientEgg?
 	local startZ = if typeof(data.startZ) == "number" then data.startZ else spec.startZ
 	local fadeZ = EggSpec.fadeZ(data.zone, startZ)
 	local pathZ = if typeof(data.pathZ) == "number" then data.pathZ else startZ
+	-- Someone riding it, when this player joined: where they had it and which way it faced.
+	local drive = data.drive
+	if
+		typeof(drive) ~= "table"
+		or typeof(drive.z) ~= "number"
+		or typeof(drive.lateral) ~= "number"
+		or typeof(drive.heading) ~= "number"
+		or typeof(drive.time) ~= "number"
+	then
+		drive = nil
+	end
 	local egg: ClientEgg = {
 		id = data.id,
 		zone = data.zone,
@@ -939,9 +1008,14 @@ local function addEgg(data): ClientEgg?
 		targetLateral = data.lateral,
 		path = Obstacles.planPath(data.lateral, pathZ, fadeZ, spec.halfLength, spec.radius, spec.tramples),
 		offset = 0,
+		drive = if data.rider ~= nil then drive else nil,
+		driveOffsetX = 0,
+		driveOffsetZ = 0,
+		drawHeading = if data.rider ~= nil and drive then drive.heading else 0,
 		riderUserId = data.rider,
 		ownerUserId = data.owner,
 		variant = if typeof(data.variant) == "string" then data.variant else nil,
+		starterFor = starterFor,
 		bounceTime = data.bounceTime,
 		cracking = data.bounceTime ~= nil,
 		slow = if typeof(data.slow) == "table" then data.slow else nil,
@@ -961,12 +1035,14 @@ local function addEgg(data): ClientEgg?
 	}
 	eggs[egg.id] = egg
 
-	-- Drawn at once if the camera could see it (or the local player is riding it); otherwise once it comes near.
+	-- Drawn at once if the camera could see it (or the local player is riding it); otherwise once it comes near (and not
+	-- while the tutorial hides it).
 	local now = Workspace:GetServerTimeNow()
 	local referenceZ = getReferenceZ(now)
 	local cameraPosition = getCameraPosition()
 	local x, y, z = eggPosition(egg, now, referenceZ)
-	if egg.riderUserId == localPlayer.UserId or reachOf(egg, cameraPosition, x, y, z) <= drawRanges() then
+	local inSight = egg.riderUserId == localPlayer.UserId or reachOf(egg, cameraPosition, x, y, z) <= drawRanges()
+	if inSight and not hiddenHere(egg) then
 		showEgg(egg, now, referenceZ, cameraPosition)
 	end
 	-- A Titan egg coming down hits the ground with a thud.
@@ -1140,10 +1216,21 @@ local function render(deltaTime: number)
 			egg.zNudge = if math.abs(egg.zNudge) < 0.01 then 0 else egg.zNudge * nudgeSettle
 		end
 		-- The local rider steers their own egg directly (see RideController); everyone else's eases toward
-		-- the last position the server reported. A riderless egg settles onto its path.
+		-- the last position the server reported, and turns to face the way it does. A riderless egg settles onto its
+		-- path.
 		local riderId = egg.riderUserId
+		local drive = egg.drive
 		if riderId == nil then
 			egg.offset *= settle
+		elseif drive then
+			if riderId == localUserId then
+				egg.drawHeading = drive.heading
+			else
+				egg.driveOffsetX = if math.abs(egg.driveOffsetX) < 0.01 then 0 else egg.driveOffsetX * settle
+				egg.driveOffsetZ = if math.abs(egg.driveOffsetZ) < 0.01 then 0 else egg.driveOffsetZ * settle
+				egg.drawHeading += EggMotion.wrapAngle(drive.heading - egg.drawHeading) * smoothing
+			end
+			egg.lateral = currentLateral(egg, now)
 		elseif riderId ~= localUserId then
 			egg.lateral += (egg.targetLateral - egg.lateral) * smoothing
 		end
@@ -1160,6 +1247,16 @@ local function render(deltaTime: number)
 
 		local x, y, z = eggPosition(egg, now, referenceZ)
 		local mine = riderId == localUserId
+		if hiddenHere(egg) then
+			-- Hidden by the tutorial: put away if it was drawn (its rider, also hidden, is still held on it).
+			if egg.model then
+				hideEgg(egg)
+			end
+			if riderId ~= nil then
+				pinRider(riderId, x, y, z, egg.spec.radius, egg.drawHeading)
+			end
+			continue
+		end
 		if egg.model == nil then
 			local reach = reachOf(egg, cameraPosition, x, y, z)
 			if mine or reach <= drawRange then
@@ -1178,14 +1275,14 @@ local function render(deltaTime: number)
 				updateFlicker(egg, now, reach <= FLICKER_DISTANCE)
 			elseif riderId ~= nil then
 				-- Out of sight, but its rider is still held on it.
-				pinRider(riderId, x, y, z, egg.spec.radius)
+				pinRider(riderId, x, y, z, egg.spec.radius, egg.drawHeading)
 			end
 			continue
 		elseif not mine and reachOf(egg, cameraPosition, x, y, z) > hideRange then
 			-- Gone far out of sight: put away until it comes near again.
 			hideEgg(egg)
 			if riderId ~= nil then
-				pinRider(riderId, x, y, z, egg.spec.radius)
+				pinRider(riderId, x, y, z, egg.spec.radius, egg.drawHeading)
 			end
 			continue
 		end
@@ -1226,14 +1323,43 @@ function EggController.SetRider(eggId: number, userId: number)
 	if egg == nil then
 		return
 	end
-	-- A little way in from a bank, as on the server (Runway.mountLateral).
+	-- A little way in from a bank, as on the server (Runway.mountLateral), facing down the runway.
 	local now = Workspace:GetServerTimeNow()
-	local lateral = Runway.mountLateral(currentLateral(egg, now), egg.spec.halfLength, eggZ(egg, now))
+	local z = eggZ(egg, now)
+	local lateral = Runway.mountLateral(currentLateral(egg, now), egg.spec.halfLength, z)
 	egg.riderUserId = userId
 	egg.lateral = lateral
 	egg.targetLateral = lateral
 	egg.offset = 0
+	egg.drive = { z = z, lateral = lateral, heading = 0, time = now }
+	egg.driveOffsetX, egg.driveOffsetZ, egg.drawHeading = 0, 0, 0
 	refreshLabel(egg)
+end
+
+-- Where a ridden egg is now and which way it faces, from the server (Net.EggLateral): `lateral` across the runway, `z`
+-- down it, and `heading`, at `time`. Someone else's egg eases onto it from where it is drawn; the local player's own
+-- egg is moved on their device (RideController) and only takes `lateral` from a bounce off a bank (onEdge there).
+function EggController.SetDrive(eggId: number, lateral: number, z: number?, heading: number?, time: number?)
+	local egg = eggs[eggId]
+	if egg == nil or egg.riderUserId == localPlayer.UserId or typeof(lateral) ~= "number" then
+		return
+	end
+	egg.targetLateral = lateral
+	if typeof(z) ~= "number" or typeof(heading) ~= "number" or typeof(time) ~= "number" then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	local hadDrive = egg.drive ~= nil
+	local beforeZ = eggZ(egg, now) + egg.driveOffsetZ
+	local beforeX = currentLateral(egg, now)
+	egg.drive = { z = z, lateral = lateral, heading = heading, time = time }
+	if hadDrive then
+		local afterZ, afterX = drivePosition(egg, egg.drive :: Drive, now)
+		egg.driveOffsetZ = math.clamp(Runway.nearestImage(beforeZ, afterZ) - afterZ, -NUDGE_LIMIT, NUDGE_LIMIT)
+		egg.driveOffsetX = math.clamp(beforeX - afterX, -NUDGE_LIMIT, NUDGE_LIMIT)
+	else
+		egg.drawHeading = heading
+	end
 end
 
 -- Calls `visit(userId, egg)` for every egg someone is riding.
@@ -1282,6 +1408,9 @@ local function landable(egg: ClientEgg, ignoreEggId: number?): boolean
 		and egg.ownerUserId == nil
 		and not egg.cracking
 		and egg.id ~= ignoreEggId
+		-- (Someone else's tutorial starter egg is only to look at, and one the tutorial hides is not there at all.)
+		and (egg.starterFor == nil or egg.starterFor == localPlayer.UserId)
+		and not hiddenHere(egg)
 		and landingLift(egg, Workspace:GetServerTimeNow()) == 0
 end
 
@@ -1385,7 +1514,8 @@ function EggController.IsLandable(eggId: number, ignoreEggId: number?): boolean
 	return egg ~= nil and landable(egg, ignoreEggId)
 end
 
--- The egg a player in the air is heading for, if any (Shared/JumpAim.pick). `currentId` is the one picked last frame.
+-- The egg a player in the air is heading for, if any (Shared/JumpAim.pick): one they are already within the magnet's
+-- reach of, or else the one they will come down on. `currentId` is the one picked last frame.
 function EggController.FindTarget(jumper: Jumper, now: number, ignoreEggId: number?, currentId: number?): number?
 	local targets = {}
 	for _, egg in eggs do
@@ -1399,7 +1529,8 @@ function EggController.FindTarget(jumper: Jumper, now: number, ignoreEggId: numb
 		currentId,
 		Tuning.JUMP_AIM_RANGE,
 		Tuning.JUMP_AIM_SWITCH,
-		Tuning.JUMP_AIM_LOOKAHEAD
+		Tuning.JUMP_AIM_LOOKAHEAD,
+		{ range = Tuning.JUMP_MAGNET_RANGE, height = Tuning.JUMP_MAGNET_HEIGHT }
 	)
 end
 
@@ -1507,6 +1638,54 @@ function EggController.SetLocalMaxStamina(maxStamina: number)
 	end
 end
 
+-- A tutorial starter egg sets off from where it waits (`spawnTime`: now), or goes back there to wait (`spawnTime` far
+-- ahead), from `lateral` across the runway. Going back, it fades in there as if new.
+local function restartEgg(eggId: number, spawnTime: number, lateral: number)
+	local egg = eggs[eggId]
+	if egg == nil or typeof(spawnTime) ~= "number" or typeof(lateral) ~= "number" then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	egg.spawnTime = spawnTime
+	egg.slow = nil
+	egg.zNudge = 0
+	egg.bounceTime = nil
+	egg.cracking = false
+	if egg.riderUserId == nil then
+		setPath(egg, lateral, egg.startZ, now, lateral)
+		egg.targetLateral = lateral
+	end
+	if spawnTime > now then
+		appear(egg)
+	end
+end
+
+-- Whether this egg is a tutorial starter egg still waiting for its player to leap.
+function EggController.IsWaiting(eggId: number): boolean
+	local egg = eggs[eggId]
+	return egg ~= nil and egg.starterFor ~= nil and Workspace:GetServerTimeNow() < egg.spawnTime
+end
+
+-- Where an egg is drawn this frame, in the world (x, the height of its middle, z), and its radius; nil if this device
+-- does not know it.
+function EggController.Where(eggId: number): (Vector3?, number?)
+	local egg = eggs[eggId]
+	if egg == nil then
+		return nil, nil
+	end
+	local now = Workspace:GetServerTimeNow()
+	local x, y, z = eggPosition(egg, now, getReferenceZ(now))
+	return Vector3.new(x, y, z), egg.spec.radius
+end
+
+-- For the tutorial (decided 4 Dec 2026): until a new player has caught their starter egg, every other egg is hidden on
+-- their device, so they see only `keepEggId` (their own; nil while they have none). `hide` false shows them all
+-- again, as they come within sight.
+function EggController.HideOthers(hide: boolean, keepEggId: number?)
+	othersHidden = hide
+	keptEggId = if hide then keepEggId else nil
+end
+
 -- The egg list sent by the server when this client asked for its snapshot.
 function EggController.LoadSnapshot(list)
 	if typeof(list) ~= "table" then
@@ -1524,7 +1703,7 @@ function EggController.Init()
 
 	Net.EggSpawned.OnClientEvent:Connect(function(data, shouldAnnounce: boolean?)
 		local egg = addEgg(data)
-		if egg and shouldAnnounce then
+		if egg and shouldAnnounce and not hiddenHere(egg) then
 			announce(egg)
 		end
 	end)
@@ -1537,12 +1716,23 @@ function EggController.Init()
 		end
 	end)
 
-	Net.EggLeft.OnClientEvent:Connect(function(eggId: number, time: number, lateral: number, cracking: boolean?)
-		local egg = eggs[eggId]
-		if egg then
+	Net.EggLeft.OnClientEvent:Connect(
+		function(eggId: number, time: number, lateral: number, cracking: boolean?, leftZ: number?)
+			local egg = eggs[eggId]
+			if egg == nil then
+				return
+			end
 			local now = Workspace:GetServerTimeNow()
 			-- Drawn from where it is now, settling onto the path the server set it on from where it was left.
 			local drawn = currentLateral(egg, now)
+			local drawnZ = eggZ(egg, now) + egg.driveOffsetZ
+			if egg.drive and typeof(leftZ) == "number" then
+				-- Wherever its rider had turned it, it rolls on down the runway from where it was left (as on the server).
+				egg.startZ = EggMotion.startZFrom(leftZ, egg.spawnTime, egg.spec.rollSpeed, time, egg.slow)
+			end
+			egg.drive = nil
+			egg.driveOffsetX, egg.driveOffsetZ, egg.drawHeading = 0, 0, 0
+			egg.zNudge = math.clamp(egg.zNudge + drawnZ - eggZ(egg, now), -NUDGE_LIMIT, NUDGE_LIMIT)
 			egg.riderUserId = nil
 			setPath(egg, lateral, eggZ(egg, time), now, drawn)
 			if cracking then
@@ -1552,7 +1742,7 @@ function EggController.Init()
 			egg.targetLateral = lateral
 			refreshLabel(egg)
 		end
-	end)
+	)
 
 	Net.EggClaimed.OnClientEvent:Connect(function(eggId: number, userId: number)
 		local egg = eggs[eggId]
@@ -1564,6 +1754,7 @@ function EggController.Init()
 
 	Net.EggSlowed.OnClientEvent:Connect(EggController.SetSlow)
 	Net.EggMutated.OnClientEvent:Connect(mutateEgg)
+	Net.EggRestarted.OnClientEvent:Connect(restartEgg)
 
 	-- Performance Mode thins the clouds of the eggs already drawn too.
 	PerformanceController.OnChanged(function()
@@ -1576,12 +1767,7 @@ function EggController.Init()
 		end
 	end)
 
-	Net.EggLateral.OnClientEvent:Connect(function(eggId: number, lateral: number)
-		local egg = eggs[eggId]
-		if egg and egg.riderUserId ~= localPlayer.UserId then
-			egg.targetLateral = lateral
-		end
-	end)
+	Net.EggLateral.OnClientEvent:Connect(EggController.SetDrive)
 
 	-- Just before the camera updates, so the camera follows a rider smoothly.
 	RunService:BindToRenderStep("RollAnEgg_Eggs", Enum.RenderPriority.Camera.Value - 10, render)

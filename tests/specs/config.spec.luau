@@ -34,7 +34,9 @@ return function(harness)
 				expect.truthy(higher.size > lower.size and higher.size <= 1.5, "size")
 				expect.truthy(higher.claimTime > lower.claimTime, "claimTime")
 				expect.truthy(higher.rollSpeed > lower.rollSpeed, "rollSpeed")
-				expect.truthy(higher.hatchTime > lower.hatchTime, "hatchTime")
+				-- A rarer egg's grow times start where the rarity below's end (decided 4 Dec 2026).
+				expect.truthy(higher.hatchTime.from >= lower.hatchTime.to, "hatchTime")
+				expect.truthy(higher.hatchTime.to >= higher.hatchTime.from, "hatchTime range")
 			end
 		end)
 
@@ -344,7 +346,11 @@ return function(harness)
 				table.find(AdminTools.WALK_SPEEDS, AdminTools.DEFAULT_WALK_SPEED),
 				"default walk speed offered"
 			)
-			expect.equal(AdminTools.DEFAULT_WALK_SPEED, 16, "Roblox's own walk speed")
+			expect.equal(
+				AdminTools.DEFAULT_WALK_SPEED,
+				Tuning.WALK_SPEED,
+				"everyone's own walk speed (32 since 4 Dec 2026)"
+			)
 			expect.truthy(AdminTools.MAX_GIVE <= AdminTools.MAX_INVENTORY)
 			local hungriest = 0
 			for _, zone in Zones.List do

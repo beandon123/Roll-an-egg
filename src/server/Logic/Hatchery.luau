@@ -18,7 +18,9 @@ local HatchMath = require(Shared.HatchMath)
 local PetWorth = require(Shared.PetWorth)
 local Plots = require(Shared.Plots)
 local Rarities = require(Shared.Config.Rarities)
+local Rewards = require(Shared.Config.Rewards)
 local Tuning = require(Shared.Config.Tuning)
+local Tutorial = require(Shared.Config.Tutorial)
 local Weight = require(Shared.Weight)
 local Zones = require(Shared.Config.Zones)
 
@@ -34,6 +36,8 @@ export type EggItem = {
 	kg: number,
 	claimedAt: number,
 	variant: string?,
+	-- The tutorial's starter egg (Config/Tutorial): it grows in Tutorial.GROW_TIME and its pet hatches Normal.
+	starter: boolean?,
 }
 
 -- An egg hatching in the pen: where it was put down (see Shared/Plots: studs in from the plaza-side fence, and
@@ -50,6 +54,10 @@ export type Incubating = {
 	along: number,
 	-- The mutation its pet hatches with, from a fused egg (EggItem.variant); nil means one is rolled.
 	variant: string?,
+	-- The tutorial's starter egg (EggItem.starter).
+	starter: boolean?,
+	-- The owner's Hatch boost running for it (a reward; Shared/HatchMath, Logic/Rewards.syncHatch), or nil.
+	speed: HatchMath.Speed?,
 }
 
 -- A hatched pet. `kind` is its design name in Shared/PetModels; `egg` is the egg it came from.
@@ -91,8 +99,10 @@ local Hatchery = {}
 -- Jungle went in as zone 4, ahead of the Ocean, at version 3. Older saves' eggs and pets from zone 4 on move one on.
 local ZONE_INSERTS = { { at = 4, version = 3 } }
 
--- Pets renamed since: the Meerkat became the Horned Lizard (decided 23 Nov 2026).
-local RENAMED_PETS = { Meerkat = "HornedLizard" }
+-- Pets renamed since: the Meerkat became the Horned Lizard (decided 23 Nov 2026). The Clock Tower and Orrery Titans
+-- were in the Titan Egg for a day, then deleted (3 Dec 2026): one a save holds becomes the Clockwork Titan, whose
+-- looks they were drawn as (same egg, zone and Eternal rarity).
+local RENAMED_PETS = { Meerkat = "HornedLizard", ClockTowerTitan = "ClockworkGolem", OrreryTitan = "ClockworkGolem" }
 
 -- Eggs whose rarity has changed since: the Sandy egg (the Horned Lizard's) and the Fennec egg swapped rarities
 -- (decided 23 Nov 2026). Saved eggs and pets keep the rarity they had, so theirs are brought up to date.
@@ -309,9 +319,10 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- Eggs
 
--- The egg an inventory item is (its design name).
+-- The egg an inventory item is (its design name). The egg of the Lucky Wheel's pet (Config/Rewards.WHEEL_PET) is in
+-- no zone's lineup, and stays itself in whichever zone it counts as.
 function Hatchery.eggKindOf(item: { zone: number, rarity: string, kind: string? }): string
-	if item.kind and EggSpec.placeOf(item.kind) == item.zone then
+	if item.kind and (EggSpec.placeOf(item.kind) == item.zone or item.kind == Rewards.WHEEL_PET.egg) then
 		return item.kind
 	end
 	return EggSpec.pickEgg(item.zone, item.rarity, 0) or "Leafy"
@@ -319,6 +330,9 @@ end
 
 -- The pet that hatches from an egg (its design name).
 function Hatchery.petOf(eggKind: string): string
+	if eggKind == Rewards.WHEEL_PET.egg then
+		return Rewards.WHEEL_PET.kind
+	end
 	for _, zone in Zones.List do
 		for _, entry in zone.eggs do
 			if entry.egg == eggKind then
@@ -399,10 +413,14 @@ function Hatchery.place(data: Data, eggUid: string, inward: number, along: numbe
 		kind = Hatchery.eggKindOf(item),
 		kg = Weight.clean(item.kg),
 		placedAt = now,
-		bonus = 0,
+		-- The tutorial's starter egg grows in Tutorial.GROW_TIME: the rest of its rarity's time is banked at once.
+		bonus = if item.starter
+			then math.max(0, HatchMath.hatchTime(item.zone, item.rarity, item.kg) - Tutorial.GROW_TIME)
+			else 0,
 		inward = spotInward,
 		along = spotAlong,
 		variant = item.variant,
+		starter = item.starter,
 	}
 	table.insert(data.Hatching, entry)
 	return entry, nil
@@ -412,7 +430,7 @@ end
 function Hatchery.ready(data: Data, now: number): { Incubating }
 	local done = {}
 	for _, entry in data.Hatching do
-		if HatchMath.timeLeft(entry.placedAt, entry.bonus, entry.rarity, now) <= 0 then
+		if HatchMath.timeLeft(entry, now) <= 0 then
 			table.insert(done, entry)
 		end
 	end
@@ -444,7 +462,8 @@ function Hatchery.hatch(data: Data, entry: Incubating, now: number, petUid: stri
 		egg = entry.kind,
 		zone = entry.zone,
 		rarity = entry.rarity,
-		variant = entry.variant or PetWorth.rollVariant(variantRoll),
+		-- (The tutorial's starter egg always hatches a Normal pet.)
+		variant = entry.variant or (if entry.starter then "Normal" else PetWorth.rollVariant(variantRoll)),
 		kg = Weight.clean(entry.kg),
 		inPen = penCount(data) < Hatchery.petCapacity(data),
 		hatchedAt = now,
@@ -468,7 +487,7 @@ function Hatchery.open(data: Data, uid: string, now: number, petUid: string, var
 	if entry == nil then
 		return nil, "NoEgg"
 	end
-	if HatchMath.timeLeft(entry.placedAt, entry.bonus, entry.rarity, now) > 0 then
+	if HatchMath.timeLeft(entry, now) > 0 then
 		return nil, "NotReady"
 	end
 	if #data.Pets >= Tuning.MAX_PETS then
@@ -483,7 +502,7 @@ function Hatchery.growthLeft(data: Data, now: number, uid: string?): number
 	local total = 0
 	for _, entry in data.Hatching do
 		if uid == nil or entry.uid == uid then
-			total += HatchMath.timeLeft(entry.placedAt, entry.bonus, entry.rarity, now)
+			total += HatchMath.timeLeft(entry, now)
 		end
 	end
 	return total
@@ -495,7 +514,7 @@ function Hatchery.finishGrowing(data: Data, now: number, uid: string?): number
 	local count = 0
 	for _, entry in data.Hatching do
 		if uid == nil or entry.uid == uid then
-			local left = HatchMath.timeLeft(entry.placedAt, entry.bonus, entry.rarity, now)
+			local left = HatchMath.timeLeft(entry, now)
 			if left > 0 then
 				-- A second over, so rounding never leaves a sliver of time to wait.
 				entry.bonus += left + 1
@@ -649,6 +668,7 @@ function Hatchery.state(data: Data, incomeMultiplier: number?)
 			kg = item.kg,
 			claimedAt = item.claimedAt,
 			variant = item.variant,
+			starter = item.starter,
 		})
 	end
 	return {

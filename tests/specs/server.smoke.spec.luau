@@ -37,6 +37,14 @@ return function(harness)
 			typical.RUNWAY_ROLL = { { from = typical.TYPICAL_KG, to = typical.TYPICAL_KG, chance = 1 } }
 			session:override(module, typical)
 		end
+		if not options.tutorial then
+			-- Every player these tests start is brand new, so each would start the tutorial (Config/Tutorial): it is off
+			-- unless a test asks for it.
+			local module = session:service("ReplicatedStorage").Shared.Config.Tutorial
+			local config = table.clone(session:require(module))
+			config.ENABLED = false
+			session:override(module, config)
+		end
 		if options.admins then
 			session:override(server.Config.Admins, { UserIds = options.admins, GROUP_RANK = 255 })
 		end
@@ -129,11 +137,18 @@ return function(harness)
 		return roblox.Vector3.new(x, modules.Runway.surfaceY(z) + spec.radius, z)
 	end
 
-	-- Rides an egg for a while, steering it along the path it would have taken on its own (which misses every
-	-- obstacle), the way a careful rider would.
+	-- Rides an egg for a while, steering it round every obstacle, the way a careful rider would.
 	local function rideAlongPath(session, player, egg, seconds)
 		local modules = shared(session)
-		local path, spec, startZ = eggPath(session, egg)
+		local _, spec, startZ = eggPath(session, egg)
+		-- Eggs nobody rides roll straight through obstacles (decided 2 Dec 2026), so the rider steers round them the way
+		-- riderless eggs used to (the shelved rule), or a hit would cost stamina and slow the egg.
+		local config = modules.Obstacles.Config
+		local passThrough = config.RIDERLESS_PASS_THROUGH
+		config.RIDERLESS_PASS_THROUGH = false
+		local fadeZ = modules.EggSpec.fadeZ(egg.zone, startZ)
+		local path = modules.Obstacles.planPath(egg.lateral, startZ, fadeZ, spec.halfLength, spec.radius, spec.tramples)
+		config.RIDERLESS_PASS_THROUGH = passThrough
 		for _ = 1, math.ceil(seconds * 30) do
 			session:heartbeat(1 / 30)
 			local z = modules.Runway.wrapZ(modules.EggMotion.zAt(egg.spawnTime, startZ, spec.rollSpeed, session.clock))
@@ -283,10 +298,82 @@ return function(harness)
 				expect.equal(squares, math.floor(rows * columns / 2), zoneName .. " squares")
 				expect.truthy(#zone.Banks:GetChildren() > 50, zoneName .. " banks")
 				expect.truthy(#zone.Backdrop:GetChildren() > 0, zoneName .. " backdrop")
-				expect.equal(#zone.Sign:GetChildren(), 2, zoneName .. " sign faces")
+				-- The arches with signs over each zone's start are shelved (Zones.GATES): a pop-up says it instead.
+				expect.equal(zone:FindFirstChild("Sign"), nil, zoneName .. " has no gate")
+				expect.equal(zone:FindFirstChild("SignPost"), nil, zoneName .. " has no gate posts")
 			end
-			expect.equal(map.Desert.Sign.SurfaceGui.TextLabel.Text, "DESERT")
-			expect.near(map.Hub.CFrame.Position.Y, runway.BASE_Y - 2)
+			-- Turned back on, the gate stands over the zone's start again, as wide as the zone, with its name and the
+			-- stamina its eggs need on both faces.
+			local zonesConfig = shared(session).Zones
+			zonesConfig.GATES = true
+			local scenery = session:require(session:service("ServerScriptService").Server.Map.Scenery)
+			local shelf = roblox.Instance.new("Folder")
+			scenery.buildZone(shelf, 1)
+			zonesConfig.GATES = false
+			local gate = shelf.Forest.Sign
+			expect.equal(#gate:GetChildren(), 2, "sign faces")
+			expect.equal(gate.SurfaceGui.TextLabel.Text, "FOREST")
+			expect.near(gate.Size.X, runway.zoneWidth(1) + 12, 1e-6)
+			shelf:Destroy()
+			-- The hub stands above the runway, flat right to its front edge, and the runway begins with a short ramp
+			-- down from it, as wide as the runway (decided 4 Dec 2026, from the owner's references).
+			expect.near(map.Hub.CFrame.Position.Y + map.Hub.Size.Y / 2, runway.HUB_Y, 1e-6)
+			expect.near(map.Hub.CFrame.Position.Z + map.Hub.Size.Z / 2, 0, 1e-6, "the hub reaches the runway")
+			expect.equal(map:FindFirstChild("HubLeft"), nil, "one block of hub, no gap in it for a ramp")
+			local ramp = map.Ramp
+			expect.near(ramp.Size.X, runway.START_WIDTH, 1e-6)
+			expect.equal(ramp.TopSurface, roblox.Enum.SurfaceType.Studs)
+			local rampTop = ramp.CFrame.Position + ramp.CFrame.UpVector * ramp.Size.Y / 2
+			expect.near(rampTop.Y, runway.surfaceY(rampTop.Z), 1e-3, "its slope runs from the hub to the runway")
+			expect.truthy(ramp.CFrame.UpVector.Z > 0, "sloping down toward the runway")
+			for _, z in { 0, runway.RAMP_LENGTH } do
+				local along = (z - rampTop.Z) / ramp.CFrame.LookVector.Z
+				local point = rampTop + ramp.CFrame.LookVector * along
+				expect.near(point.Y, runway.surfaceY(z), 1e-3, `ramp at z = {z}`)
+				expect.truthy(math.abs(along) <= ramp.Size.Z / 2 + 1e-3, `the ramp reaches z = {z}`)
+			end
+			-- Checkered like the runway's first row, its squares laid on the slope.
+			local rampSquares = map.RampSquares:GetChildren()
+			expect.truthy(#rampSquares >= 3, "checkered")
+			for _, square in rampSquares do
+				local position = square.CFrame.Position
+				expect.truthy(runway.onRamp(position.X, position.Z), "a square on the ramp")
+				expect.near(square.CFrame.UpVector.Z, ramp.CFrame.UpVector.Z, 1e-6, "lying on the slope")
+				expect.equal(square.CanCollide, false)
+			end
+			-- The pale kerb along the hub's edge at its top, and stone under it so no gap shows from the side.
+			local kerb = map.StartKerb
+			expect.near(kerb.CFrame.Position.Y - kerb.Size.Y / 2, runway.HUB_Y, 1e-6)
+			expect.near(kerb.CFrame.Position.Z + kerb.Size.Z / 2, 0, 1e-6, "kerb at the hub's edge")
+			expect.equal(kerb.CanCollide, false)
+			expect.truthy(map.RampFill:IsA("WedgePart"), "a wedge of stone under the ramp")
+			-- And nothing lies over it: no part fills the space above it, from just above the paint to over the hub
+			-- (the scenery ground under the cliffs once did over the first ramp, 4 Dec 2026).
+			local probes = {}
+			for _, x in { -runway.START_WIDTH / 2 + 4, 0, runway.START_WIDTH / 2 - 4 } do
+				for _, z in { 4, runway.RAMP_LENGTH / 2, runway.RAMP_LENGTH - 4 } do
+					for _, lift in { 1, 4, runway.HUB_Y + 2 - runway.surfaceY(z) } do
+						table.insert(probes, roblox.Vector3.new(x, runway.surfaceY(z) + lift, z))
+					end
+				end
+			end
+			for _, part in map:GetDescendants() do
+				if part:IsA("BasePart") then
+					local half = part.Size / 2
+					for _, probe in probes do
+						local inside = part.CFrame:PointToObjectSpace(probe)
+						local within = math.abs(inside.X) < half.X
+							and math.abs(inside.Y) < half.Y
+							and math.abs(inside.Z) < half.Z
+						if within and part:IsA("WedgePart") then
+							-- A wedge fills only the half of its box under its slope, which rises from its front
+							-- (-Z) at the bottom to its back (+Z) at the top (as Map/Parts.triangle draws them).
+							within = (inside.Y + half.Y) / part.Size.Y < (inside.Z + half.Z) / part.Size.Z
+						end
+						expect.falsy(within, `{part:GetFullName()} lies over the ramp at {probe}`)
+					end
+				end
+			end
 
 			-- One model per obstacle, tagged for the client; the ones that go off carry the parts it animates.
 			local Obstacles = shared(session).Obstacles
@@ -330,7 +417,8 @@ return function(harness)
 			for _, square in squares do
 				local position = square.CFrame.Position
 				expect.equal(square.CanCollide, false)
-				expect.near(position.Y - square.Size.Y / 2, runway.BASE_Y, 1e-6)
+				expect.near(position.Y - square.Size.Y / 2, runway.HUB_Y, 1e-6)
+				expect.truthy(position.Z + square.Size.Z / 2 <= 1e-6, "a square past the hub's edge")
 				for index = 1, plotsLayout.COUNT do
 					local x, z, sizeX, sizeZ = plotsLayout.rect(index)
 					local inside = math.abs(position.X - x) + square.Size.X / 2 <= sizeX / 2 + 1e-6
@@ -677,13 +765,21 @@ return function(harness)
 			session:heartbeat(1 / 60)
 			expect.equal(#session:sent("ObstacleHit", player), 0)
 
+			-- Eggs nobody rides roll straight through obstacles (decided 2 Dec 2026), so this one may be in the row
+			-- before the pool: the rider steers round what is still ahead of it there, as riderless eggs used to.
+			local mountZ = modules.EggMotion.zAt(egg.spawnTime, startZ, spec.rollSpeed, session.clock)
+			local passThrough = modules.Obstacles.Config.RIDERLESS_PASS_THROUGH
+			modules.Obstacles.Config.RIDERLESS_PASS_THROUGH = false
+			local dodge = modules.Obstacles.planPath(path.lane, mountZ, lava.z, spec.halfLength, spec.radius)
+			modules.Obstacles.Config.RIDERLESS_PASS_THROUGH = passThrough
+
 			-- Steer into the pool once past the row before it (the server only lets the egg move as fast as the
 			-- rider's Agility allows), and report the hit as soon as the egg touches it.
 			local clearZ = before.zMax + spec.radius + 0.5
 			while session.clock < arrive - 0.3 do
 				session:heartbeat(1 / 30)
 				local z = modules.EggMotion.zAt(egg.spawnTime, startZ, spec.rollSpeed, session.clock)
-				local steer = if z > clearZ then lava.x else modules.Obstacles.lateralAt(path, z)
+				local steer = if z > clearZ then lava.x else modules.Obstacles.lateralAt(dodge, z)
 				session:fromClient("RideLateral", player, steer)
 			end
 			session:fromClient("ReportHit", player, lava.id)
@@ -1021,10 +1117,6 @@ return function(harness)
 			return session:service("Workspace").Map.Plots["Plot" .. index]
 		end
 
-		local function signText(plot)
-			return plot.Sign:FindFirstChildOfClass("SurfaceGui"):FindFirstChildOfClass("TextLabel").Text
-		end
-
 		local function plots(session)
 			return session:require(session:service("ReplicatedStorage").Shared.Plots)
 		end
@@ -1045,8 +1137,17 @@ return function(harness)
 			expect.equal(PlotService.GetPlot(second), 2)
 			local plot = plotModel(session, 1)
 			expect.equal(plot:GetAttribute("Owner"), 1)
+			expect.equal(plot:GetAttribute("OwnerName"), "Tester")
 			expect.equal(plot:GetAttribute("PenLevel"), 1)
-			expect.equal(signText(plot), "Tester's Pen")
+			-- No name board over the gate (taken off at the owner's request, 5 Dec 2026): just the two posts.
+			expect.equal(plot:FindFirstChild("Sign"), nil)
+			local posts = 0
+			for _, child in plot:GetChildren() do
+				if child.Name == "GatePost" then
+					posts += 1
+				end
+			end
+			expect.equal(posts, 2)
 			expect.near(plot.Pen.Floor.Size.X, plots(session).penWidth(1))
 			expect.equal(plot:GetAttribute("PenLook"), "Starter Pen")
 			expect.equal(plot.Pen.Floor.Material, roblox.Enum.Material.Plastic, "a sandy, studded floor")
@@ -1056,12 +1157,36 @@ return function(harness)
 			expect.truthy(prompt:IsA("ProximityPrompt"))
 			expect.equal(plot.UpgradeButton.Pad.Material, roblox.Enum.Material.Neon)
 			expect.equal(prompt.ObjectText, "$750")
-			expect.equal(signText(plotModel(session, 3)), "Free plot")
+			expect.equal(plotModel(session, 3):GetAttribute("Owner"), 0)
 
 			session:fire(session:service("Players"), "PlayerRemoving", first)
 			expect.equal(plot:GetAttribute("Owner"), 0)
-			expect.equal(signText(plot), "Free plot")
+			expect.equal(plot:GetAttribute("OwnerName"), "")
 		end)
+
+		it(
+			"puts on a show for a pen that grows while its owner plays, not for the one put up as they arrive",
+			function()
+				local session = startServer({
+					before = function(opened)
+						opened.saved.Player_1 = { PenLevel = 4, Dollars = 250000 }
+					end,
+				})
+				local player = session:addPlayer(1, "Tester")
+				session:heartbeat(1 / 60)
+				local plot = plotModel(session, 1)
+				expect.equal(plot:GetAttribute("PenLevel"), 4)
+				expect.equal(plot:GetAttribute("PenUpgradedAt"), nil, "their saved pen, put up as they arrive")
+
+				session:fire(plot.UpgradeButton.Pad.Upgrade, "Triggered", player)
+				expect.equal(plot:GetAttribute("PenLevel"), 5)
+				expect.equal(plot:GetAttribute("PenUpgradedAt"), session.clock)
+
+				-- Handed back when they leave: the mark goes with them.
+				session:fire(session:service("Players"), "PlayerRemoving", player)
+				expect.equal(plot:GetAttribute("PenUpgradedAt"), nil)
+			end
+		)
 
 		it("sends players to their plot when they respawn", function()
 			local session = startServer()
@@ -1088,7 +1213,7 @@ return function(harness)
 				local player = session:addPlayer(1, "Tester")
 				session:heartbeat(1 / 60)
 				local InventoryService = services(session)
-				InventoryService.AddEgg(player, 1, "Common", "Leafy")
+				InventoryService.AddEgg(player, 1, "Common", "Leafy", nil, 50000)
 				local data = session.profiles.Player_1.Data
 				local uid = data.Eggs[1].uid
 
@@ -1113,13 +1238,17 @@ return function(harness)
 				local egg = plotModel(session, 1).Eggs["Egg_" .. uid]
 				expect.equal(egg:GetAttribute("EggKind"), "Leafy")
 				expect.equal(egg:GetAttribute("EggName"), "Leafy Egg")
+				-- Skip Growth at the egg: there, but off until the owner's device turns it on (HatchController).
+				local skip = egg.Bed:FindFirstChild("Skip")
+				expect.truthy(skip and skip:IsA("ProximityPrompt"), "a Skip Growth prompt")
+				expect.equal(skip.Enabled, false)
 				local x, z = plots(session).point(1, entry.inward, entry.along)
 				expect.near(egg.Bed.CFrame.Position.X, x, 1e-3)
 				expect.near(egg.Bed.CFrame.Position.Z, z, 1e-3)
 				expect.equal(#session:lastSent("InventoryChanged", player).args[1].hatching, 1)
 
-				-- A Common egg takes 30 seconds to grow; opening it before then does nothing but a hint.
-				session:heartbeat(1, 29)
+				-- A typical Forest Common egg takes 10 seconds to grow; opening it before then does nothing but a hint.
+				session:heartbeat(1, 9)
 				session:fromClient("OpenEgg", player, uid)
 				expect.equal(#data.Pets, 0)
 				expect.equal(lastNotice(session, player), "This egg is still growing")
@@ -1141,38 +1270,75 @@ return function(harness)
 				expect.truthy(pet.variant, "a variant")
 				expect.equal(pet.inPen, true)
 				expect.equal(session:lastSent("PetHatched", player).args[1].kind, "Squirrel")
-				expect.truthy(egg:GetAttribute("HatchedAt"), "bursting open")
+				expect.truthy(egg:GetAttribute("HatchedAt"), "hatching where it lies")
+				expect.equal(egg:GetAttribute("HatchedPet"), `Squirrel:{pet.variant}:{pet.kg}`, "with its pet")
+				expect.equal(egg:GetAttribute("HatchedRarity"), pet.rarity)
 				expect.equal(plotModel(session, 1):GetAttribute("Pets"), `Squirrel:{pet.variant}:{pet.kg}`)
 			end
 		)
 
-		it("puts claimed eggs in the player's Roblox inventory, one tool per kind of egg", function()
+		it("puts claimed eggs in the player's Roblox inventory, one tool per stack of eggs exactly the same", function()
 			local session = startServer()
 			local player = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
 			local InventoryService = services(session)
 			local backpack = player:FindFirstChildOfClass("Backpack")
+			-- The egg tools, by name.
 			local function eggTools()
 				local tools = {}
 				for _, tool in backpack:GetChildren() do
 					if tool:IsA("Tool") and tool:GetAttribute("EggKind") then
-						tools[tool:GetAttribute("EggKind")] = tool
+						tools[tool.Name] = tool
 					end
 				end
 				return tools
 			end
 			expect.equal(next(eggTools()), nil, "no eggs, no tools")
 
-			InventoryService.AddEgg(player, 1, "Common", "Leafy")
-			InventoryService.AddEgg(player, 1, "Rare", "Toadstool")
-			InventoryService.AddEgg(player, 1, "Rare", "Toadstool")
+			InventoryService.AddEgg(player, 1, "Common", "Leafy", nil, 50000)
+			InventoryService.AddEgg(player, 1, "Rare", "Toadstool", nil, 1200)
+			InventoryService.AddEgg(player, 1, "Rare", "Toadstool", nil, 1200)
+			-- Another weight, or a mutation, makes a stack of its own (decided 5 Dec 2026).
+			InventoryService.AddEgg(player, 1, "Rare", "Toadstool", nil, 5_000_000)
+			InventoryService.AddEgg(player, 1, "Rare", "Toadstool", nil, 1200, "Molten")
 			local tools = eggTools()
-			expect.equal(tools.Leafy.Name, "Leafy Egg")
-			expect.equal(tools.Toadstool.Name, "Mushroom Egg x2")
-			expect.equal(tools.Toadstool:GetAttribute("EggCount"), 2)
-			expect.equal(tools.Leafy.CanBeDropped, false)
+			local count = 0
+			for _ in tools do
+				count += 1
+			end
+			expect.equal(count, 4, "four stacks")
+			local leafyTool = tools["Leafy Egg (50K kg)"]
+			local pair = tools["Mushroom Egg (1.2K kg) x2"]
+			local giant = tools["Mushroom Egg (5M kg)"]
+			local molten = tools["Molten Mushroom Egg (1.2K kg)"]
+			expect.truthy(leafyTool and pair and giant and molten, "each stack's tool, named for it")
+			expect.equal(pair:GetAttribute("EggCount"), 2)
+			expect.equal(pair:GetAttribute("EggKind"), "Toadstool")
+			expect.equal(pair:GetAttribute("EggKg"), 1200)
+			expect.equal(molten:GetAttribute("EggVariant"), "Molten")
+			expect.equal(pair:GetAttribute("EggVariant"), "")
+			expect.equal(leafyTool.CanBeDropped, false)
+			-- Held upright: the egg's top (its model's +X) points up out of the fist (+Y in the grip's frame), and its
+			-- bottom sits in the palm.
+			for _, tool in tools do
+				local held = tool.Grip:Inverse()
+				expect.near(held.RightVector.Y, 1, 1e-6, `{tool.Name} upright`)
+				expect.truthy(held.Position.Y > 0, `{tool.Name} above the fist`)
+			end
+			-- As big as its weight makes it: the giant egg's blocks spread wider than the light one's.
+			local function spread(tool)
+				local root = tool:FindFirstChild("Handle")
+				local far = 0
+				for _, part in root:GetChildren() do
+					if part:IsA("BasePart") then
+						far = math.max(far, (part.CFrame.Position - root.CFrame.Position).Magnitude)
+					end
+				end
+				return far
+			end
+			expect.truthy(spread(giant) > spread(pair) * 1.3, "a giant egg is a handful")
 			-- The egg itself is in the player's hand: its model, welded to the handle.
-			local handle = tools.Leafy:FindFirstChild("Handle")
+			local handle = leafyTool:FindFirstChild("Handle")
 			expect.truthy(handle and handle:IsA("BasePart"), "a handle")
 			expect.equal(handle.Anchored, false)
 			local blocks, welded = 0, 0
@@ -1200,8 +1366,22 @@ return function(harness)
 			end
 			session:fromClient("PlaceEgg", player, leafy, x, z)
 			tools = eggTools()
-			expect.equal(tools.Leafy, nil)
-			expect.equal(tools.Toadstool.Name, "Mushroom Egg x2")
+			expect.equal(tools["Leafy Egg (50K kg)"], nil)
+			expect.truthy(tools["Mushroom Egg (1.2K kg) x2"], "the others stay")
+			-- Putting one of a pair down leaves one, named without a count.
+			local pairUid
+			for _, egg in data.Eggs do
+				if egg.kind == "Toadstool" and egg.kg == 1200 and egg.variant == nil then
+					pairUid = egg.uid
+				end
+			end
+			session:heartbeat(0.5)
+			local x2, z2 = plots(session).point(1, 30, 12)
+			session:fromClient("PlaceEgg", player, pairUid, x2, z2)
+			tools = eggTools()
+			expect.equal(tools["Mushroom Egg (1.2K kg) x2"], nil)
+			expect.truthy(tools["Mushroom Egg (1.2K kg)"], "one left")
+			expect.equal(tools["Mushroom Egg (1.2K kg)"]:GetAttribute("EggCount"), 1)
 
 			-- Respawning empties the Backpack in Roblox; the eggs come back.
 			for _, tool in backpack:GetChildren() do
@@ -1209,7 +1389,7 @@ return function(harness)
 			end
 			session:fire(player, "CharacterAdded", player.Character)
 			task.wait()
-			expect.equal(eggTools().Toadstool.Name, "Mushroom Egg x2")
+			expect.truthy(eggTools()["Mushroom Egg (5M kg)"], "back after respawning")
 		end)
 
 		it("hatches only as many eggs at once as the pen allows, spaced apart", function()
@@ -1411,7 +1591,7 @@ return function(harness)
 				inPen = true,
 				hatchedAt = 0,
 			})
-			humanoid.WalkSpeed = 16
+			humanoid.WalkSpeed = 32
 			humanoid.HipHeight = 2
 			-- In the plaza just outside their pen's gate: well away from the origin, where pet models are built.
 			local _, PlotService = services(session)
@@ -1462,7 +1642,7 @@ return function(harness)
 			-- Jumped off at the hub (their device sends Ride "").
 			session:fromClient("RidePet", player, "")
 			expect.equal(#riddenPets(session), 0)
-			expect.equal(humanoid.WalkSpeed, 16)
+			expect.equal(humanoid.WalkSpeed, 32, "their own walking speed back")
 			expect.equal(humanoid.HipHeight, 2)
 			expect.equal(session:lastSent("MountChanged", player).args[1], "")
 			-- The pet walks home to their pen (every device walks it from here), and fades away there.
@@ -1520,7 +1700,7 @@ return function(harness)
 			task.wait(3.3)
 			session:heartbeat(1 / 60)
 			expect.equal(#riddenPets(session), 0, "it does not come back by itself")
-			expect.equal(humanoid.WalkSpeed, 16)
+			expect.equal(humanoid.WalkSpeed, 32, "their own walking speed back")
 			expect.equal(data.Mount, "steed", "still the pet they ride, for next time")
 
 			-- Selling the pet clears it.
@@ -1535,7 +1715,7 @@ return function(harness)
 			local player, humanoid = session:addPlayer(1, "Tester")
 			session:heartbeat(1 / 60)
 			giveSteed(session)
-			humanoid.WalkSpeed = 16
+			humanoid.WalkSpeed = 32
 			session:fromClient("RidePet", player, "steed")
 			expect.equal(#riddenPets(session), 1)
 			-- (Stamina changes go out on the server's next frame.)
@@ -1552,7 +1732,7 @@ return function(harness)
 			expect.equal(#riddenPets(session), 0, "bucked off")
 			expect.equal(session:lastSent("PetBucked", player).args[1], "Fox")
 			expect.equal(session:lastSent("MountChanged", player).args[1], "")
-			expect.equal(humanoid.WalkSpeed, 16)
+			expect.equal(humanoid.WalkSpeed, 32, "their own walking speed back")
 			expect.truthy(session:lastSent("StaminaChanged", player).args[3] > 0, "resting now")
 
 			-- Too tired to get straight back on.
@@ -1949,14 +2129,14 @@ return function(harness)
 			expect.equal(inventory.eggs[2].count, 3)
 			expect.equal(inventory.pets[1].name, "Lava Dragon")
 
-			-- A whole zone's pets at once (2 Dec 2026), and the Giants Egg's golems as zone 0; each counts as found.
+			-- A whole zone's pets at once (2 Dec 2026), and the Titan Egg's titans as zone 0; each counts as found.
 			ok, message = admin(session, player, "GiveZonePets", { zone = 1 })
 			expect.truthy(ok, message)
 			expect.equal(#data.Pets, 9, "the Forest's eight")
 			expect.truthy(data.Discovered["Fox/Normal"], "found, for the Index")
 			ok, message = admin(session, player, "GiveZonePets", { zone = 0, mutation = "Gold" })
 			expect.truthy(ok, message)
-			expect.equal(#data.Pets, 15, "and the six golems")
+			expect.equal(#data.Pets, 15, "and the six titans")
 			expect.truthy(data.Discovered["FortressGolem/Gold"])
 			expect.falsy((admin(session, player, "GiveZonePets", { zone = 99 })))
 			for _ = 1, 9 + 6 - 1 do
@@ -2180,7 +2360,7 @@ return function(harness)
 				session:heartbeat(1 / 60)
 				local ok, message = admin(session, player, "ShowZonePets", { zone = 0 })
 				expect.truthy(ok, message)
-				expect.truthy(string.find(message, "Giants Egg", 1, true), message)
+				expect.truthy(string.find(message, "Titan Egg", 1, true), message)
 				local folder = session:service("Workspace").AdminPets.ZonePets
 				local GolemEgg = harness.load("src/shared/Config/GolemEgg")
 				local PetModels = harness.load("src/shared/PetModels")
@@ -2336,7 +2516,8 @@ return function(harness)
 
 			expect.truthy((admin(session, player, "Teleport", { to = "Hub" })))
 			expect.near(root.CFrame.Position.Z, -runway.HUB_LENGTH / 2, 1e-3)
-			expect.near(root.CFrame.Position.Y, 14.5, 1e-3)
+			-- On the spawn pad, on the raised hub.
+			expect.near(root.CFrame.Position.Y, runway.HUB_Y + 4.5, 1e-3)
 
 			otherRoot.CFrame = roblox.CFrame.new(20, 13, 400)
 			local ok, message = admin(session, player, "TeleportToPlayer", { userId = other.UserId })
@@ -2923,9 +3104,8 @@ return function(harness)
 				for copy = 1, runway.REPEATS do
 					local repeatFolder = map:FindFirstChild(lastZone.key .. "Repeat" .. copy)
 					expect.truthy(repeatFolder, "copy " .. copy)
-					local sign = repeatFolder:FindFirstChild("SignPost")
-					expect.truthy(sign, "copy " .. copy .. " has its gate")
-					expect.near(sign.CFrame.Position.Z, runway.FINAL_ZONE_START + copy * runway.LOOP_LENGTH, 1e-3)
+					-- (The gates are shelved, Zones.GATES, so no copy has one either.)
+					expect.equal(repeatFolder:FindFirstChild("SignPost"), nil, "copy " .. copy .. " has no gate")
 				end
 				local beyond = 0
 				for _, obstacle in shared(session).Obstacles.all() do
@@ -2947,10 +3127,14 @@ return function(harness)
 
 				local strip = map.StartZone.Strip
 				expect.equal(strip.SurfaceGui.TextLabel.Text, "START ZONE")
-				-- Lying flat, written face up, its top edge pointing down the runway.
+				-- Lying flat on the hub along its front edge, just behind the kerb above the ramp (decided 4 Dec 2026),
+				-- written face up, its top edge pointing down the runway.
+				local position = strip.CFrame.Position
 				expect.near(strip.CFrame.LookVector.Y, 1, 1e-6)
 				expect.near(strip.CFrame.UpVector.Z, 1, 1e-6)
-				expect.truthy(strip.CFrame.Position.Z < 0, "on the hub, before the runway")
+				expect.truthy(position.Z + strip.Size.Y / 2 < 0, "on the hub, before the runway")
+				expect.truthy(position.Z + strip.Size.Y / 2 > -10, "along the hub's front edge")
+				expect.truthy(position.Y > runway.HUB_Y and position.Y < runway.HUB_Y + 0.5, "just above the hub")
 			end
 		)
 
@@ -3025,6 +3209,102 @@ return function(harness)
 			expect.equal(cara:GetAttribute("LeaderboardCollectorsRank"), 0)
 			expect.equal(cara:GetAttribute("LeaderboardEarnersScore"), 40)
 			expect.equal(#session.warnings, 0, "warnings: " .. table.concat(session.warnings, "; "))
+		end)
+	end)
+
+	describe("Server: Friend Boost", function()
+		it(
+			"adds +10% to a pen's earnings for each friend in the server, none for strangers, and forgets a leaver",
+			function()
+				local session = startServer()
+				session.saved.Player_1 = {
+					Dollars = 0,
+					Pets = {
+						{
+							uid = "earner",
+							kind = "Bear",
+							egg = "Bear",
+							zone = 1,
+							rarity = "Epic",
+							variant = "Normal",
+							inPen = true,
+							hatchedAt = 0,
+						},
+					},
+				}
+				session:makeFriends(1, 2)
+				session:makeFriends(3, 1)
+				local services = session:service("ServerScriptService").Server.Services
+				local inventoryService = session:require(services.InventoryService)
+				local friendService = session:require(services.FriendService)
+				local players = session:service("Players")
+
+				local tester = session:addPlayer(1, "Tester")
+				session:heartbeat(1 / 60)
+				expect.equal(tester:GetAttribute("FriendBoost"), 0, "nobody here yet")
+				local alone = inventoryService.GetIncome(tester)
+				expect.truthy(alone > 0, "the pen earns")
+
+				local stranger = session:addPlayer(4, "Stranger")
+				session:heartbeat(1 / 60)
+				expect.equal(tester:GetAttribute("FriendBoost"), 0, "a stranger adds nothing")
+				expect.equal(stranger:GetAttribute("FriendBoost"), 0)
+
+				local pal = session:addPlayer(2, "Pal")
+				session:heartbeat(1 / 60)
+				expect.equal(tester:GetAttribute("FriendBoost"), 10)
+				expect.equal(pal:GetAttribute("FriendBoost"), 10, "both ways")
+				expect.equal(stranger:GetAttribute("FriendBoost"), 0)
+				expect.near(inventoryService.GetIncome(tester), alone * 1.1, 1e-6)
+				expect.near(inventoryService.GetAwayIncome(tester), alone, 1e-6, "offline earnings leave it out")
+				expect.truthy(session:lastSent("Notice", tester).args[1]:find("Pal"), "told their friend is here")
+				expect.truthy(session:lastSent("Notice", pal).args[1]:find("Tester"))
+
+				local buddy = session:addPlayer(3, "Buddy")
+				session:heartbeat(1 / 60)
+				expect.equal(friendService.FriendCount(tester), 2)
+				expect.equal(tester:GetAttribute("FriendBoost"), 20)
+				expect.equal(buddy:GetAttribute("FriendBoost"), 10)
+				expect.equal(pal:GetAttribute("FriendBoost"), 10, "Pal and Buddy are not friends")
+				-- What the wallet shows under the dollars, and what is paid.
+				expect.near(session:lastSent("DollarsChanged", tester).args[2], alone * 1.2, 1e-6)
+				local data = dataOf(session, 1)
+				local before = data.Dollars
+				task.wait(0.6)
+				session:heartbeat(1 / 60)
+				expect.truthy(data.Dollars > before, "paid with the boost")
+				expect.near(session:lastSent("DollarsChanged", tester).args[2], alone * 1.2, 1e-6)
+
+				-- A friend leaving takes their share with them.
+				session:fire(players, "PlayerRemoving", pal)
+				pal.Parent = nil
+				expect.equal(tester:GetAttribute("FriendBoost"), 10)
+				expect.near(inventoryService.GetIncome(tester), alone * 1.1, 1e-6)
+				session:fire(players, "PlayerRemoving", buddy)
+				buddy.Parent = nil
+				expect.equal(tester:GetAttribute("FriendBoost"), 0)
+				expect.near(inventoryService.GetIncome(tester), alone, 1e-6)
+			end
+		)
+
+		it("counts no more than five friends, and treats a failed friend check as not friends", function()
+			local session = startServer()
+			for userId = 2, 8 do
+				session:makeFriends(1, userId)
+			end
+			local tester = session:addPlayer(1, "Tester")
+			for userId = 2, 7 do
+				session:addPlayer(userId, `Friend{userId}`)
+			end
+			session:heartbeat(1 / 60)
+			expect.equal(tester:GetAttribute("FriendBoost"), 50, "six friends count as five")
+
+			-- Roblox's web servers fail to answer: no boost, and no error.
+			session.friends = nil
+			local late = session:addPlayer(8, "Late")
+			session:heartbeat(1 / 60)
+			expect.equal(late:GetAttribute("FriendBoost"), 0)
+			expect.equal(tester:GetAttribute("FriendBoost"), 50)
 		end)
 	end)
 
@@ -3197,11 +3477,8 @@ return function(harness)
 			expect.equal(result[2], true)
 			expect.equal(result[3], "Your egg is ready to open! (Studio test purchase)")
 			local HatchMath = session:require(session:service("ReplicatedStorage").Shared.HatchMath)
-			expect.equal(HatchMath.timeLeft(bear.placedAt, bear.bonus, bear.rarity, session.clock), 0)
-			expect.truthy(
-				HatchMath.timeLeft(king.placedAt, king.bonus, king.rarity, session.clock) > 0,
-				"still growing"
-			)
+			expect.equal(HatchMath.timeLeft(bear, session.clock), 0)
+			expect.truthy(HatchMath.timeLeft(king, session.clock) > 0, "still growing")
 			task.wait(SHOP_COOLDOWN)
 			session:fromClient("RequestPurchase", player, "Skip:" .. bear.uid)
 			expect.equal(purchaseResult(session, player)[3], "This egg is ready to open!")
@@ -3210,7 +3487,7 @@ return function(harness)
 			task.wait(SHOP_COOLDOWN)
 			session:fromClient("RequestPurchase", player, "GrowAll")
 			expect.equal(purchaseResult(session, player)[3], "Your egg is ready to open! (Studio test purchase)")
-			expect.equal(HatchMath.timeLeft(king.placedAt, king.bonus, king.rarity, session.clock), 0)
+			expect.equal(HatchMath.timeLeft(king, session.clock), 0)
 			expect.equal(#data.Pets, 0, "ready, not opened")
 			for _, uid in { bear.uid, king.uid } do
 				session:heartbeat(0.3)
@@ -3617,8 +3894,6 @@ return function(harness)
 				end
 				expect.truthy(shapes >= 6, `{zone.key}'s walls change height ({shapes} heights)`)
 				expect.truthy(studded > 50, `{zone.key}'s cliffs are studded`)
-				-- The gate spans the zone's width.
-				expect.near(map[zone.key].Sign.Size.X, runway.zoneWidth(zoneId) + 12, 1e-6)
 			end
 		end)
 
@@ -3792,11 +4067,16 @@ return function(harness)
 			end
 			expect.equal(stones, #layout.TERRACES, "a stone block a step")
 			expect.equal(grass, #layout.TERRACES, "grass on every step")
-			-- The outer ground sits just below the hub, so the two never flicker.
+			-- The outer ground sits just below the hub, so the two never flicker, and in front of the hub just below the
+			-- runway.
+			local runway = shared(session).Runway
 			local outer = scenery.OuterGround
 			local top = outer.CFrame.Position.Y + outer.Size.Y / 2
-			local base = shared(session).Runway.BASE_Y
-			expect.truthy(top < base and top > base - 1, "outer ground")
+			expect.truthy(top < runway.HUB_Y and top > runway.HUB_Y - 1, "outer ground")
+			expect.truthy(outer.CFrame.Position.Z + outer.Size.Z / 2 <= 1e-6, "no further than the hub's edge")
+			local front = scenery.OuterGroundFront
+			local frontTop = front.CFrame.Position.Y + front.Size.Y / 2
+			expect.truthy(frontTop < runway.BASE_Y and frontTop > runway.BASE_Y - 1, "outer ground in front")
 		end)
 
 		it("draws each mountain face exactly with two wedges", function()
@@ -4247,6 +4527,7 @@ return function(harness)
 			expect.equal(result[2], false)
 			expect.equal(result[3], "The Plank costs $500: you have $300")
 			expect.equal(data.StickLevel, 1)
+			expect.equal(stand:GetAttribute("UpgradedAt"), nil)
 
 			getOn(session, player, root, 1)
 			local lowY = root.CFrame.Position.Y
@@ -4260,6 +4541,8 @@ return function(harness)
 			expect.equal(data.Dollars, 100)
 			expect.equal(stand:GetAttribute("Level"), 2)
 			expect.equal(stand.Roller:GetAttribute("Level"), 2)
+			-- Marked, so every device near it puts on a show (UpgradeController).
+			expect.equal(stand:GetAttribute("UpgradedAt"), session.clock)
 			expect.equal(signOf(stand).Next.TierName.Text, "Short Log")
 			expect.equal(session:lastSent("PlayerStateUpdated", player).args[1].stickLevel, 2)
 			-- Still rolling, now on top of the plank (a little higher), and told the new tier.
@@ -4373,7 +4656,7 @@ return function(harness)
 			local result = purchaseResult(session, player)
 			expect.equal(result[1], "GolemEgg3")
 			expect.equal(result[2], true)
-			expect.truthy(result[3]:match("^You opened 3 Giants Eggs!"), result[3])
+			expect.truthy(result[3]:match("^You opened 3 Titan Eggs!"), result[3])
 			expect.equal(#data.Pets, 3)
 			for _, pet in data.Pets do
 				expect.equal(pet.egg, "GolemEgg")
@@ -4450,6 +4733,190 @@ return function(harness)
 			expect.equal(now.saddle, "Forest")
 			expect.equal(data.SaddleEquipped, "Forest")
 			expect.near(session:lastSent("StaminaChanged", player).args[4], 108 * 1.05, 0.01)
+		end)
+	end)
+
+	describe("Server: the tutorial", function()
+		it(
+			"starts a new player on the START ZONE with a starter egg of their own, sets it off as they leap, and Skip "
+				.. "ends it",
+			function()
+				local session = startServer({ tutorial = true })
+				local player, _, root = session:addPlayer(1, "Tester")
+				session:heartbeat(1 / 60)
+
+				-- Put on the START ZONE at once, facing the runway: the Jump step, and their starter egg waiting there.
+				local start = session:require(session:service("ReplicatedStorage").Shared.Config.Tutorial).START_SPOT
+				expect.near(root.CFrame.Position.X, start.x, 1e-3)
+				expect.near(root.CFrame.Position.Z, start.z, 1e-3)
+				expect.truthy(root.CFrame.LookVector.Z > 0.99, "facing down the runway")
+				local step = session:lastSent("TutorialStep", player)
+				expect.truthy(step, "told their step")
+				expect.equal(step.args[1], "Jump")
+				expect.equal(typeof(step.args[2].plot), "number")
+				local eggId = step.args[2].eggId
+				expect.equal(typeof(eggId), "number")
+				expect.equal(dataOf(session, 1).Tutorial, "Started")
+				local spawned = nil
+				for _, entry in session:sent("EggSpawned", "all") do
+					if entry.args[1].id == eggId then
+						spawned = entry.args[1]
+					end
+				end
+				expect.truthy(spawned, "every device is told about it")
+				expect.equal(spawned.starter, 1, "and whose it is")
+
+				-- Respawning before the catch: back on the START ZONE, not at their pen.
+				local function respawn()
+					local character = roblox.Instance.new("Model")
+					local humanoid = roblox.Instance.new("Humanoid")
+					humanoid.Parent = character
+					local newRoot = roblox.Instance.new("Part")
+					newRoot.Name = "HumanoidRootPart"
+					newRoot.Parent = character
+					character.Parent = session:service("Workspace")
+					session:fire(player, "CharacterAdded", character)
+					task.wait()
+					return newRoot
+				end
+				local respawned = respawn()
+				expect.near(respawned.CFrame.Position.X, start.x, 1e-3)
+				expect.near(respawned.CFrame.Position.Z, start.z, 1e-3)
+
+				-- Off the edge onto the runway: the egg sets off.
+				root.Position = roblox.Vector3.new(0, 30, 5)
+				task.wait(0.25)
+				session:heartbeat(1 / 60)
+				local restarted = session:lastSent("EggRestarted", "all")
+				expect.truthy(restarted, "it set off")
+				expect.equal(restarted.args[1], eggId)
+
+				-- Skip: done for good, and the egg goes.
+				session:fromClient("SkipTutorial", player)
+				session:heartbeat(1 / 60)
+				expect.equal(session:lastSent("TutorialStep", player).args[1], "Done")
+				expect.equal(dataOf(session, 1).Tutorial, "Done")
+				local removed = false
+				for _, entry in session:sent("EggRemoved", "all") do
+					if entry.args[1] == eggId then
+						removed = true
+					end
+				end
+				expect.truthy(removed, "the starter egg went")
+
+				-- Out of the tutorial, they respawn at their pen as usual.
+				local plot = step.args[2].plot
+				local afterRoot = respawn()
+				local Plots = session:require(session:service("ReplicatedStorage").Shared.Plots)
+				local x, z = Plots.spawnPoint(plot)
+				expect.near(afterRoot.CFrame.Position.X, x, 1e-3)
+				expect.near(afterRoot.CFrame.Position.Z, z, 1e-3)
+			end
+		)
+	end)
+
+	describe("Server: walking speed and the Plot button", function()
+		it(
+			"walks every player at 32, twice as fast with the x2 Speed pass, and gives it back after a pet ride",
+			function()
+				local session = startServer()
+				local player, humanoid, root = session:addPlayer(1, "Tester")
+				session:heartbeat(1 / 60)
+				expect.equal(humanoid.WalkSpeed, 32)
+				expect.equal(session:service("StarterPlayer").CharacterWalkSpeed, 32, "new characters start at it too")
+
+				-- No pass id yet: in Studio, buying it grants it at once.
+				session:fromClient("RequestPurchase", player, "DoubleSpeed")
+				expect.equal(purchaseResult(session, player)[3], "x2 SPEED unlocked! (Studio test purchase)")
+				expect.equal(humanoid.WalkSpeed, 64)
+
+				-- Riding a pet, the pet sets the pace; off it, they walk at their own 64 again.
+				table.insert(dataOf(session, 1).Pets, {
+					uid = "steed",
+					kind = "Bear",
+					egg = "Bear",
+					zone = 1,
+					rarity = "Epic",
+					variant = "Normal",
+					inPen = true,
+					hatchedAt = 0,
+				})
+				local plots = session:require(session:service("ReplicatedStorage").Shared.Plots)
+				local services = session:service("ServerScriptService").Server.Services
+				local gateX, gateZ = plots.spawnPoint(session:require(services.PlotService).GetPlot(player))
+				root.CFrame = roblox.CFrame.new(gateX, 13, gateZ)
+				root.Position = roblox.Vector3.new(gateX, 13, gateZ)
+				session:fromClient("RidePet", player, "steed")
+				expect.truthy(humanoid.WalkSpeed ~= 64, `at the pet's speed ({humanoid.WalkSpeed})`)
+				session:heartbeat(0.3)
+				session:fromClient("RidePet", player, "")
+				expect.equal(humanoid.WalkSpeed, 64, "their own speed back")
+
+				-- A new character walks at it too.
+				local character = roblox.Instance.new("Model")
+				local fresh = roblox.Instance.new("Humanoid")
+				fresh.Parent = character
+				character.Parent = session:service("Workspace")
+				player.Character = character
+				session:fire(player, "CharacterAdded", character)
+				expect.equal(fresh.WalkSpeed, 64)
+			end
+		)
+
+		it("knows a player who joins with the x2 Speed pass", function()
+			local session = startServer()
+			shopConfig(session).PassesById.DoubleSpeed.gamePassId = 3333
+			session.ownedGamePasses[1] = { [3333] = true }
+			local _, humanoid = session:addPlayer(1, "Owner")
+			local _, otherHumanoid = session:addPlayer(2, "Other")
+			session:heartbeat(1 / 60)
+			expect.equal(humanoid.WalkSpeed, 64)
+			expect.equal(otherHumanoid.WalkSpeed, 32)
+		end)
+
+		it("takes a player to their own plot with the Plot button, off their egg, facing into their pen", function()
+			local session = startServer()
+			session:addPlayer(2, "Other")
+			local player, _, root = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local folder = session:service("ReplicatedStorage").Shared
+			local plots = session:require(folder.Plots)
+			local runway = session:require(folder.Runway)
+			local services = session:service("ServerScriptService").Server.Services
+			local plot = session:require(services.PlotService).GetPlot(player)
+			local x, z = plots.spawnPoint(plot)
+
+			-- Out on the runway, riding an egg.
+			mount(session, player, root, 1, "Common")
+			expect.truthy(session:lastSent("RideStarted", player), "riding")
+			session:fromClient("GoToPlot", player)
+			session:heartbeat(1 / 60)
+			local position = root.CFrame.Position
+			expect.near(position.X, x, 1e-3)
+			expect.near(position.Z, z, 1e-3)
+			expect.near(position.Y, runway.HUB_Y + 3.5, 1e-3)
+			local inX, inZ = plots.point(plot, 10, 0)
+			local look = root.CFrame.LookVector
+			expect.truthy(look.X * (inX - x) + look.Z * (inZ - z) > 0, "facing into their pen")
+			expect.equal(session:lastSent("RideEnded", player).args[1], "Dismount", "taken off their egg first")
+
+			-- Not twice in a second.
+			root.CFrame = roblox.CFrame.new(0, 13, 500)
+			session:fromClient("GoToPlot", player)
+			expect.near(root.CFrame.Position.Z, 500, 1e-3)
+			session:heartbeat(1.1)
+			session:fromClient("GoToPlot", player)
+			expect.near(root.CFrame.Position.Z, z, 1e-3)
+		end)
+
+		it("leaves a player in the tutorial where they are", function()
+			local session = startServer({ tutorial = true })
+			local player, _, root = session:addPlayer(1, "Tester")
+			session:heartbeat(1 / 60)
+			local before = root.CFrame.Position
+			session:fromClient("GoToPlot", player)
+			session:heartbeat(1 / 60)
+			expect.near((root.CFrame.Position - before).Magnitude, 0, 1e-3)
 		end)
 	end)
 end

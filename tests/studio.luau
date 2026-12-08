@@ -212,6 +212,22 @@ end)
 roblox.implementMethod("Player", "Kick", function(self, message)
 	table.insert(current.kicks, { player = self, message = message })
 end)
+-- Roblox friendships come from `session.friends`, a list of { a, b } user id pairs (Session:makeFriends).
+roblox.implementMethod("Player", "IsFriendsWith", function(self, userId)
+	for _, pair in current.friends do
+		if (pair[1] == self.UserId and pair[2] == userId) or (pair[2] == self.UserId and pair[1] == userId) then
+			return true
+		end
+	end
+	return false
+end)
+-- Game invites: every prompt is recorded in `session.invites` (the player it was shown to).
+roblox.implementMethod("SocialService", "CanSendGameInviteAsync", function()
+	return current.canInvite
+end)
+roblox.implementMethod("SocialService", "PromptGameInvite", function(_, player)
+	table.insert(current.invites, player)
+end)
 
 -- Remotes do not cross a network here: every send is recorded, and tests deliver messages by hand.
 local function record(remote, to, ...)
@@ -339,6 +355,11 @@ roblox.implementMethod("Humanoid", "GetState", function(self)
 end)
 roblox.implementMethod("Humanoid", "ChangeState", function(self, state)
 	current.humanoidStates[self] = state
+end)
+-- Nobody walks here; the way a character was last told to walk is noted (`session.humanoidMoves[humanoid]`: the
+-- direction, and whether it was relative to the camera).
+roblox.implementMethod("Humanoid", "Move", function(self, direction, relativeToCamera)
+	current.humanoidMoves[self] = { direction = direction, relativeToCamera = relativeToCamera == true }
 end)
 
 -- Particles are not simulated here; a burst of them is just counted.
@@ -530,6 +551,11 @@ function Session:addPlayer(userId: number, name: string)
 		signalOf(players, "PlayerAdded"):Fire(player)
 	end
 	return player, humanoid, root
+end
+
+-- Makes two players (by user id) friends on Roblox, as Player:IsFriendsWith reports it. Call before they join.
+function Session:makeFriends(a: number, b: number)
+	table.insert(self.friends, { a, b })
 end
 
 -- Makes a player the one whose device this session stands for, with the folders Roblox would give them.
@@ -832,9 +858,13 @@ function Studio.open(placePath: string, options: { isServer: boolean, isStudio: 
 		kicks = {},
 		prompts = {},
 		ownedGamePasses = {},
+		friends = {},
+		canInvite = true,
+		invites = {},
 		warnings = {},
 		guid = 0,
 		moveVector = roblox.Vector3.new(0, 0, 0),
+		humanoidMoves = {},
 		keysDown = {},
 		closed = false,
 	}, Session)

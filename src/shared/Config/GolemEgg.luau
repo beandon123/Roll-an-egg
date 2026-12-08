@@ -1,13 +1,20 @@
 --!strict
--- The Giants Egg (called the Golem Egg until the owner renamed it, 1 Dec 2026; the code still calls it GolemEgg, so
--- saved data, purchases and developer products are unchanged): the premium egg, bought only with Robux, holding the
--- golems (decided 26 Nov 2026). It never rolls on
--- the runway. Its six pets and their rarities (decided 27 Nov 2026): two Mythic, two Secret, one Eternal and one Divine
--- (no Legendary any more; it was to be one Legendary and one Mythic).
+-- The Titan Egg (the Golem Egg until 1 Dec 2026, then the Giants Egg until 2 Dec 2026, when the owner renamed it and
+-- its golems: "rename the golems to titans, and the egg to the titan egg"; the code still calls it GolemEgg and its
+-- pets golems, so saved data, purchases and developer products are unchanged): the premium egg, bought only with
+-- Robux, holding the titans (decided 26 Nov 2026). Players see the pets' names from their designs (PetModels/Golems:
+-- the Coral Titan, the Fortress Titan...). Not to be mixed up with the Titanic Egg server event (Config/Events.TITAN),
+-- a runway egg of 50 million kg or more. It never rolls on the runway. Its pets and their rarities (decided 27 Nov
+-- 2026): two Mythic, two Secret, one Eternal and one Divine (no Legendary any more; it was to be one Legendary and one
+-- Mythic). Two more Eternal titans, the Clock Tower and the Orrery, were in it for a day (3 Dec 2026), then taken out
+-- again at the owner's request ("remove the 2 new added titans and keep clockwork one") and deleted ("Delete them").
 --
 -- A limited-time egg in the shop's Featured section (decided 29 Nov 2026, from the owner's reference): bought 1, 3, 10
 -- or 50 at a time for 90, 225, 720 and 3,150 Robux (the 50 shown as down from 4,950), with the chance of each golem on
--- its card, the rarest at 1% and shown in the Molten mutation. Bought eggs open straight away (Logic/GolemEggs): each
+-- its card, the rarest at 1%, and beside it a tile for the Molten mutation, 1% (decided 3 Dec 2026: the Divine titan
+-- had been shown Molten; the owner: "it shouldnt be like that. The molten mutation should have its own square next to
+-- the fortress golem, showing all the titans 1 by 1 with the molten mutation. And it should still remain a 1%
+-- chance"). Bought eggs open straight away (Logic/GolemEggs): each
 -- golem is rolled from `pets`, then a mutation from `MUTATIONS` (the rarest can come out Molten, or any other).
 -- Pure data (no Roblox APIs) so the test runner can load it outside Studio.
 --
@@ -28,8 +35,12 @@ export type Mutation = { name: string, chance: number }
 
 local GolemEgg = {}
 
--- Its name everywhere players see it (decided 1 Dec 2026: "replace the name of it as Giants egg").
-GolemEgg.NAME = "Giants Egg"
+-- Its name everywhere players see it (decided 2 Dec 2026: "rename ... the egg to the titan egg"; it was the Giants
+-- Egg from 1 Dec 2026).
+GolemEgg.NAME = "Titan Egg"
+-- What players call its pets, one and many (decided 2 Dec 2026: "rename the golems to titans").
+GolemEgg.PET_WORD = "titan"
+GolemEgg.PETS_WORD = "titans"
 -- Its design in Shared/EggModels (the picture on its shop card).
 GolemEgg.EGG = "GolemEgg"
 
@@ -63,8 +74,10 @@ GolemEgg.MUTATIONS = {
 	{ name = "Gold", chance = 0.08 },
 } :: { Mutation }
 
--- The mutation the rarest golem is shown in on the shop card.
+-- The mutation with a tile of its own on the shop card, beside the Divine titan's: every titan in turn, in it, each for
+-- SHOWN_EVERY seconds (decided 3 Dec 2026). The Divine titan's own tile shows it as it is.
 GolemEgg.SHOWN_MUTATION = "Molten"
+GolemEgg.SHOWN_EVERY = 2.5
 
 -- Decided 29 Nov 2026 (the owner: "the design and prices should be the same" as the reference).
 GolemEgg.bundles = {
@@ -113,6 +126,23 @@ function GolemEgg.rollMutation(random01: number): string
 		end
 	end
 	return "Normal"
+end
+
+-- The chance of hatching in a mutation (0 for one the egg never gives).
+function GolemEgg.mutationChance(name: string): number
+	for _, mutation in GolemEgg.MUTATIONS do
+		if mutation.name == name then
+			return mutation.chance
+		end
+	end
+	return 0
+end
+
+-- The titan the mutation's tile shows `seconds` into the card's clock: each of `pets` in turn, commonest first, for
+-- SHOWN_EVERY seconds, then round again.
+function GolemEgg.shownAt(seconds: number): GolemEggPet
+	local turn = math.floor(math.max(0, seconds) / GolemEgg.SHOWN_EVERY)
+	return GolemEgg.pets[turn % #GolemEgg.pets + 1]
 end
 
 -- A golem's entry, or nil if the egg does not hatch it.

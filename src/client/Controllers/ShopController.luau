@@ -10,6 +10,7 @@ local Load = require(script.Parent.Parent.Load)
 local GolemEgg = Load.shared("Config", "GolemEgg")
 local Net = Load.shared("Net")
 local PetRig = Load.shared("PetRig")
+local Rewards = Load.shared("Config", "Rewards")
 local Shop = Load.shared("Config", "Shop")
 
 local GolemEggCard = require(script.Parent.Parent.Ui.GolemEggCard)
@@ -173,6 +174,12 @@ local function loadPrices()
 	for _, bundle in GolemEgg.bundles do
 		if bundle.productId ~= 0 then
 			table.insert(wanted, { key = bundle.id, id = bundle.productId, infoType = Enum.InfoType.Product })
+		end
+	end
+	-- The reward panels' products: Lucky Wheel spins, playtime gifts sooner (Config/Rewards).
+	for _, product in Rewards.Products do
+		if product.productId ~= 0 then
+			table.insert(wanted, { key = product.id, id = product.productId, infoType = Enum.InfoType.Product })
 		end
 	end
 

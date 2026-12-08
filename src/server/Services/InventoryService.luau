@@ -29,6 +29,7 @@ local EggToolService = require(script.Parent.EggToolService)
 local MountService = require(script.Parent.MountService)
 local PlotService = require(script.Parent.PlotService)
 local Hatchery = require(script.Parent.Parent.Logic.Hatchery)
+local RewardRules = require(script.Parent.Parent.Logic.Rewards)
 
 -- How often hatching and income are worked out, in seconds.
 local TICK = 0.5
@@ -42,8 +43,9 @@ local WARN = { 255, 190, 90 }
 local InventoryService = {}
 
 local lastRequestAt: { [Player]: number } = {}
--- Income boosts (the x2 Dollars pass), per player.
+-- Income boosts, per player: the x2 Dollars pass, and the Friend Boost (what multiplies it: 1.3 for +30%).
 local incomeMultipliers: { [Player]: number } = {}
+local friendMultipliers: { [Player]: number } = {}
 local lastCycle: number? = nil
 local rng = Random.new()
 
@@ -64,8 +66,16 @@ local function petName(kind: string): string
 	return if design then design.name else kind
 end
 
+-- Everything that multiplies what the player's pen earns while they play: the x2 Dollars pass, the Friend Boost and a
+-- Money boost won as a reward (Config/Rewards; they multiply together: the pass and a x2 Money boost make x4).
+local function multiplierOf(player: Player): number
+	local data = DataService.GetData(player)
+	local boosted = if data then RewardRules.boost(data, "Money", now()) else 1
+	return (incomeMultipliers[player] or 1) * (friendMultipliers[player] or 1) * boosted
+end
+
 local function incomeOf(player: Player, data): number
-	return Hatchery.income(data, incomeMultipliers[player])
+	return Hatchery.income(data, multiplierOf(player))
 end
 
 local function sendDollars(player: Player, data)
@@ -77,7 +87,7 @@ end
 function InventoryService.Push(player: Player)
 	local data = DataService.GetData(player)
 	if data then
-		Net.InventoryChanged:FireClient(player, Hatchery.state(data, incomeMultipliers[player]))
+		Net.InventoryChanged:FireClient(player, Hatchery.state(data, multiplierOf(player)))
 		EggToolService.Sync(player)
 	end
 end
@@ -85,7 +95,7 @@ end
 -- What the player's device is told about their inventory when it starts.
 function InventoryService.GetState(player: Player)
 	local data = DataService.GetData(player)
-	return if data then Hatchery.state(data, incomeMultipliers[player]) else nil
+	return if data then Hatchery.state(data, multiplierOf(player)) else nil
 end
 
 -- Multiplies what a player's pen earns (the x2 Dollars pass).
@@ -98,8 +108,22 @@ function InventoryService.SetIncomeMultiplier(player: Player, multiplier: number
 	end
 end
 
+-- The Friend Boost's share of what a player's pen earns (FriendService; 1.3 for +30%, 1 for none).
+function InventoryService.SetFriendMultiplier(player: Player, multiplier: number)
+	if friendMultipliers[player] == multiplier or (multiplier == 1 and friendMultipliers[player] == nil) then
+		return
+	end
+	friendMultipliers[player] = if multiplier == 1 then nil else multiplier
+	local data = DataService.GetData(player)
+	if data then
+		sendDollars(player, data)
+		InventoryService.Push(player)
+	end
+end
+
 -- Adds a claimed egg to a player's inventory, weighing `kg` (Shared/Weight; one is rolled like a runway egg's if
--- not given). `given` is for eggs from the admin panel, which do not count as claimed.
+-- not given). `given` is for eggs from the admin panel, which do not count as claimed. `starter`: the tutorial's
+-- starter egg (Config/Tutorial), which grows fast and hatches Normal (Logic/Hatchery).
 function InventoryService.AddEgg(
 	player: Player,
 	zone: number,
@@ -107,7 +131,8 @@ function InventoryService.AddEgg(
 	kind: string,
 	given: boolean?,
 	kg: number?,
-	variant: string?
+	variant: string?,
+	starter: boolean?
 )
 	local data = DataService.GetData(player)
 	if data == nil then
@@ -122,6 +147,7 @@ function InventoryService.AddEgg(
 		claimedAt = now(),
 		-- A magma egg (Magma Rain) hatches Molten.
 		variant = variant,
+		starter = if starter then true else nil,
 	})
 	if not given then
 		data.Stats.EggsClaimed += 1
@@ -209,6 +235,13 @@ function InventoryService.GetIncome(player: Player): number
 	return if data then incomeOf(player, data) else 0
 end
 
+-- What the player's pen earns a second while they are away (offline earnings): the x2 Dollars pass counts, the
+-- Friend Boost does not, since it is only for playing together.
+function InventoryService.GetAwayIncome(player: Player): number
+	local data = DataService.GetData(player)
+	return if data then Hatchery.income(data, incomeMultipliers[player]) else 0
+end
+
 -- Opens one of the player's ready eggs (decided: hatching is manual; the Open button in the Growing Eggs panel, or
 -- the Open prompt at the egg in their pen) and hatches it. Returns the pet, or nil and why not (Hatchery.open).
 local function openEgg(player: Player, uid: string, quiet: boolean?)
@@ -219,7 +252,7 @@ local function openEgg(player: Player, uid: string, quiet: boolean?)
 	local time = now()
 	local pet, reason = Hatchery.open(data, uid, time, HttpService:GenerateGUID(false), rng:NextNumber())
 	if pet then
-		PlotService.Hatched(player, uid, time)
+		PlotService.Hatched(player, uid, time, pet)
 		Net.PetHatched:FireClient(player, pet)
 		changed(player)
 		sendDollars(player, data)
@@ -439,6 +472,7 @@ function InventoryService.Init()
 	Players.PlayerRemoving:Connect(function(player)
 		lastRequestAt[player] = nil
 		incomeMultipliers[player] = nil
+		friendMultipliers[player] = nil
 	end)
 end
 

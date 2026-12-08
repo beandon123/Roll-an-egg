@@ -1,12 +1,12 @@
--- The admin panel, built with Fusion: an ADMIN button at the top right (for admins only) that opens a window with
--- five tabs.
+-- The admin panel, built with Fusion: an ADMIN button at the top right (for admins only), under the reward tiles in
+-- the corner, that opens a window with five tabs.
 --     Eggs      drop any egg on the runway, in front of you or at its zone's chute, or put it in your inventory
 --     Pets      spawn any pet next to you, stand a whole zone's pets in front of you, or put a pet in your inventory,
 --               in the mutation picked (Normal, Gold, Diamond, Rainbow, or the packs' Molten); the Golem
 --               Egg's golems can be spawned and stood in a row too (not given: their egg is not built yet), with the new
 --               looks drawn for pets beside them to compare
 --     Me        flight, walk speed, stamina, and what is in your inventory
---     Events    start the Titan Egg or Magma Rain, or stop the one on; close or open the runway now
+--     Events    start the Titanic Egg or Magma Rain, or stop the one on; close or open the runway now
 --     Teleport  the hub, the Model Showroom, the end cliff, any zone, any other player
 -- It only reads AdminState (and UiState for the runway cycle). Its buttons call the `run` function it is given,
 -- which sends the command to the server and puts the answer in the status line (see AdminController).
@@ -26,6 +26,7 @@ local Weight = Load.shared("Weight")
 local Zones = Load.shared("Config", "Zones")
 
 local AdminState = require(script.Parent.AdminState)
+local RewardPanels = require(script.Parent.RewardPanels)
 local UiState = require(script.Parent.UiState)
 
 local Fusion = UiState.Fusion
@@ -48,6 +49,10 @@ local FLYING_GREEN = Color3.fromRGB(46, 150, 90)
 local REFERENCE_HEIGHT = 720
 local WINDOW_WIDTH = 384
 local WINDOW_HEIGHT = 476
+-- The ADMIN button sits just under the reward tiles in the top right corner (moved there on 5 Dec 2026, when the tiles
+-- went up into the corner), and its window opens under it.
+local TOGGLE_TOP = RewardPanels.TILES_BOTTOM + 6
+local TOGGLE_HEIGHT = 36
 local TABS = { "Eggs", "Pets", "Me", "Events", "Teleport" }
 -- Inventory lines listed at most (the rest are summed up in one line).
 local MAX_INVENTORY_LINES = 24
@@ -874,6 +879,88 @@ local function meTab(scope, run: Run)
 				}),
 			}),
 		}),
+		-- The tutorial for new players (Config/Tutorial): play it again from the start, whatever you have, or end it.
+		section(scope, "Tutorial", "Tutorial", 7, {
+			grid(scope, "Buttons", 1, 2, {
+				button(scope, {
+					Name = "RestartTutorial",
+					LayoutOrder = 1,
+					Text = "Restart tutorial",
+					OnClick = function()
+						run("Tutorial", { action = "Restart" })
+					end,
+				}),
+				button(scope, {
+					Name = "FinishTutorial",
+					LayoutOrder = 2,
+					Text = "End tutorial",
+					OnClick = function()
+						run("Tutorial", { action = "Finish" })
+					end,
+				}),
+			}),
+		}),
+		-- The daily rewards, playtime gifts and Lucky Wheel (Config/Rewards).
+		section(scope, "Rewards", "Rewards", 8, {
+			grid(scope, "Buttons", 2, 3, {
+				button(scope, {
+					Name = "NewDay",
+					LayoutOrder = 1,
+					Text = "New day",
+					OnClick = function()
+						run("Rewards", { action = "NewDay" })
+					end,
+				}),
+				button(scope, {
+					Name = "Playtime",
+					LayoutOrder = 2,
+					Text = `+{AdminTools.REWARD_PLAYTIME // 60} min play`,
+					OnClick = function()
+						run("Rewards", { action = "Playtime" })
+					end,
+				}),
+				button(scope, {
+					Name = "Spins",
+					LayoutOrder = 3,
+					Text = `+{AdminTools.REWARD_SPINS} spins`,
+					OnClick = function()
+						run("Rewards", { action = "Spins" })
+					end,
+				}),
+				button(scope, {
+					Name = "Boosts",
+					LayoutOrder = 4,
+					Text = "All boosts x2",
+					OnClick = function()
+						run("Rewards", { action = "Boosts" })
+					end,
+				}),
+				button(scope, {
+					Name = "ClearBoosts",
+					LayoutOrder = 5,
+					Text = "End boosts",
+					OnClick = function()
+						run("Rewards", { action = "ClearBoosts" })
+					end,
+				}),
+				button(scope, {
+					Name = "WheelEgg",
+					LayoutOrder = 6,
+					Text = "Drake egg",
+					OnClick = function()
+						run("Rewards", { action = "WheelEgg" })
+					end,
+				}),
+				button(scope, {
+					Name = "MagmaWheelEgg",
+					LayoutOrder = 7,
+					Text = "Magma drake egg",
+					OnClick = function()
+						run("Rewards", { action = "WheelEgg", magma = true })
+					end,
+				}),
+			}),
+		}),
 	}
 end
 
@@ -958,12 +1045,12 @@ local function eventsTab(scope, run: Run)
 					return `Running: {table.concat(names, " and ")}, until the runway closes`
 				end),
 			}),
-			-- Both events can be on at once, and each Start the Titan Egg lands one more Titan egg (decided 1 Dec 2026).
+			-- Both events can be on at once, and each Start a Titanic Egg lands one more Titanic egg (decided 1 Dec 2026).
 			grid(scope, "Buttons", 2, 2, {
 				button(scope, {
 					Name = "StartTitan",
 					LayoutOrder = 1,
-					Text = "Start a Titan Egg",
+					Text = "Start a Titanic Egg",
 					OnClick = function()
 						run("StartEvent", { event = "Titan" })
 					end,
@@ -979,7 +1066,7 @@ local function eventsTab(scope, run: Run)
 				button(scope, {
 					Name = "StopTitan",
 					LayoutOrder = 3,
-					Text = "Stop the Titan Eggs",
+					Text = "Stop the Titanic Eggs",
 					OnClick = function()
 						run("StopEvent", { event = "Titan" })
 					end,
@@ -996,7 +1083,7 @@ local function eventsTab(scope, run: Run)
 			label(scope, {
 				Name = "Note",
 				LayoutOrder = 3,
-				Text = "Both can run at once; each Start a Titan Egg lands another. On their own they take turns "
+				Text = "Both can run at once; each Start a Titanic Egg lands another. On their own they take turns "
 					.. "every 30 minutes.",
 				Color = MUTED,
 				TextSize = 12,
@@ -1166,8 +1253,8 @@ function AdminPanel.mount(playerGui: Instance, run: Run)
 					button(scope, {
 						Name = "Toggle",
 						AnchorPoint = Vector2.new(1, 0),
-						Position = UDim2.new(1, -10, 0, 8),
-						Size = UDim2.fromOffset(92, 36),
+						Position = UDim2.new(1, -10, 0, TOGGLE_TOP),
+						Size = UDim2.fromOffset(92, TOGGLE_HEIGHT),
 						Color = ADMIN_RED,
 						Text = "ADMIN",
 						TextSize = 16,
@@ -1183,7 +1270,7 @@ function AdminPanel.mount(playerGui: Instance, run: Run)
 					scope:New("Frame")({
 						Name = "Window",
 						AnchorPoint = Vector2.new(1, 0),
-						Position = UDim2.new(1, -10, 0, 52),
+						Position = UDim2.new(1, -10, 0, TOGGLE_TOP + TOGGLE_HEIGHT + 8),
 						Size = UDim2.fromOffset(WINDOW_WIDTH, WINDOW_HEIGHT),
 						BackgroundColor3 = PANEL,
 						BackgroundTransparency = 0.04,

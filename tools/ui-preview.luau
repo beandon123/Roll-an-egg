@@ -17,6 +17,10 @@
 --     growing  the Growing Eggs panel open (the Eggs tab), some eggs ready and some growing, one more to put down
 --     titan    the Titan Egg event just begun: its splash, and the event timer showing the time it has left
 --     magma    Magma Rain just begun: its splash and timer, and a line warning of the next event
+--     daily    the Daily Rewards panel, days 1 to 3 claimed and day 4 waiting
+--     gifts    the Playtime Gifts panel, 27 minutes played: four gifts claimed, one waiting
+--     wheel    the Lucky Wheel panel, a free spin and two bought ones waiting, two boosts running
+--     won      the pop-up after a spin landed on the Obsidian Drake's egg
 -- The page draws a 1280 x 720 screen; add #w=844&h=390 to the address for a phone held sideways.
 --
 -- It runs the game's own client scripts in the Studio stand-in (tests/studio), then turns the HUD's GUI objects into
@@ -183,10 +187,49 @@ elseif scene == "magma" then
 	-- Magma Rain has just begun, with a line a minute before the Titan Egg (in a real game they are 30 minutes apart).
 	session:service("Workspace"):SetAttribute("ServerEvent", "MagmaRain")
 	session:fromServer("EventNotice", "MagmaRain", "Started", { seconds = 290 })
-	UiState.showAnnouncement("A TITAN EGG lands in 60s!", 60)
+	UiState.showAnnouncement("A TITANIC EGG lands in 60s!", 60)
+elseif scene == "daily" or scene == "gifts" or scene == "wheel" or scene == "won" then
+	-- The reward systems (Ui/RewardPanels), as the server would send them.
+	local now = math.floor(session.clock)
+	session:fromServer("RewardsChanged", {
+		now = now,
+		nextDayAt = now + 5 * 3600 + 23 * 60,
+		daily = { next = 4, ready = scene == "daily", claims = 3 },
+		playtime = { played = 27 * 60 + 12, counting = true, claimed = { 1, 2, 3, 4 } },
+		wheel = { free = if scene == "wheel" then 1 else 0, spins = if scene == "wheel" then 2 else 0 },
+		boosts = {
+			{ kind = "Money", multiplier = 2, endsAt = now + 299 },
+			{ kind = "Hatch", multiplier = 2, endsAt = now + 840 },
+		},
+	})
+	local RewardsState = session:require(session:service("StarterPlayer").StarterPlayerScripts.Client.Ui.RewardsState)
+	RewardsState.clock:set(now)
+	if scene == "won" then
+		RewardsState.won:set({ heading = "THE WHEEL GAVE YOU", prizes = { { kind = "Egg" } } })
+	else
+		UiState.openPanel:set(if scene == "daily" then "Daily" elseif scene == "gifts" then "Gifts" else "Wheel")
+	end
+elseif scene == "zone" then
+	-- Coming into the Volcano with two friends in the server (Ui/ZoneBanner, the Friend Boost and the quick-buy).
+	player:SetAttribute("FriendBoost", 20)
+	local ZoneBanner = session:require(session:service("StarterPlayer").StarterPlayerScripts.Client.Ui.ZoneBanner)
+	ZoneBanner.show(6)
 end
 -- Long enough for the panels' springs to settle.
 session:renderFrame(1 / 30, 90)
+if scene == "wheel" or scene == "won" then
+	-- The drake's egg in 3D (Ui/PetPictures draws a picture only once it is on screen, which needs sizes Lune has no
+	-- layout engine to work out).
+	for _ = 1, 3 do
+		for _, object in playerGui:GetDescendants() do
+			if object:IsA("ViewportFrame") then
+				object.AbsoluteSize = Vector2.new(120, 120)
+				object.AbsolutePosition = Vector2.new(10, 10)
+			end
+		end
+		session:renderFrame(1 / 30, 20)
+	end
+end
 if scene == "training" then
 	-- A bubble that has just finished popping in, up and to the left of the player.
 	session:fromServer("TrainingBubble", 1, session.clock + 60)
@@ -207,6 +250,15 @@ if scene == "titan" or scene == "magma" then
 	if splash then
 		EventBanner.splash:set(table.clone(splash))
 		EventBanner.clock:set(splash.shownAt + 1.5)
+	end
+end
+if scene == "zone" then
+	-- Settled in (it times itself by the real clock).
+	local ZoneBanner = session:require(session:service("StarterPlayer").StarterPlayerScripts.Client.Ui.ZoneBanner)
+	local shown = UiState.Fusion.peek(ZoneBanner.current)
+	if shown then
+		ZoneBanner.current:set({ zone = shown.zone, shownAt = shown.shownAt, endsAt = shown.endsAt + 600 })
+		ZoneBanner.clock:set(shown.shownAt + 1.5)
 	end
 end
 if scene == "trails-end" then
@@ -599,7 +651,9 @@ function render(object, layout: string?): string
 	local gradient = childOfClass(object, "UIGradient")
 	local isText = object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox")
 	if object.BackgroundTransparency < 1 then
-		if gradient and not isText then
+		-- (On a text object the gradient colours its letters; on one with no text, like a button whose words are a
+		-- label inside it, its background.)
+		if gradient and (not isText or object.Text == "") then
 			table.insert(
 				style,
 				`background:{gradientCss(object.BackgroundColor3, object.BackgroundTransparency, gradient)}`

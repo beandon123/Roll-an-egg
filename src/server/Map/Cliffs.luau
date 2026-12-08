@@ -26,8 +26,9 @@ local GRASS_DARK = { 54, 146, 44 }
 -- How thick the grass on top of each step is, and how far it hangs out over the face.
 local GRASS_THICKNESS = 2
 local GRASS_OVERHANG = 0.8
--- How far below the hub's ground each step is buried, so no gap ever shows at its foot.
-local BURY = 6
+-- How far below the hub's ground each step is buried, so no gap ever shows at its foot (nor, where the cliffs run on
+-- past the front of the hub, at the runway's lower ground).
+local BURY = 6 + Runway.HUB_RISE
 
 -- What grows on each tier's ledge: the chance a block gets something, and what it may be.
 local DRESSING = {
@@ -44,7 +45,7 @@ local Cliffs = {}
 -- `column` counts the columns of steps round the ring, so neighbouring blocks take turns with the two greys.
 local function buildTerrace(parent: Instance, terrace: HubLayout.Terrace, column: number)
 	local random = Build.random(terrace.seed + 1)
-	local frame = CFrame.new(terrace.x, Runway.BASE_Y, terrace.z) * CFrame.Angles(0, terrace.yaw, 0)
+	local frame = CFrame.new(terrace.x, Runway.HUB_Y, terrace.z) * CFrame.Angles(0, terrace.yaw, 0)
 	local top = terrace.height
 	local faceHeight = top - GRASS_THICKNESS + BURY
 
@@ -104,16 +105,28 @@ function Cliffs.build(map: Instance): Folder
 	local scenery = Instance.new("Folder")
 	scenery.Name = "Scenery"
 
-	-- Just below the hub's surface, so the two never flicker where they overlap.
+	-- Just below the hub's surface, so the two never flicker where they overlap, as far as the hub's front edge; in
+	-- front of it (beside the start of the runway, lower down, and under the ramp), just below the runway's.
 	local outer = HubLayout.OUTER_GROUND
+	local minX, maxX, minZ, maxZ = HubLayout.bounds(outer)
 	block(
 		scenery,
-		Vector3.new(outer.sizeX, 4, outer.sizeZ),
-		CFrame.new(outer.x, Runway.BASE_Y - 0.3 - 2, outer.z),
+		Vector3.new(maxX - minX, 4, -minZ),
+		CFrame.new((minX + maxX) / 2, Runway.HUB_Y - 0.3 - 2, minZ / 2),
 		Build.GRASS,
 		{ material = M.Plastic, studs = true }
 	).Name =
 		"OuterGround"
+	if maxZ > 0 then
+		block(
+			scenery,
+			Vector3.new(maxX - minX, 4, maxZ),
+			CFrame.new((minX + maxX) / 2, Runway.BASE_Y - 0.3 - 2, maxZ / 2),
+			Build.GRASS,
+			{ material = M.Plastic, studs = true }
+		).Name =
+			"OuterGroundFront"
+	end
 
 	local folder = Instance.new("Folder")
 	folder.Name = "Cliffs"

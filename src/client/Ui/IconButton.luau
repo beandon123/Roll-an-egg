@@ -8,6 +8,8 @@
 --   darker lines crossing it like the braces on a crate, and its picture in the middle. Only the Ride tile has its
 --   name on it, across its bottom edge.
 --
+-- * `smallBar` (Plot, at the top of the screen, 4 Dec 2026): a bar like those, smaller.
+--
 -- Both show a red round with a white count on their top right corner while there is something new, grow a little
 -- under the mouse and squash when pressed, and their picture sways gently, each a little out of step with the others.
 --
@@ -28,6 +30,9 @@ local IconButton = {}
 IconButton.BAR_WIDTH = 216
 IconButton.BAR_HEIGHT = 66
 IconButton.TILE = 84
+-- A small bar's size in pixels.
+IconButton.SMALL_BAR_WIDTH = 132
+IconButton.SMALL_BAR_HEIGHT = 46
 -- The gap between buttons, one above the next.
 IconButton.GAP = 10
 
@@ -66,6 +71,11 @@ IconButton.Colors = {
 	Lime = barColors(rgb(178, 238, 46), rgb(104, 194, 20)),
 	Sky = barColors(rgb(72, 222, 255), rgb(16, 166, 236)),
 	Purple = barColors(rgb(198, 136, 255), rgb(138, 76, 236)),
+	Orange = barColors(rgb(255, 190, 70), rgb(240, 116, 24)),
+	-- The reward tiles at the top right (Ui/RewardPanels): gold (Daily), pink (Gifts) and violet (Spin).
+	Gold = barColors(rgb(255, 226, 80), rgb(246, 160, 20)),
+	Pink = barColors(rgb(255, 140, 190), rgb(232, 60, 130)),
+	Violet = barColors(rgb(186, 130, 255), rgb(120, 60, 236)),
 	-- The tiles' wood: tan, with darker brown braces.
 	Wood = {
 		light = rgb(216, 150, 100),
@@ -345,15 +355,34 @@ function IconButton.bar(scope, props)
 	})
 end
 
+-- A small bar (the Plot button at the top of the screen): the same props as a bar.
+function IconButton.smallBar(scope, props)
+	local width, height = IconButton.SMALL_BAR_WIDTH, IconButton.SMALL_BAR_HEIGHT
+	local pictureSize = height + 4
+	return button(scope, props, UDim2.fromOffset(width, height), {
+		body(scope, props.Colors, width, height, 32, 20, (props.LayoutOrder or 0) * 9),
+		face(scope, props.Picture, UDim2.new(0, 4 + pictureSize / 2, 0.5, -2), pictureSize, props.Phase or 0),
+		lettering(scope, {
+			Text = props.Text,
+			MaxTextSize = 28,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, pictureSize + 4, 0.5, -2),
+			Size = UDim2.new(1, -(pictureSize + 12), 0, 30),
+			XAlignment = Enum.TextXAlignment.Left,
+		}),
+	})
+end
+
 -- A tile. Props: Name, LayoutOrder, Visible, Picture, Text and TextSize (its name across its bottom edge, either may
--- be state; none if left out), Badge, Phase, Activated.
+-- be state; none if left out), Badge, Phase, Activated, and Colors (wood if left out; the reward tiles at the top
+-- right are coloured).
 function IconButton.tile(scope, props)
 	local size = IconButton.TILE
 	-- With a name across its bottom, the picture is a little smaller and higher, so the name does not hide it.
 	local named = props.Text ~= nil
 	local pictureSize = if named then size - 24 else size - 12
 	return button(scope, props, UDim2.fromOffset(size, size), {
-		body(scope, IconButton.Colors.Wood, size, size, 45, (size - (EDGE_WIDTH + 2) * 2) / 2, 0),
+		body(scope, props.Colors or IconButton.Colors.Wood, size, size, 45, (size - (EDGE_WIDTH + 2) * 2) / 2, 0),
 		face(scope, props.Picture, UDim2.new(0.5, 0, 0.5, if named then -8 else 0), pictureSize, props.Phase or 0),
 		if props.Text
 			then lettering(scope, {

@@ -1,17 +1,24 @@
 -- The on-screen HUD, built with Fusion. It only reads UiState; controllers change UiState and the HUD follows.
 --
--- Layout (phones first): luck boost top left; Shop, Index and Settings tabs on the left edge; the wallet (Max Stamina,
--- dollars, eggs) bottom left; the Eggs, Pets and Ride tabs on the right edge (Ui/Panels; the left tabs are wide
--- coloured bars with a picture and a name, the right ones square wooden tiles, Ui/IconButton); stamina and claim
--- meters bottom centre (and, while rolling on the training stick, its card and 2x bubbles: Ui/TrainingUi); the day
--- and night clock bottom right. Across the very top, shiny white lines when a Secret or rarer egg spawns ("Secret spawned in
--- Volcano!"), one beneath another; short messages (toasts) just below them. The Shop and Settings panels open in the
--- middle over a dimmed backdrop.
+-- Layout (phones first): luck boost top left, and under it the player's own boosts from the reward systems
+-- (Ui/RewardPanels); the Daily, Gifts and Spin tiles in a row in the top right corner; Shop, Index and Settings tabs on the left edge; the wallet bottom left
+-- (the "x2 Stamina" quick-buy on top, then Max Stamina, dollars, and the Friend Boost at the bottom); the Eggs, Pets and Ride
+-- tabs on the right edge (Ui/Panels; the left tabs are wide coloured bars with a picture and a name, the right ones
+-- square wooden tiles, Ui/IconButton); stamina and claim meters bottom centre (and, while rolling on the training
+-- stick, its card and 2x bubbles: Ui/TrainingUi); the day and night clock bottom right, the server events' timer above
+-- it (Ui/EventBanner). At the top in the middle, a small Plot button that takes the player to their own plot; under
+-- it, shiny white lines when a Secret or rarer egg spawns ("Secret spawned in Volcano!"), one beneath another; under them, as the player enters a zone, its name and recommended stamina
+-- (Ui/ZoneBanner); short messages (toasts) below those. The Shop and Settings panels (and the reward panels) open in
+-- the middle over a dimmed backdrop.
 
+local Players = game:GetService("Players")
+local SocialService = game:GetService("SocialService")
 local Workspace = game:GetService("Workspace")
 
 local Load = require(script.Parent.Parent.Load)
+local Net = Load.shared("Net")
 local NumberFormat = Load.shared("NumberFormat")
+local Shop = Load.shared("Config", "Shop")
 
 local EventBanner = require(script.Parent.EventBanner)
 local HudIcons = require(script.Parent.HudIcons)
@@ -19,14 +26,17 @@ local IconButton = require(script.Parent.IconButton)
 local IndexPanel = require(script.Parent.IndexPanel)
 local Panels = require(script.Parent.Panels)
 local ReviveUi = require(script.Parent.ReviveUi)
+local RewardPanels = require(script.Parent.RewardPanels)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local StationPanels = require(script.Parent.StationPanels)
 local Theme = require(script.Parent.Theme)
 local TrainingUi = require(script.Parent.TrainingUi)
+local TutorialUi = require(script.Parent.TutorialUi)
 local UiState = require(script.Parent.UiState)
 local WelcomeBack = require(script.Parent.WelcomeBack)
 local Widgets = require(script.Parent.Widgets)
+local ZoneBanner = require(script.Parent.ZoneBanner)
 
 local Fusion = UiState.Fusion
 local Children = Fusion.Children
@@ -45,10 +55,14 @@ local REFERENCE_HEIGHT = 720
 -- Short messages (toasts) sit this far down the screen, or just below the rare-egg alert when it reaches further.
 local TOAST_TOP = 96
 
--- The rare-egg alert: lines of shiny white text across the top of the screen, starting ANNOUNCE_TOP pixels down,
+-- The Plot button at the top in the middle (4 Dec 2026), PLOT_TOP pixels down.
+local PLOT_TOP = 6
+
+-- The rare-egg alert: lines of shiny white text across the top of the screen, starting ANNOUNCE_TOP pixels down (just
+-- under the Plot button),
 -- each LINE_HEIGHT tall with LINE_GAP between them, and clear of the luck boost timer at the top left
 -- (ANNOUNCE_SIDE_ROOM pixels kept free at each side). Text shrinks to fit a narrow screen.
-local ANNOUNCE_TOP = 6
+local ANNOUNCE_TOP = PLOT_TOP + IconButton.SMALL_BAR_HEIGHT + 6
 local LINE_HEIGHT = 40
 local LINE_GAP = 2
 local LINE_TEXT_SIZE = 34
@@ -199,15 +213,22 @@ local function fadeBand(scope, props)
 	})
 end
 
+-- The wallet at the bottom left: its width, and the height of its Max Stamina and dollars rows (made slimmer, and the
+-- eggs row taken out, on 2 Dec 2026: the owner found it took up too much space).
+local WALLET_WIDTH = 300
+local ROW_HEIGHT = 44
+local ROW_GAP = 6
+local FRIEND_ROW_HEIGHT = 34
+
 -- One row of the wallet at the bottom left: a big outlined number on a dark band, with an icon before it and (for
--- stamina and dollars) a green "+" after it that opens the shop at `ShopSection`. `Under` is a small line of text
--- below the number.
+-- stamina and dollars) a green "+" after it that opens the shop at `ShopSection` (or, with `OnAdd`, does that
+-- instead). `Under` is a small line of text below the number.
 local function walletRow(scope, props)
-	local height = props.Height or 52
+	local height = props.Height or ROW_HEIGHT
 	return scope:New("Frame")({
 		Name = props.Name,
 		LayoutOrder = props.LayoutOrder,
-		Size = UDim2.fromOffset(300, height + (if props.Under then 16 else 0)),
+		Size = UDim2.fromOffset(WALLET_WIDTH, height + (if props.Under then 16 else 0)),
 		BackgroundTransparency = 1,
 		[Children] = {
 			fadeBand(scope, { Size = UDim2.new(1, 0, 0, height) }),
@@ -231,24 +252,28 @@ local function walletRow(scope, props)
 						Font = Theme.FONT,
 						Text = props.Value,
 						TextColor3 = Theme.WHITE,
-						TextSize = props.TextSize or 40,
+						TextSize = props.TextSize or 34,
 						Stroke = 3,
 						TextXAlignment = Enum.TextXAlignment.Left,
 					}),
-					if props.ShopSection
+					if props.ShopSection or props.OnAdd
 						then Widgets.button(scope, {
 							Name = "Add",
 							LayoutOrder = 3,
-							Size = UDim2.fromOffset(44, 44),
+							Size = UDim2.fromOffset(props.AddSize or 38, props.AddSize or 38),
 							Color = Theme.GREEN,
 							Deep = Theme.GREEN_DEEP,
 							Radius = UDim.new(0, 9),
 							Text = "+",
 							TextColor3 = Theme.WHITE,
-							TextSize = 36,
+							TextSize = (props.AddSize or 38) - 8,
 							Stroke = 2.5,
 							OnActivated = function()
-								UiState.openShop(props.ShopSection)
+								if props.OnAdd then
+									props.OnAdd()
+								else
+									UiState.openShop(props.ShopSection)
+								end
 							end,
 						})
 						else nil,
@@ -282,9 +307,155 @@ local function emojiIcon(scope, emoji: string, size: number?)
 	})
 end
 
--- How far down the screen the toast goes: below the rare-egg alert's lines, when they reach past TOAST_TOP.
-function Hud.toastTop(lineCount: number): number
-	return math.max(TOAST_TOP, ANNOUNCE_TOP + lineCount * (LINE_HEIGHT + LINE_GAP) + 6)
+-- How far down the screen the toast goes: below the rare-egg alert's lines, when they reach past TOAST_TOP, and below
+-- the zone's name while it is up (Ui/ZoneBanner).
+function Hud.toastTop(lineCount: number, zoneBannerUp: boolean?): number
+	local top = math.max(TOAST_TOP, Hud.announceBottom(lineCount) + 6)
+	if zoneBannerUp then
+		top = math.max(top, Hud.announceBottom(lineCount) + ZoneBanner.HEIGHT + 10)
+	end
+	return top
+end
+
+-- Where the rare-egg alert's lines end, down the screen; the zone's name goes just below them.
+function Hud.announceBottom(lineCount: number): number
+	return ANNOUNCE_TOP + lineCount * (LINE_HEIGHT + LINE_GAP)
+end
+
+-- Opens Roblox's own invite window, where the player picks friends to ask to join them (the Friend Boost's "+").
+-- Where Roblox does not allow invites (in Studio, or for this account), a short message says so instead.
+local function inviteFriends()
+	task.spawn(function()
+		local player = Players.LocalPlayer
+		local ok, canInvite = pcall(function()
+			return SocialService:CanSendGameInviteAsync(player)
+		end)
+		if ok and canInvite then
+			pcall(function()
+				SocialService:PromptGameInvite(player)
+			end)
+		else
+			UiState.showToast("Invites can't be sent from here right now", Color3.fromRGB(255, 190, 90), 3)
+		end
+	end)
+end
+
+-- The quick-buy for "Double your Max Stamina" (decided 2 Dec 2026, from the owner's reference "x2 Lasso Power  ONLY
+-- 9"): always on screen, on top of the wallet at the bottom left (moved there from the top left the same day, at the
+-- owner's request), until Max Stamina has been doubled all the way. A rainbow banner naming the multiplier the next
+-- purchase reaches ("x2 Stamina", then "x4 Stamina" once x2 is bought, up to "x1024 Stamina") with a lightning bolt
+-- poking out of its corner, and "ONLY <Robux> 9" under it: one tap asks the server for the next doubling, the same as
+-- the shop's Buy button (the server shows Roblox's purchase prompt).
+local DEAL_WIDTH = 220
+local DEAL_BANNER = 44
+local DEAL_PRICE = 26
+local DEAL_GREEN = Color3.fromRGB(122, 255, 64)
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 70)),
+	ColorSequenceKeypoint.new(0.18, Color3.fromRGB(255, 160, 40)),
+	ColorSequenceKeypoint.new(0.34, Color3.fromRGB(255, 232, 50)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 230, 90)),
+	ColorSequenceKeypoint.new(0.66, Color3.fromRGB(60, 200, 255)),
+	ColorSequenceKeypoint.new(0.82, Color3.fromRGB(110, 110, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 90, 220)),
+})
+
+local function staminaDeal(scope)
+	local multiplier = UiState.staminaMultiplier
+	local nextStep = scope:Computed(function(use)
+		return Shop.StaminaDoublings[math.min(use(multiplier) * 2, Shop.MAX_STAMINA_MULTIPLIER)]
+	end)
+	local squash = scope:Value(1)
+	local press = scope:Spring(squash, 45, 0.55)
+	local button = scope:New("TextButton")({
+		Name = "Button",
+		-- Lined up with the numbers in the rows under it.
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.fromOffset(DEAL_WIDTH, DEAL_BANNER + DEAL_PRICE),
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Text = "",
+		[OnEvent("Activated")] = function()
+			squash:set(0.9)
+			task.delay(0.08, function()
+				squash:set(1)
+			end)
+			Net.RequestPurchase:FireServer(Shop.STAMINA_DOUBLING_ID)
+		end,
+		[Children] = {
+			-- A gentle throb, so it catches the eye, and a squash when pressed.
+			scope:New("UIScale")({
+				Scale = scope:Computed(function(use)
+					return use(press) * (1 + 0.025 * math.sin(use(UiState.hudClock) * 3.2))
+				end),
+			}),
+			scope:New("Frame")({
+				Name = "Banner",
+				Size = UDim2.new(1, 0, 0, DEAL_BANNER),
+				BackgroundColor3 = Theme.WHITE,
+				[Children] = {
+					corner(scope, 12),
+					scope:New("UIStroke")({ Color = Theme.INK, Thickness = 3 }),
+					scope:New("UIGradient")({ Color = RAINBOW }),
+					-- A soft shine across its top half.
+					scope:New("Frame")({
+						Name = "Shine",
+						Position = UDim2.fromOffset(4, 3),
+						Size = UDim2.new(1, -8, 0.42, 0),
+						BackgroundColor3 = Theme.WHITE,
+						BackgroundTransparency = 0.7,
+						[Children] = { corner(scope, 9) },
+					}),
+					Widgets.text(scope, {
+						Name = "Title",
+						Position = UDim2.fromOffset(42, 0),
+						Size = UDim2.new(1, -48, 1, 0),
+						Font = Theme.FONT,
+						Text = scope:Computed(function(use)
+							return `x{use(nextStep).to} Stamina`
+						end),
+						TextColor3 = Theme.WHITE,
+						TextScaled = true,
+						MaxTextSize = 28,
+						Stroke = 3,
+					}),
+				},
+			}),
+			Widgets.text(scope, {
+				Name = "Picture",
+				Position = UDim2.fromOffset(-8, -12),
+				Size = UDim2.fromOffset(54, 54),
+				Rotation = -14,
+				ZIndex = 3,
+				Text = "⚡",
+				TextSize = 46,
+			}),
+			Widgets.text(scope, {
+				Name = "Price",
+				Position = UDim2.fromOffset(0, DEAL_BANNER),
+				Size = UDim2.new(1, 0, 0, DEAL_PRICE),
+				Font = Theme.FONT,
+				Text = scope:Computed(function(use)
+					local step = use(nextStep)
+					local price = use(UiState.prices)["StaminaDoubling" .. step.to] or step.robux
+					return `ONLY {Theme.ROBUX}{price}`
+				end),
+				TextColor3 = DEAL_GREEN,
+				TextSize = 24,
+				Stroke = 3,
+			}),
+		},
+	})
+	return scope:New("Frame")({
+		Name = "StaminaDeal",
+		LayoutOrder = 0,
+		Size = UDim2.fromOffset(WALLET_WIDTH, DEAL_BANNER + DEAL_PRICE),
+		BackgroundTransparency = 1,
+		Visible = scope:Computed(function(use)
+			return use(multiplier) < Shop.MAX_STAMINA_MULTIPLIER
+		end),
+		[Children] = { button },
+	})
 end
 
 -- One line of the rare-egg alert: shiny white letters with a dark outline and a glint sweeping across them. It pops
@@ -442,14 +613,47 @@ function Hud.mount(playerGui: Instance)
 						},
 					}),
 
-					-- Left edge: the tabs that open the panels, one above another.
+					-- Top left, under the luck: the player's own boosts (money, training, hatching), while any run.
+					RewardPanels.boosts(scope),
+
+					-- Top right corner: the Daily, Gifts and Spin tiles (Ui/RewardPanels), the admin button under them.
+					RewardPanels.tiles(scope),
+
+					-- Top middle: the Plot button, which takes the player to their own plot (TeleportService). Tucked
+					-- away during the tutorial, like the tabs.
+					scope:New("Frame")({
+						Name = "PlotButton",
+						AnchorPoint = Vector2.new(0.5, 0),
+						Position = UDim2.new(0.5, 0, 0, PLOT_TOP),
+						Size = UDim2.fromOffset(IconButton.SMALL_BAR_WIDTH, IconButton.SMALL_BAR_HEIGHT),
+						BackgroundTransparency = 1,
+						Visible = TutorialUi.hudShown(scope),
+						[Children] = {
+							TutorialUi.hudPop(scope),
+							IconButton.smallBar(scope, {
+								Name = "Plot",
+								Colors = IconButton.Colors.Orange,
+								Picture = HudIcons.house(scope),
+								Text = "Plot",
+								Phase = 0.6,
+								Activated = function()
+									Net.GoToPlot:FireServer()
+								end,
+							}),
+						},
+					}),
+
+					-- Left edge: the tabs that open the panels, one above another (tucked away during the tutorial:
+					-- Ui/TutorialUi).
 					scope:New("Frame")({
 						Name = "Tabs",
 						AnchorPoint = Vector2.new(0, 0.5),
 						Position = UDim2.new(0, 10, 0.42, 0),
 						Size = UDim2.fromOffset(IconButton.BAR_WIDTH, IconButton.BAR_HEIGHT * 3 + IconButton.GAP * 2),
 						BackgroundTransparency = 1,
+						Visible = TutorialUi.hudShown(scope),
 						[Children] = {
+							TutorialUi.hudPop(scope),
 							Widgets.list(scope, { Padding = IconButton.GAP }),
 							tab(scope, {
 								Name = "Shop",
@@ -474,32 +678,28 @@ function Hud.mount(playerGui: Instance)
 						},
 					}),
 
-					-- Bottom left: Max Stamina and dollars (with what the pen earns a second under them), and the eggs held,
-					-- each a big number on a dark band. "+" opens the shop at that section.
+					-- Bottom left: the "x2 Stamina" quick-buy on top, then Max Stamina, dollars (with what the pen
+					-- earns a second under them) and the Friend Boost at the bottom, each on a dark band. "+" opens the
+					-- shop at that section; the Friend Boost's opens Roblox's invite window. (The count of eggs held
+					-- was taken out on 2 Dec 2026, at the owner's request.)
 					scope:New("Frame")({
 						Name = "Wallet",
 						AnchorPoint = Vector2.new(0, 1),
 						Position = UDim2.new(0, 0, 1, -12),
-						Size = UDim2.fromOffset(300, 200),
+						Size = UDim2.fromOffset(WALLET_WIDTH, 240),
 						BackgroundTransparency = 1,
+						Visible = TutorialUi.hudShown(scope),
 						[Children] = {
+							TutorialUi.hudPop(scope),
 							Widgets.list(scope, {
-								Padding = 8,
+								Padding = ROW_GAP,
 								VerticalAlignment = Enum.VerticalAlignment.Bottom,
 							}),
-							walletRow(scope, {
-								Name = "Eggs",
-								LayoutOrder = 1,
-								Height = 40,
-								TextSize = 28,
-								Icon = emojiIcon(scope, "🥚", 32),
-								Value = scope:Computed(function(use)
-									return tostring(use(UiState.eggCount))
-								end),
-							}),
+							-- One tap doubles Max Stamina again.
+							staminaDeal(scope),
 							walletRow(scope, {
 								Name = "Stamina",
-								LayoutOrder = 2,
+								LayoutOrder = 1,
 								Icon = emojiIcon(scope, "⚡"),
 								Value = scope:Computed(function(use)
 									return NumberFormat.abbreviate(use(UiState.maxStamina))
@@ -508,7 +708,7 @@ function Hud.mount(playerGui: Instance)
 							}),
 							walletRow(scope, {
 								Name = "Dollars",
-								LayoutOrder = 3,
+								LayoutOrder = 2,
 								Value = scope:Computed(function(use)
 									return "$" .. NumberFormat.abbreviate(math.floor(use(UiState.dollars)))
 								end),
@@ -518,6 +718,19 @@ function Hud.mount(playerGui: Instance)
 									return if income > 0 then `+${NumberFormat.abbreviate(income)}/s` else ""
 								end),
 								UnderColor = Color3.fromRGB(140, 255, 120),
+							}),
+							-- "Friend Boost: 20%" (decided 2 Dec 2026, from the owner's reference): what friends in the
+							-- server add to the pen's earnings (the server's FriendService), with a "+" to invite more.
+							walletRow(scope, {
+								Name = "FriendBoost",
+								LayoutOrder = 3,
+								Height = FRIEND_ROW_HEIGHT,
+								TextSize = 22,
+								Value = scope:Computed(function(use)
+									return `Friend Boost: {use(UiState.friendBoost)}%`
+								end),
+								AddSize = 28,
+								OnAdd = inviteFriends,
 							}),
 						},
 					}),
@@ -563,12 +776,18 @@ function Hud.mount(playerGui: Instance)
 					-- begins (Ui/EventBanner).
 					EventBanner.build(scope),
 
+					-- Entering a zone: its name and the stamina it calls for, across the top (Ui/ZoneBanner), just
+					-- below any rare-egg alert lines.
+					ZoneBanner.build(scope, function(use)
+						return Hud.announceBottom(#use(UiState.announcements)) + 4
+					end),
+
 					-- Messages such as "CLAIMED!".
 					scope:New("TextLabel")({
 						Name = "Toast",
 						AnchorPoint = Vector2.new(0.5, 0),
 						Position = scope:Computed(function(use)
-							return UDim2.new(0.5, 0, 0, Hud.toastTop(#use(UiState.announcements)))
+							return UDim2.new(0.5, 0, 0, Hud.toastTop(#use(UiState.announcements), use(ZoneBanner.up)))
 						end),
 						Size = UDim2.new(0.9, 0, 0, 40),
 						BackgroundTransparency = 1,
@@ -686,18 +905,26 @@ function Hud.mount(playerGui: Instance)
 					ShopPanel.build(scope),
 					SettingsPanel.build(scope),
 					IndexPanel.build(scope),
+					-- Daily Rewards, Playtime Gifts and the Lucky Wheel.
+					RewardPanels.build(scope),
 					-- The Trails stall, Sell stall and fuse machine panels (hidden until a station is used).
 					StationPanels.build(scope),
 					-- The training stick's upgrade panel (from the sign beside the stick).
 					TrainingUi.panel(scope),
 
-					-- Right edge: the Eggs, Pets and Ride tabs, and the panel they open.
+					-- Right edge: the Bag, Eggs, Pets and Ride tabs, and the panels they open.
 					Panels.build(scope),
+
+					-- The tutorial: its Skip button with the bubble under it, the arrow to the hotbar, and the first
+					-- pet's name as it hatches (Ui/TutorialUi).
+					TutorialUi.build(scope),
 
 					-- Over everything: the revive offer after a missed leap, and the Welcome Back popup with the
 					-- offline earnings.
 					ReviveUi.build(scope),
 					WelcomeBack.build(scope),
+					-- What a daily reward, gift or spin just gave.
+					RewardPanels.wonPopup(scope),
 					-- What the Golem Eggs just bought opened into.
 					ShopPanel.buildOpened(scope),
 				},

@@ -4,7 +4,8 @@
 --                owner, so only the owner sees them. The sign's opens the upgrade panel (Ui/TrainingUi), which closes
 --                again when they walk away.
 --     Rollers    every stand someone is rolling on spins (its Roller is turned by its Root; the rest is welded on),
---                splashes water, and sparkles and glows during a 2x boost. A stand that upgrades bursts with sparkles.
+--                splashes water, and sparkles and glows during a 2x boost. A stand that upgrades puts on a show
+--                (UpgradeController): while it runs, the new roller comes up out of the pool where the show says.
 --     Riders     everyone rolling on a stand runs on the spot, the same way as riders on the eggs: this tells
 --                RiderAnimationController who is on a stand each frame, how hard they run (flat out during a 2x boost)
 --                and how far a plank or a girder rocks them up and down as it turns.
@@ -30,6 +31,7 @@ local Sticks = Load.shared("Config", "Sticks")
 local RiderAnimationController = require(script.Parent.RiderAnimationController)
 local TrainingUi = require(script.Parent.Parent.Ui.TrainingUi)
 local UiState = require(script.Parent.Parent.Ui.UiState)
+local UpgradeController = require(script.Parent.UpgradeController)
 
 local peek = UiState.Fusion.peek
 local localPlayer = Players.LocalPlayer
@@ -60,7 +62,6 @@ local INK = Color3.fromRGB(46, 30, 22)
 type StandState = {
 	angle: number,
 	speed: number,
-	level: number?,
 	lastPopup: number,
 }
 
@@ -180,19 +181,6 @@ local function showPrompts(plot: Instance, stand: Instance)
 	setEnabled(sign and sign:FindFirstChild("Board"), "Upgrade", "ProximityPrompt", mine)
 end
 
-local function burst(stand: Instance)
-	local boost = stand:FindFirstChild("BoostFx")
-	local sparkles = boost and boost:FindFirstChild("Sparkles")
-	if sparkles and sparkles:IsA("ParticleEmitter") then
-		sparkles:Emit(90)
-	end
-	local splash = stand:FindFirstChild("SplashFx")
-	local drops = splash and splash:FindFirstChild("Splash")
-	if drops and drops:IsA("ParticleEmitter") then
-		drops:Emit(40)
-	end
-end
-
 local function stepStand(plot: Instance, stand: Model, deltaTime: number, now: number, eye: Vector3?)
 	local index = plot:GetAttribute("Index")
 	if typeof(index) ~= "number" then
@@ -200,17 +188,13 @@ local function stepStand(plot: Instance, stand: Model, deltaTime: number, now: n
 	end
 	local state = stands[stand]
 	if state == nil then
-		state = { angle = 0, speed = 0, level = nil, lastPopup = 0 }
+		state = { angle = 0, speed = 0, lastPopup = 0 }
 		stands[stand] = state
 	end
 	showPrompts(plot, stand)
 
 	local level = stand:GetAttribute("Level")
 	level = if typeof(level) == "number" then level else 1
-	if state.level and level > state.level then
-		burst(stand)
-	end
-	state.level = level
 
 	local riderId = stand:GetAttribute("Rider")
 	local rider = if typeof(riderId) == "number" and riderId ~= 0 then Players:GetPlayerByUserId(riderId) else nil
@@ -227,10 +211,14 @@ local function stepStand(plot: Instance, stand: Model, deltaTime: number, now: n
 	state.angle = (state.angle + state.speed * deltaTime) % (2 * math.pi)
 	local roller = stand:FindFirstChild("Roller")
 	local root = roller and (roller :: Model).PrimaryPart
-	if roller and root and state.speed ~= 0 then
+	-- During an upgrade's show the new roller comes up out of the pool, spinning, and stops where it would have been.
+	local lift, extraSpin = UpgradeController.RollerShow(stand)
+	if roller and root and (state.speed ~= 0 or lift ~= nil) then
 		local rollerLevel = roller:GetAttribute("Level")
-		root.CFrame = StickModels.axleCFrame(index, if typeof(rollerLevel) == "number" then rollerLevel else level)
-			* StickModels.spin(state.angle)
+		local axle = StickModels.axleCFrame(index, if typeof(rollerLevel) == "number" then rollerLevel else level)
+		root.CFrame = (if lift then CFrame.new(0, lift, 0) else CFrame.identity)
+			* axle
+			* StickModels.spin(state.angle + (extraSpin or 0))
 	end
 
 	local distance = if eye then (StickModels.standCFrame(index).Position - eye).Magnitude else 0

@@ -59,7 +59,9 @@ CycleClock.MAGMA_CYCLE = 6
 -- EventService keeps it in this Workspace attribute.
 CycleClock.EVENT_ATTRIBUTE = "ServerEvent"
 -- What each event is called on screen.
-CycleClock.EVENT_NAMES = { Titan = "Titan Egg", MagmaRain = "Magma Rain" }
+-- (The Titan Egg event was renamed the Titanic Egg on 2 Dec 2026, when the shop's egg became the Titan Egg; the code
+-- still calls the event "Titan".)
+CycleClock.EVENT_NAMES = { Titan = "Titanic Egg", MagmaRain = "Magma Rain" }
 -- The order events are listed in, on screen and in EVENT_ATTRIBUTE.
 CycleClock.EVENT_ORDER = { "Titan", "MagmaRain" }
 

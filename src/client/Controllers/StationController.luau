@@ -141,7 +141,7 @@ local FUSE_REFUSALS = {
 	MixedSpecies = "All 3 pets must be the same kind",
 	InPen = "Take the pets out of your pen first",
 	Riding = "Get off your pet first",
-	NoEgg = "Golems can't go in the fuse machine",
+	NoEgg = "Titans can't go in the fuse machine",
 	NoPet = "One of those pets is gone",
 }
 

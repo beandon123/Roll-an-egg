@@ -1,7 +1,8 @@
--- Putting eggs down from the Roblox inventory. Every egg the player has claimed is a tool in their Backpack (the
--- hotbar; see the server's EggToolService). While they hold one, a see-through egg on a ring follows the pointer
--- (the mouse, the last tap, or the middle of the screen on a gamepad): green where the egg can go down in their own
--- pen, red anywhere else. Clicking (or tapping, or the gamepad's trigger) puts it down there.
+-- Putting eggs down from the Roblox inventory. Every stack of eggs the player has claimed (eggs exactly the same:
+-- Shared/EggStacks) is a tool in their Backpack (the hotbar; see the server's EggToolService). While they hold one, a
+-- see-through egg on a ring follows the pointer (the mouse, the last tap, or the middle of the screen on a gamepad),
+-- as big as that egg will be in the pen: green where the egg can go down in their own pen, red anywhere else. Clicking
+-- (or tapping, or the gamepad's trigger) puts one of that stack's eggs down there.
 --
 -- The server decides (InventoryService): this only shows where the egg would go, and asks.
 
@@ -12,6 +13,8 @@ local Workspace = game:GetService("Workspace")
 
 local Load = require(script.Parent.Parent.Load)
 local EggRig = Load.shared("EggRig")
+local EggSizes = Load.shared("EggSizes")
+local EggStacks = Load.shared("EggStacks")
 local Net = Load.shared("Net")
 local Plots = Load.shared("Plots")
 
@@ -24,8 +27,7 @@ local EggToolController = {}
 
 -- Must match the server's EggToolService.
 local KIND_ATTRIBUTE = "EggKind"
--- The ghost egg is drawn at the size eggs have in the pen.
-local GHOST_EGG = { radius = 2.2, halfLength = 2.9 }
+local STACK_ATTRIBUTE = "EggStack"
 local GHOST_TRANSPARENCY = 0.55
 local RING_DIAMETER = 7
 local GOOD = Color3.fromRGB(90, 230, 110)
@@ -38,9 +40,11 @@ local PLACE_COOLDOWN = 0.3
 
 local ghost = {
 	folder = nil :: Folder?,
-	kind = nil :: string?,
+	-- What the see-through egg shows now: the held stack's key (Shared/EggStacks).
+	look = nil :: string?,
 	model = nil :: Model?,
 	ring = nil :: Part?,
+	halfLength = 0,
 }
 -- Tools whose Activated is already hooked up.
 local hooked: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -121,16 +125,29 @@ local function canPlaceAt(spot: Vector3?): (boolean, string?)
 	return true, nil
 end
 
--- One of the player's eggs of a kind (its uid), to put down: the heaviest (Shared/Weight), whose pet is the biggest.
-local function eggOfKind(kind: string): string?
-	local best, bestKg = nil, -math.huge
+-- One of the player's eggs in a stack (its uid), to put down, and the egg itself.
+local function eggOfStack(key: string): (string?, any)
 	for _, egg in peek(UiState.eggs) do
-		local kg = egg.kg or 0
-		if egg.kind == kind and kg > bestKg then
-			best, bestKg = egg.uid, kg
+		if EggStacks.key(egg) == key then
+			return egg.uid, egg
 		end
 	end
-	return best
+	return nil, nil
+end
+
+-- The held tool's stack (Shared/EggStacks.key). A tool from before stacks has none: its kind's first egg stands in.
+local function stackOf(tool: Tool): string?
+	local key = tool:GetAttribute(STACK_ATTRIBUTE)
+	if typeof(key) == "string" then
+		return key
+	end
+	local kind = tool:GetAttribute(KIND_ATTRIBUTE)
+	for _, egg in peek(UiState.eggs) do
+		if egg.kind == kind then
+			return EggStacks.key(egg)
+		end
+	end
+	return nil
 end
 
 local function clearGhost()
@@ -138,18 +155,23 @@ local function clearGhost()
 		ghost.model:Destroy()
 		ghost.model = nil
 	end
-	ghost.kind = nil
+	ghost.look = nil
 	if ghost.ring then
 		ghost.ring.Transparency = 1
 	end
 end
 
--- The see-through egg standing where the held egg would go, and the ring under it.
-local function showGhost(kind: string, spot: Vector3, good: boolean)
+-- The see-through egg standing where the held egg would go, as big as it will be in the pen, and the ring under it.
+local function showGhost(key: string, spot: Vector3, good: boolean)
 	local folder = ghost.folder :: Folder
-	if ghost.kind ~= kind then
+	if ghost.look ~= key then
 		clearGhost()
-		local model = EggRig.build(kind, GHOST_EGG)
+		local _, egg = eggOfStack(key)
+		if egg == nil or typeof(egg.kind) ~= "string" then
+			return
+		end
+		local size = EggSizes.pen(egg.kg, egg.rarity)
+		local model = EggRig.build(egg.kind, size, if egg.variant == "Molten" then "Molten" else nil)
 		model.Name = "Ghost"
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
@@ -164,7 +186,10 @@ local function showGhost(kind: string, spot: Vector3, good: boolean)
 		end
 		model.Parent = folder
 		ghost.model = model
-		ghost.kind = kind
+		ghost.look = key
+		ghost.halfLength = size.halfLength
+		local diameter = math.max(RING_DIAMETER, size.radius * 2 + 2.5);
+		(ghost.ring :: Part).Size = Vector3.new(0.2, diameter, diameter)
 	end
 	local ring = ghost.ring :: Part
 	ring.Transparency = 0.25
@@ -172,17 +197,17 @@ local function showGhost(kind: string, spot: Vector3, good: boolean)
 	ring.CFrame = CFrame.new(spot + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 	-- Standing on end (the egg is built lying with its top towards +X), its bottom on the ground.
 	local model = ghost.model :: Model
-	model:PivotTo(CFrame.new(spot + Vector3.new(0, GHOST_EGG.halfLength, 0)) * CFrame.Angles(0, 0, math.pi / 2))
+	model:PivotTo(CFrame.new(spot + Vector3.new(0, ghost.halfLength, 0)) * CFrame.Angles(0, 0, math.pi / 2))
 end
 
--- The player clicked (or tapped) while holding an egg: put one down at the pointer, if it can go there.
+-- The player clicked (or tapped) while holding an egg: put one of its stack down at the pointer, if it can go there.
 local function placeHeld(tool: Tool)
 	local clock = os.clock()
 	if clock - lastPlacedAt < PLACE_COOLDOWN then
 		return
 	end
-	local kind = tool:GetAttribute(KIND_ATTRIBUTE)
-	local uid = if typeof(kind) == "string" then eggOfKind(kind) else nil
+	local key = stackOf(tool)
+	local uid = if key then eggOfStack(key) else nil
 	if uid == nil then
 		return
 	end
@@ -199,7 +224,7 @@ end
 local function update()
 	local tool = heldEggTool()
 	if tool == nil then
-		if ghost.kind ~= nil then
+		if ghost.look ~= nil then
 			clearGhost()
 		end
 		return
@@ -212,31 +237,53 @@ local function update()
 		UiState.showToast("Click a spot in your pen to put the egg down")
 	end
 	local spot = pointerSpot()
-	local kind = tool:GetAttribute(KIND_ATTRIBUTE) :: string
-	if spot then
-		showGhost(kind, spot, (canPlaceAt(spot)))
-	elseif ghost.kind ~= nil then
+	local key = stackOf(tool)
+	if spot and key then
+		showGhost(key, spot, (canPlaceAt(spot)))
+	elseif ghost.look ~= nil then
 		clearGhost()
 	end
+end
+
+-- Puts a tool from the Backpack in the player's hand and closes the panels, so they can click a spot in their pen.
+local function equip(matches: (Tool) -> boolean): boolean
+	local backpack = localPlayer:FindFirstChildOfClass("Backpack")
+	local character = localPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if backpack == nil or humanoid == nil then
+		return false
+	end
+	for _, tool in backpack:GetChildren() do
+		if tool:IsA("Tool") and typeof(tool:GetAttribute(KIND_ATTRIBUTE)) == "string" and matches(tool) then
+			humanoid:EquipTool(tool)
+			UiState.actions.openPanel("None")
+			UiState.openPanel:set(nil)
+			return true
+		end
+	end
+	-- Already in their hand.
+	local held = heldEggTool()
+	if held and matches(held) then
+		UiState.actions.openPanel("None")
+		UiState.openPanel:set(nil)
+		return true
+	end
+	return false
 end
 
 -- Puts one of the player's eggs in their hand, ready to click a spot in their pen, and closes the panel: one of a kind,
 -- or with no kind, the first egg in their Roblox inventory (the Growing Eggs panel's "Put one down" button).
 function EggToolController.Hold(kind: string?)
-	local backpack = localPlayer:FindFirstChildOfClass("Backpack")
-	local character = localPlayer.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if backpack == nil or humanoid == nil then
-		return
-	end
-	for _, tool in backpack:GetChildren() do
-		local toolKind = if tool:IsA("Tool") then tool:GetAttribute(KIND_ATTRIBUTE) else nil
-		if typeof(toolKind) == "string" and (kind == nil or toolKind == kind) then
-			humanoid:EquipTool(tool)
-			UiState.actions.openPanel("None")
-			return
-		end
-	end
+	equip(function(tool)
+		return kind == nil or tool:GetAttribute(KIND_ATTRIBUTE) == kind
+	end)
+end
+
+-- Puts one stack of eggs (Shared/EggStacks.key) in the player's hand (the Inventory panel's Hold button).
+function EggToolController.HoldStack(key: string): boolean
+	return equip(function(tool)
+		return tool:GetAttribute(STACK_ATTRIBUTE) == key
+	end)
 end
 
 function EggToolController.Init()
@@ -259,6 +306,7 @@ function EggToolController.Init()
 	ghost.ring = ring
 
 	UiState.actions.holdEgg = EggToolController.Hold
+	UiState.actions.holdStack = EggToolController.HoldStack
 	RunService.RenderStepped:Connect(update)
 end
 

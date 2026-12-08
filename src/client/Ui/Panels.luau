@@ -1,8 +1,10 @@
 -- The tabs on the right of the screen, built with Fusion, the panels they open, and the Ride button under them. Each
 -- is a square wooden tile with a big cartoon picture on it (Ui/IconButton, Ui/HudIcons):
+--     Bag      a backpack: the Inventory, a menu in the middle of the screen with tabs for the eggs not yet put down
+--              (also in the Roblox inventory, the hotbar: EggToolController), the pets and the items held
+--              (Ui/InventoryPanel; decided 5 Dec 2026)
 --     Eggs     an egg in a nest: the eggs growing in the pen, and Open on the ready ones (Ui/GrowingPanel); its badge
---              counts the eggs ready to open. Eggs not yet put down are only in the Roblox inventory (the hotbar;
---              EggToolController), not in any panel (decided 29 Nov 2026)
+--              counts the eggs ready to open
 --     Pets     a paw print: every pet: put it in the pen or take it out; tap one to ride it; Equip Best fills the pen with
 --              the best ones (Ui/PetsPanel)
 --     Ride     a saddle: gets back on the chosen pet
@@ -17,8 +19,10 @@ local Rarities = Load.shared("Config", "Rarities")
 local GrowingPanel = require(script.Parent.GrowingPanel)
 local HudIcons = require(script.Parent.HudIcons)
 local IconButton = require(script.Parent.IconButton)
+local InventoryPanel = require(script.Parent.InventoryPanel)
 local PetsPanel = require(script.Parent.PetsPanel)
 local Theme = require(script.Parent.Theme)
+local TutorialUi = require(script.Parent.TutorialUi)
 local UiState = require(script.Parent.UiState)
 
 local Fusion = UiState.Fusion
@@ -98,15 +102,27 @@ function Panels.build(scope)
 			Name = "SideTabs",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -10, 0.5, 0),
-			Size = UDim2.fromOffset(IconButton.TILE, IconButton.TILE * 3 + IconButton.GAP * 2),
+			Size = UDim2.fromOffset(IconButton.TILE, IconButton.TILE * 4 + IconButton.GAP * 3),
 			BackgroundTransparency = 1,
+			-- Tucked away during the tutorial (Ui/TutorialUi).
+			Visible = TutorialUi.hudShown(scope),
 			[Children] = {
+				TutorialUi.hudPop(scope),
 				scope:New("UIListLayout")({
 					Padding = UDim.new(0, IconButton.GAP),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
-				-- The eggs in the pen (decided 29 Nov 2026: one tab for them; the eggs not yet put down are in the
-				-- Roblox inventory).
+				-- The Inventory: eggs not yet put down, pets and items (decided 5 Dec 2026).
+				IconButton.tile(scope, {
+					Name = "BagTab",
+					LayoutOrder = 0,
+					Picture = HudIcons.backpack(scope),
+					Phase = 0.6,
+					Activated = function()
+						UiState.togglePanel(InventoryPanel.KEY)
+					end,
+				}),
+				-- The eggs in the pen (decided 29 Nov 2026: one tab for them).
 				tabButton(scope, {
 					Name = "Eggs",
 					Panel = "Growing",
@@ -148,6 +164,7 @@ function Panels.build(scope)
 		}),
 		PetsPanel.build(scope),
 		GrowingPanel.build(scope),
+		InventoryPanel.build(scope),
 	}
 end
 

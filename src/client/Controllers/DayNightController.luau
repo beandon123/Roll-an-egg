@@ -16,7 +16,7 @@
 -- water the fog closes in, deep blue, and everything is tinted blue; through the Volcano a warm haze hangs in the air.
 --
 -- During Magma Rain (Config/Events) the light turns warm and smoky everywhere, the hub too, blended in over a few seconds
--- (see MAGMA below; MagmaRainController shows the meteors and the falling ash and embers). It stays day.
+-- (see MAGMA below; MagmaRainController shows the volcanic sky, the meteors and the falling ash and embers). It stays day.
 --
 -- The sun moves on in small steps every couple of seconds, and goes straight to night as the runway closes
 -- (CycleClock.sunTime), since every move of it makes the device work out its light and shadows again. In
@@ -40,19 +40,21 @@ local PerformanceController = require(script.Parent.PerformanceController)
 local shownSun: number? = nil
 
 -- Magma Rain (decided 1 Dec 2026: "turn the skies into a dark volcanic atmosphere"), blended in over a few seconds as it
--- begins and ends (MagmaRainController.Weight): the light dims a little and turns warm, a smoky red-brown haze hangs in
+-- begins and ends (MagmaRainController.Weight): the light dims a little and turns warm, an ember-orange haze hangs in
 -- the distance, and everything is tinted a touch ember red. It stays day (decided 1 Dec 2026, after the first play
 -- test: "magma rain makes the sky turn to night, it shouldnt, it also makes the map just a bit too dark"; it had sunk the
 -- sun to dusk, 18.35, with a much darker light). Roblox's sky itself can only change colour with the time of day (dusk
--- is night at once), an Atmosphere (which this place does not draw) or pictures of a sky.
+-- is night at once), so MagmaRainController hangs a sky of parts round the camera, which the fog colours: the haze's
+-- ember orange towards the horizon, deep crimson overhead (decided 2 Dec 2026: the owner asked for a cooler sky colour;
+-- the haze was a dusty red-brown, 196, 132, 108, under Roblox's blue sky).
 local MAGMA = {
 	brightness = 2.35,
-	ambient = Color3.fromRGB(132, 108, 102),
-	outdoor = Color3.fromRGB(164, 128, 116),
-	fog = Color3.fromRGB(196, 132, 108),
+	ambient = Color3.fromRGB(136, 104, 98),
+	outdoor = Color3.fromRGB(170, 124, 110),
+	fog = Color3.fromRGB(204, 80, 46),
 	fogStart = 100,
 	fogEnd = 600,
-	tint = Color3.fromRGB(255, 232, 218),
+	tint = Color3.fromRGB(255, 228, 212),
 	exposure = 0,
 }
 

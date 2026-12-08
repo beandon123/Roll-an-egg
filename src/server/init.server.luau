@@ -12,11 +12,14 @@ local ORDER = {
 	"MapService",
 	"PlotService",
 	"MountService",
+	"WalkSpeedService",
 	"InventoryService",
 	"OfflineService",
+	"FriendService",
 	"EggToolService",
 	"TrainingService",
 	"ShopService",
+	"RewardService",
 	"StationService",
 	"IndexService",
 	"SettingsService",
@@ -24,6 +27,7 @@ local ORDER = {
 	"TeleportService",
 	"ShowroomService",
 	"EventService",
+	"TutorialService",
 	"AdminService",
 }
 

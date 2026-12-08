@@ -11,7 +11,13 @@
 -- warning, each zone has a very small chance of dropping one that rolls once. Server luck raises both.
 --
 -- There is always an egg at the start of every zone to jump on: whenever none has left a zone's start for
--- Tuning.START_EGG_GAP seconds, the zone's lineup egg due next leaves now.
+-- Tuning.START_EGG_GAP seconds, the zone's lineup egg due next leaves now. The first zone's start, at the foot of the
+-- ramp down from the hub, always has one or two (decided 4 Dec 2026; Tuning.START_POOL).
+--
+-- Riding (decided 4 Dec 2026): a ridden egg always rolls forward, the way it faces, and its rider turns it, even right
+-- round and back up the runway (Shared/EggMotion.driveAt). Their device sends where it has the egg and which way it
+-- faces ten times a second (setDrive); the egg cannot roll back past the start of the runway (it turns round there).
+-- Let go of, it rolls on down the runway from where it is.
 --
 -- What can happen to an egg while it rolls:
 --   * Its rider runs out of stamina: they lose their balance, and the egg makes one small bounce and cracks open.
@@ -27,30 +33,37 @@
 --     as they like; when they get off, it disappears (a lineup egg comes back on its next lap).
 -- The runway has no end (Shared/Runway): an egg ridden past the end of the loop is carried back one loop.
 --
--- Obstacles (Shared/Obstacles): an egg without a rider steers round them on its own. A ridden egg goes wherever
--- its rider steers, and so does a pet carrying its rider. Running into one, either way, costs the rider stamina and
--- slows them down for a moment (Tuning.HIT_EFFECTS; the egg rolls on through it), and knocks the obstacle: it shakes,
--- sinks away and is out of everyone's way until it comes back (decided 26 Nov 2026; Config/Obstacles KNOCK_*). Each
--- device draws that from when it was hit (an ObstacleKnocked event). Eggs without a rider still steer round where it
--- was, so every device keeps working their paths out the same way.
+-- Obstacles (Shared/Obstacles): an egg without a rider rolls straight on through them, as if they were not there
+-- (decided 2 Dec 2026; Config/Obstacles.RIDERLESS_PASS_THROUGH: before, it steered round them). A ridden egg goes
+-- wherever its rider steers, and so does a pet carrying its rider. Running into one, either way, costs the rider stamina
+-- and slows them down for a moment (Tuning.HIT_EFFECTS; the egg rolls on through it), and knocks the obstacle: it
+-- shakes, sinks away and is out of everyone's way until it comes back (decided 26 Nov 2026; Config/Obstacles KNOCK_*).
+-- Each device draws that from when it was hit (an ObstacleKnocked event).
 --
 -- Weights (decided 26 Nov 2026; Shared/Weight): every egg is rolled a weight in kg as it drops (a lineup egg keeps its
--- weight lap after lap), which sets its size and its stamina requirement (Shared/EggSpec). An egg heavy enough to
--- trample (Config/Weights.TRAMPLE_KG) rolls straight through obstacles instead of steering round them, knocking every
--- one it rolls into, ridden or not; its rider is neither slowed nor loses stamina. A pet tramples the obstacles around
--- its size or smaller the same way, but not bigger ones (decided 27 Nov 2026; Shared/Obstacles.petTramples).
+-- weight lap after lap), which sets its size and its stamina requirement (Shared/EggSpec). A ridden egg heavy enough to
+-- trample (Config/Weights.TRAMPLE_KG) knocks every obstacle it rolls into flat, and its rider is neither slowed nor
+-- loses stamina. (With RIDERLESS_PASS_THROUGH off, one nobody rides knocks them flat too.) A pet tramples the obstacles
+-- around its size or smaller the same way, but not bigger ones (decided 27 Nov 2026; Shared/Obstacles.petTramples).
 --
 -- Server events (decided 1 Dec 2026; Config/Events):
 --   * The Titan Egg: one egg of 50 million kg or more (a Titan egg: Shared/EggSpec) lands at the start of a zone and
 --     rolls down it lap after lap, until someone claims it or the runway closes (startTitan). Any Titan egg tramples
 --     whoever is in its way: an egg it catches up with is flattened (it cracks; a rider on it is knocked off), and
 --     anyone on a pet it rolls into is knocked off their pet.
---   * Magma Rain: meteors fall on the runway now and then (setMagmaRain), each aimed near someone riding or at an egg
---     nobody is riding, with a marker where it will land a few seconds before. Where it lands, it knocks everyone
---     riding an egg or a pet off it, and an egg nobody was riding may turn into a magma egg (the Molten mutation, which
---     its pet hatches with). A lineup egg stays magma lap after lap until the runway closes.
+--   * Magma Rain: meteors fall on the runway now and then (setMagmaRain), each landing at random on the path of an egg
+--     (mostly one rolling in front of a player), with a marker where it will land a few seconds before. Where it lands, it knocks
+--     everyone riding an egg or a pet off it, and an egg nobody was riding may turn into a magma egg (the Molten
+--     mutation, which its pet hatches with). A lineup egg stays magma lap after lap until the runway closes.
 -- Someone knocked off an egg (a "Knocked" or "Trampled" ride end) is thrown off it like a rider out of stamina, but
 -- loses no stamina; their device throws them into a leap, so they can still land on another egg.
+--
+-- The tutorial's starter eggs (decided 3 Dec 2026; Config/Tutorial): a new player's own Forest Common egg
+-- (addStarterEgg), which only they can get on. It waits in the middle of the runway just past the start until they
+-- leap (startStarterEgg), then rolls at half a Common egg's speed (EggSpec.forStarter). A ride on it can't fail: it
+-- never takes their stamina below Tutorial.STAMINA_FLOOR of their Max Stamina, so they are never thrown off, and the
+-- gaps in the banks act like banks. Titan eggs and meteors leave it alone, it never comes back after it goes, and its
+-- pet always hatches Normal (Logic/Hatchery).
 --
 -- This module holds the rules only. It never touches players, parts, or remotes: RunwayService feeds it the
 -- clock and player requests, then turns the events it emits into remotes and saved data. Keeping it free of
@@ -69,6 +82,7 @@ local Rarities = require(Shared.Config.Rarities)
 local Runway = require(Shared.Runway)
 local StaminaMath = require(Shared.StaminaMath)
 local Tuning = require(Shared.Config.Tuning)
+local Tutorial = require(Shared.Config.Tutorial)
 local Weight = require(Shared.Weight)
 local Zones = require(Shared.Config.Zones)
 
@@ -91,6 +105,9 @@ export type Egg = {
 	lateral: number,
 	pathZ: number,
 	path: Obstacles.Path,
+	-- While it is ridden: where it was and which way it faced when its rider's device last said (Shared/EggMotion
+	-- .driveAt). Ridden eggs roll the way their rider turns them (decided 4 Dec 2026), back up the runway too.
+	drive: EggMotion.Drive?,
 	-- Dropped mid-cycle (rolls once) rather than rolled for the sunrise lineup.
 	wild: boolean,
 	-- The lineup slot it was launched from, if any.
@@ -106,6 +123,8 @@ export type Egg = {
 	slow: EggMotion.Slow?,
 	-- Its mutation, which its pet hatches with: "Molten" once a meteor has turned it into a magma egg; nil for none.
 	variant: string?,
+	-- A tutorial starter egg: the rider it is for (only they can get on it). See addStarterEgg.
+	starterFor: number?,
 }
 
 export type Ride = {
@@ -123,6 +142,8 @@ export type Ride = {
 	claimed: boolean,
 	-- When the egg last bounced off the side of the runway.
 	lastEdgeAt: number,
+	-- On a tutorial starter egg: it can't fail (see addStarterEgg).
+	starter: boolean,
 }
 
 -- One egg of a zone's sunrise lineup: the egg, and when it next leaves the chute.
@@ -226,6 +247,11 @@ export type SerializedEgg = {
 	slow: EggMotion.Slow?,
 	-- Its mutation ("Molten": a magma egg), or nil.
 	variant: string?,
+	-- A tutorial starter egg: the UserId of the player it is for. It rolls at Tutorial.STARTER_SPEED
+	-- (EggSpec.forStarter), and only they can get on it.
+	starter: number?,
+	-- While it is ridden: where its rider last had it and which way it faced (Shared/EggMotion.driveAt).
+	drive: EggMotion.Drive?,
 }
 
 -- An egg that cracked, waiting to appear at the start of its zone again (mid-cycle eggs;
@@ -239,7 +265,10 @@ export type Event =
 	| { type: "LineupRolled", eggs: { { zone: number, rarity: string, kind: string, kg: number } } }
 	| { type: "EggRemoved", id: number, reason: EggRemoveReason, by: number? }
 	| { type: "EggMounted", id: number, rider: number, time: number }
-	| { type: "EggLeft", id: number, time: number, lateral: number, cracking: boolean }
+	-- `z`: where it was down the runway when it was left; it rolls on down the runway from there.
+	| { type: "EggLeft", id: number, time: number, lateral: number, cracking: boolean, z: number }
+	-- The rules turned a ridden egg (it rolled back into the start of the runway and bounced off it): its new drive.
+	| { type: "EggDriven", id: number, z: number, lateral: number, heading: number, time: number }
 	| {
 		type: "RideStarted",
 		rider: number,
@@ -285,8 +314,9 @@ export type Event =
 	-- Someone ran into an obstacle (`obstacle`: its original's id, for it and its copies): it shakes and goes, from
 	-- `time` (Shared/Obstacles.knockLook).
 	| { type: "ObstacleKnocked", obstacle: number, time: number }
-	-- The rider steered the egg into the side of the runway; it bounced back to `lateral`.
-	| { type: "EdgeHit", rider: number, id: number, lateral: number, time: number }
+	-- The rider steered the egg into the side of the runway; it bounced back to `lateral` (at `z`), turned to face
+	-- `heading`, away from it.
+	| { type: "EdgeHit", rider: number, id: number, lateral: number, z: number, heading: number, time: number }
 	-- The egg ran into something and slows down for a moment.
 	| { type: "EggSlowed", id: number, slow: EggMotion.Slow }
 	| {
@@ -299,6 +329,8 @@ export type Event =
 		kg: number,
 		variant: string?,
 		titan: boolean,
+		-- A tutorial starter egg: its pet hatches Normal.
+		starter: boolean,
 	}
 	-- The rider's pet ran their stamina out and bucked them off.
 	| { type: "PetBucked", rider: number }
@@ -321,6 +353,9 @@ export type Event =
 	| { type: "MeteorFalling", meteor: Meteor }
 	-- An egg nobody was riding turned into a magma egg (`variant`: "Molten").
 	| { type: "EggMutated", id: number, variant: string }
+	-- A tutorial starter egg starts rolling (`spawnTime`: now), or goes back to wait where it started (`spawnTime`: far
+	-- ahead), from `lateral` across the runway.
+	| { type: "EggRestarted", id: number, spawnTime: number, lateral: number }
 
 local RunwaySim = {}
 RunwaySim.__index = RunwaySim
@@ -428,6 +463,8 @@ local function serialize(egg: Egg): SerializedEgg
 		bounceTime = egg.bounceTime,
 		slow = egg.slow,
 		variant = egg.variant,
+		starter = egg.starterFor,
+		drive = egg.drive,
 	}
 end
 
@@ -444,17 +481,48 @@ function RunwaySim.getEgg(self: RunwaySim, eggId: number): Egg?
 	return self.eggs[eggId]
 end
 
+-- Where a ridden egg is: carried on from where its rider last had it, the way it faced (Shared/EggMotion.driveAt), no
+-- further back than the start of the runway, on the runway, and past the end of the loop carried back.
+local function drivePosition(egg: Egg, drive: EggMotion.Drive, now: number): (number, number)
+	local z, lateral = EggMotion.driveAt(drive, egg.spawnTime, egg.spec.rollSpeed, now, egg.slow)
+	z = Runway.wrapZ(math.max(z, EggMotion.minDriveZ(egg.spec.radius)))
+	return z, Runway.clampLateral(lateral, egg.spec.halfLength, z)
+end
+
 -- Where an egg is down the runway. Past the end of the loop it has been carried back (Runway.wrapZ).
 function RunwaySim._eggZ(_self: RunwaySim, egg: Egg, now: number): number
+	local drive = egg.drive
+	if drive then
+		local z = drivePosition(egg, drive, now)
+		return z
+	end
 	return Runway.wrapZ(EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, now, egg.slow))
 end
 
 -- Where an egg is side to side: where its rider has steered it, or along its path round the obstacles.
 function RunwaySim.eggLateral(self: RunwaySim, egg: Egg, now: number): number
+	local drive = egg.drive
+	if drive then
+		local _, lateral = drivePosition(egg, drive, now)
+		return lateral
+	end
 	if egg.riderId ~= nil then
 		return egg.lateral
 	end
 	return self.obstacles.lateralAt(egg.path, self:_eggZ(egg, now))
+end
+
+-- Which way a ridden egg faces (radians: 0 straight down the runway, positive towards +lateral). Riderless eggs
+-- always roll straight down it.
+function RunwaySim.eggHeading(_self: RunwaySim, egg: Egg): number
+	local drive = egg.drive
+	return if drive then drive.heading else 0
+end
+
+-- A ridden egg is at `z` and `lateral` at `time`, facing `heading`: it rolls on from there.
+function RunwaySim._setDrive(_self: RunwaySim, egg: Egg, z: number, lateral: number, heading: number, time: number)
+	egg.drive = { z = z, lateral = lateral, heading = EggMotion.wrapAngle(heading), time = time }
+	egg.lateral = lateral
 end
 
 -- The centre of an egg resting on the runway, in the world: x, y, z (the runway winds; see Shared/Runway).
@@ -463,8 +531,8 @@ function RunwaySim.eggCenter(self: RunwaySim, egg: Egg, now: number): (number, n
 	return Runway.worldX(self:eggLateral(egg, now), z), Runway.surfaceY(z) + egg.spec.radius, z
 end
 
--- Sends a riderless egg on its way from where it is now (`lateral`, at `z`), steering round the obstacles ahead (or,
--- heavy enough to trample them, straight on through them).
+-- Sends a riderless egg on its way from where it is now (`lateral`, at `z`), straight on through the obstacles ahead
+-- (Shared/Obstacles.planPath).
 function RunwaySim._setPath(self: RunwaySim, egg: Egg, lateral: number, z: number)
 	egg.lateral = Runway.clampLateral(lateral, egg.spec.halfLength, z)
 	egg.pathZ = z
@@ -489,7 +557,8 @@ end
 export type Placement = { z: number?, lateral: number? }
 
 -- Puts an egg weighing `kg` on the ground at the start of its zone, leaving at `spawnTime`, or where `placement`
--- says. `slot` is the lineup slot it comes from, if any; `variant` its mutation ("Molten": a magma egg), if any.
+-- says. `slot` is the lineup slot it comes from, if any; `variant` its mutation ("Molten": a magma egg), if any;
+-- `starterFor` the rider it is a tutorial starter egg for, if it is one (addStarterEgg).
 function RunwaySim._launch(
 	self: RunwaySim,
 	zoneId: number,
@@ -500,11 +569,15 @@ function RunwaySim._launch(
 	wild: boolean,
 	placement: Placement?,
 	slot: Slot?,
-	variant: string?
+	variant: string?,
+	starterFor: number?
 ): Egg?
 	local spec = EggSpec.get(zoneId, rarity, kg)
 	if spec == nil then
 		return nil
+	end
+	if starterFor then
+		spec = EggSpec.forStarter(spec)
 	end
 	self.nextEggId += 1
 	local startZ = spec.startZ
@@ -544,6 +617,7 @@ function RunwaySim._launch(
 		crackAt = nil,
 		slow = nil,
 		variant = variant,
+		starterFor = starterFor,
 	}
 	self:_setPath(egg, lateral, startZ)
 	self.eggs[egg.id] = egg
@@ -595,6 +669,88 @@ function RunwaySim.spawnEgg(
 	end
 	local kg = if forcedKg then Weight.clean(forcedKg) else self.weigh()
 	return self:_launch(zoneId, rarity, kind, kg, now, true, placement)
+end
+
+----------------------------------------------------------------------------------------------------------------
+-- The tutorial's starter eggs (Config/Tutorial)
+
+-- Puts a starter egg down for rider `riderId`: a Forest Common egg (Tutorial.STARTER_*) that only they can get on,
+-- waiting in the middle of the runway Tutorial.STARTER_AHEAD studs past where the zone's eggs land, until
+-- startStarterEgg. Any other starter egg of theirs that nobody is riding goes. Returns it.
+function RunwaySim.addStarterEgg(self: RunwaySim, riderId: number, now: number): Egg?
+	for _, egg in self.eggs do
+		if egg.starterFor == riderId and egg.riderId == nil then
+			self:_removeEgg(egg, "Faded")
+		end
+	end
+	local zoneId, rarity = Tutorial.STARTER_ZONE, Tutorial.STARTER_RARITY
+	local kind = EggSpec.pickEgg(zoneId, rarity, 0)
+	local spec = EggSpec.get(zoneId, rarity, Tutorial.STARTER_KG)
+	if kind == nil or spec == nil then
+		return nil
+	end
+	local placement = { z = spec.startZ + Tutorial.STARTER_AHEAD, lateral = 0 }
+	return self:_launch(zoneId, rarity, kind, spec.kg, now + Tutorial.STARTER_WAIT, false, placement, nil, nil, riderId)
+end
+
+-- Whether `egg` is a starter egg still waiting for its rider to leap (Shared/EggMotion holds it where it started
+-- until its start time).
+function RunwaySim.isWaiting(_self: RunwaySim, egg: Egg, now: number): boolean
+	return egg.starterFor ~= nil and egg.spawnTime > now
+end
+
+-- A starter egg sets off from where it started at `spawnTime` (now, or Tutorial.STARTER_WAIT ahead to wait again),
+-- with nothing slowing it.
+function RunwaySim._restartStarter(self: RunwaySim, egg: Egg, spawnTime: number, lateral: number)
+	egg.spawnTime = spawnTime
+	egg.slow = nil
+	egg.bounceTime = nil
+	egg.crackAt = nil
+	self:_setPath(egg, lateral, egg.startZ)
+	self:_emit({ type = "EggRestarted", id = egg.id, spawnTime = spawnTime, lateral = egg.lateral })
+end
+
+-- Its rider has leapt: the starter egg `eggId` sets off now from where it waits. Returns whether it did.
+function RunwaySim.startStarterEgg(self: RunwaySim, eggId: number, now: number): boolean
+	local egg = self.eggs[eggId]
+	if egg == nil or not self:isWaiting(egg, now) then
+		return false
+	end
+	self:_restartStarter(egg, now, egg.lateral)
+	return true
+end
+
+-- The starter egg `eggId` is rolling with nobody on it (its rider missed it, or got off before catching it): it goes
+-- back to wait in the middle of the runway where it started. Returns whether it did.
+function RunwaySim.resetStarterEgg(self: RunwaySim, eggId: number, now: number): boolean
+	local egg = self.eggs[eggId]
+	if egg == nil or egg.starterFor == nil or egg.riderId ~= nil or egg.ownerId ~= nil or self:isWaiting(egg, now) then
+		return false
+	end
+	self:_restartStarter(egg, now + Tutorial.STARTER_WAIT, 0)
+	return true
+end
+
+-- Takes the starter egg `eggId` off the runway, unless someone is riding it (the tutorial is over or skipped, or its
+-- rider left). Returns whether it went.
+function RunwaySim.removeStarterEgg(self: RunwaySim, eggId: number): boolean
+	local egg = self.eggs[eggId]
+	if egg == nil or egg.starterFor == nil or egg.riderId ~= nil then
+		return false
+	end
+	self:_removeEgg(egg, "Faded")
+	return true
+end
+
+-- How much stamina a second a ride on a starter egg drains: the egg's usual `drain`, but never so much that the
+-- rider's `stamina` would fall below Tutorial.STAMINA_FLOOR of their Max Stamina in the `timeLeft` seconds before the
+-- claim.
+local function starterDrain(rider: Rider, drain: number, stamina: number, timeLeft: number): number
+	if timeLeft <= 0 then
+		return 0
+	end
+	local floor = rider.maxStamina * Tutorial.STAMINA_FLOOR
+	return math.min(drain, math.max(0, stamina - floor) / timeLeft)
 end
 
 -- Seconds a lineup egg of this spec takes from its zone's chute to its fade line.
@@ -703,7 +859,8 @@ end
 -- An egg that cracked comes back at the start of its zone EGG_RESPAWN_DELAY later: a lineup egg by leaving the start
 -- again sooner than its next lap, a mid-cycle egg as a new mid-cycle egg.
 function RunwaySim._respawnSoon(self: RunwaySim, egg: Egg, now: number)
-	if self.phase == "Closed" then
+	if self.phase == "Closed" or egg.starterFor ~= nil then
+		-- (A starter egg is put down again by the tutorial, if it is still needed.)
 		return
 	end
 	local at = now + Tuning.EGG_RESPAWN_DELAY
@@ -729,8 +886,16 @@ function RunwaySim._respawnSoon(self: RunwaySim, egg: Egg, now: number)
 	end
 end
 
--- An egg has just lost its rider, for `reason`.
+-- An egg has just lost its rider, for `reason`. Wherever its rider had turned it, it rolls on down the runway from where
+-- it is now.
 function RunwaySim._leaveEgg(self: RunwaySim, egg: Egg, now: number, reason: RideEndReason)
+	local z = self:_eggZ(egg, now)
+	local lateral = self:eggLateral(egg, now)
+	if egg.drive then
+		egg.drive = nil
+		egg.startZ = EggMotion.startZFrom(z, egg.spawnTime, egg.spec.rollSpeed, now, egg.slow)
+		egg.lateral = lateral
+	end
 	if reason == "FellOff" then
 		-- Over the edge with its rider: gone. One nobody had claimed comes back like a cracked egg.
 		self:_removeEgg(egg, "Fell", egg.ownerId)
@@ -749,13 +914,12 @@ function RunwaySim._leaveEgg(self: RunwaySim, egg: Egg, now: number, reason: Rid
 		self:_removeEgg(egg, "Closure")
 		return
 	end
-	local z = self:_eggZ(egg, now)
 	if z >= egg.fadeZ then
 		-- Ridden past its fade line: with nobody on it, it fades like any other.
 		self:_removeEgg(egg, "Faded")
 		return
 	end
-	self:_setPath(egg, egg.lateral, z)
+	self:_setPath(egg, lateral, z)
 	-- Running out of stamina cracks an egg (the rider lost their balance, so it bounces and cracks open), and so does a
 	-- Titan egg rolling over it. One a meteor knocked its rider off rolls on.
 	local cracking = reason == "ThrownOff" or reason == "Trampled"
@@ -763,7 +927,7 @@ function RunwaySim._leaveEgg(self: RunwaySim, egg: Egg, now: number, reason: Rid
 		egg.bounceTime = now
 		egg.crackAt = now + Tuning.CRACK_BOUNCE_TIME
 	end
-	self:_emit({ type = "EggLeft", id = egg.id, time = now, lateral = egg.lateral, cracking = cracking })
+	self:_emit({ type = "EggLeft", id = egg.id, time = now, lateral = egg.lateral, cracking = cracking, z = z })
 end
 
 ----------------------------------------------------------------------------------------------------------------
@@ -849,7 +1013,10 @@ function RunwaySim._restartStamina(self: RunwaySim, rider: Rider, value: number,
 	local rate = if ride and onEgg then -ride.drain elseif onPet then -rider.petDrain else self:_regenRate(rider)
 	self:_setStamina(rider, value, now, rate)
 	if ride and onEgg then
-		ride.emptyAt = now + StaminaMath.timeUntilEmpty(rider.staminaValue, ride.drain)
+		-- A ride on a starter egg never runs out (its drain stops short of Tutorial.STAMINA_FLOOR).
+		ride.emptyAt = if ride.starter
+			then math.huge
+			else now + StaminaMath.timeUntilEmpty(rider.staminaValue, ride.drain)
 	end
 	rider.petEmptyAt = if onPet then now + StaminaMath.timeUntilEmpty(rider.staminaValue, rider.petDrain) else math.huge
 end
@@ -947,6 +1114,7 @@ function RunwaySim._claim(self: RunwaySim, rider: Rider, ride: Ride, now: number
 		kg = egg.spec.kg,
 		variant = egg.variant,
 		titan = egg.spec.titan,
+		starter = egg.starterFor ~= nil,
 	})
 	local titan = self:_titanOf(egg.id)
 	if titan and titan.claimedBy == nil then
@@ -984,7 +1152,14 @@ function RunwaySim._payForHit(self: RunwaySim, rider: Rider, egg: Egg, effectNam
 	end
 	if not ride.claimed and effect.stamina > 0 then
 		-- Out of stamina now means thrown off on the next step, as usual. (A claimed egg's ride costs nothing.)
-		local stamina = math.max(0, self:getStamina(rider.id, now) - egg.spec.requirement * effect.stamina)
+		local before = self:getStamina(rider.id, now)
+		local stamina = math.max(0, before - egg.spec.requirement * effect.stamina)
+		if ride.starter then
+			-- On a starter egg, never below Tutorial.STAMINA_FLOOR of their Max Stamina (nor any lower than it was), and
+			-- the rest of the ride drains no further than that.
+			stamina = math.max(stamina, math.min(before, rider.maxStamina * Tutorial.STAMINA_FLOOR))
+			ride.drain = starterDrain(rider, ride.drain, stamina, ride.claimAt - now)
+		end
 		self:_restartStamina(rider, stamina, now)
 	end
 	self:_slowEgg(egg, now, effect.slow)
@@ -997,11 +1172,22 @@ function RunwaySim._bounceOffEdge(self: RunwaySim, rider: Rider, egg: Egg, now: 
 		return
 	end
 	ride.lastEdgeAt = now
-	local side = if egg.lateral >= 0 then 1 else -1
-	local limit = Runway.maxLateral(egg.spec.halfLength, self:_eggZ(egg, now), side)
-	egg.lateral = side * math.max(0, limit - Tuning.WALL_KNOCKBACK)
+	local z = self:_eggZ(egg, now)
+	local side = if self:eggLateral(egg, now) >= 0 then 1 else -1
+	local limit = Runway.maxLateral(egg.spec.halfLength, z, side)
+	-- Back in from the bank, and turned to roll away from it if it was heading into it.
+	local heading = EggMotion.bounceOffSide(self:eggHeading(egg), side)
+	self:_setDrive(egg, z, side * math.max(0, limit - Tuning.WALL_KNOCKBACK), heading, now)
 	ride.lateralTime = now
-	self:_emit({ type = "EdgeHit", rider = rider.id, id = egg.id, lateral = egg.lateral, time = now })
+	self:_emit({
+		type = "EdgeHit",
+		rider = rider.id,
+		id = egg.id,
+		lateral = egg.lateral,
+		z = z,
+		heading = heading,
+		time = now,
+	})
 	self:_payForHit(rider, egg, "Wall", now)
 end
 
@@ -1014,8 +1200,9 @@ end
 -- The egg is pressed against the side of the runway: over the edge at a gap, `slack` studs either way; otherwise it
 -- bounces off the bank.
 function RunwaySim._reachEdge(self: RunwaySim, rider: Rider, egg: Egg, now: number, slack: number)
-	local side = if egg.lateral >= 0 then 1 else -1
-	if Runway.overGap(side, self:_eggZ(egg, now), slack) then
+	local side = if self:eggLateral(egg, now) >= 0 then 1 else -1
+	-- (A starter egg bounces off the edge at a gap as if there were a bank there.)
+	if egg.starterFor == nil and Runway.overGap(side, self:_eggZ(egg, now), slack) then
 		self:_fallOffEdge(rider, egg, now)
 	else
 		self:_bounceOffEdge(rider, egg, now)
@@ -1032,9 +1219,11 @@ function RunwaySim.reportEdge(self: RunwaySim, riderId: number, now: number): bo
 	if rider == nil or ride == nil or egg == nil or now - ride.lastEdgeAt < Tuning.WALL_BOUNCE_COOLDOWN then
 		return false
 	end
-	local reach = rider.agility * Tuning.HIT_REPORT_SLACK + 3
-	local side = if egg.lateral >= 0 then 1 else -1
-	if math.abs(egg.lateral) < Runway.maxLateral(egg.spec.halfLength, self:_eggZ(egg, now), side) - reach then
+	-- (Turned, an egg can cross the runway as fast as it rolls.)
+	local reach = math.max(rider.agility, egg.spec.rollSpeed) * Tuning.HIT_REPORT_SLACK + 3
+	local lateral = self:eggLateral(egg, now)
+	local side = if lateral >= 0 then 1 else -1
+	if math.abs(lateral) < Runway.maxLateral(egg.spec.halfLength, self:_eggZ(egg, now), side) - reach then
 		return false
 	end
 	self:_reachEdge(rider, egg, now, egg.spec.rollSpeed * Tuning.HIT_REPORT_SLACK)
@@ -1079,8 +1268,16 @@ function RunwaySim.requestMount(
 	if egg.ownerId ~= nil then
 		return false, "Claimed"
 	end
+	if egg.starterFor ~= nil and egg.starterFor ~= riderId then
+		-- Someone else's tutorial starter egg.
+		return false, "NotYours"
+	end
 	if not inReach then
 		return false, "TooFar"
+	end
+	if self:isWaiting(egg, now) then
+		-- Landed on their starter egg before the server saw them leap: it sets off now.
+		self:_restartStarter(egg, now, egg.lateral)
 	end
 
 	local stamina = self:getStamina(riderId, now)
@@ -1099,20 +1296,31 @@ function RunwaySim.requestMount(
 	rider.lastLeaveTime = nil
 
 	local spec = egg.spec
+	-- A ride on a starter egg can't fail: it drains no further than Tutorial.STAMINA_FLOOR, so it never runs out.
+	local starter = egg.starterFor ~= nil
+	local drain = if starter then starterDrain(rider, spec.drain, stamina, spec.claimTime) else spec.drain
 	local ride: Ride = {
 		startTime = now,
 		startStamina = stamina,
-		drain = spec.drain,
+		drain = drain,
 		claimAt = now + spec.claimTime,
-		emptyAt = now + StaminaMath.timeUntilEmpty(stamina, spec.drain),
+		emptyAt = if starter then math.huge else now + StaminaMath.timeUntilEmpty(stamina, drain),
 		lateralTime = now,
 		hits = {},
 		lastZ = self:_eggZ(egg, now),
 		claimed = false,
 		lastEdgeAt = -math.huge,
+		starter = starter,
 	}
-	-- From here the rider steers, starting from wherever the egg's path had taken it (a little way in from a bank).
-	egg.lateral = Runway.mountLateral(self:eggLateral(egg, now), egg.spec.halfLength, self:_eggZ(egg, now))
+	-- From here the rider steers, starting from wherever the egg's path had taken it (a little way in from a bank),
+	-- facing down the runway.
+	local mountLateral = Runway.mountLateral(self:eggLateral(egg, now), egg.spec.halfLength, ride.lastZ)
+	self:_setDrive(egg, ride.lastZ, mountLateral, 0, now)
+	-- Eggs nobody rides roll through obstacles: the ones this egg is in when the rider gets on do not count (the
+	-- rider's device lets them off too).
+	for _, obstacle in self.obstacles.touching(egg.lateral, ride.lastZ, spec.halfLength, spec.radius) do
+		ride.hits[obstacle.id] = true
+	end
 	rider.ride = ride
 	rider.eggId = eggId
 	egg.riderId = riderId
@@ -1120,7 +1328,7 @@ function RunwaySim.requestMount(
 	rider.onPet = false
 	rider.petEmptyAt = math.huge
 
-	self:_setStamina(rider, stamina, now, -spec.drain)
+	self:_setStamina(rider, stamina, now, -drain)
 	self:_emit({ type = "EggMounted", id = eggId, rider = riderId, time = now })
 	self:_emit({
 		type = "RideStarted",
@@ -1128,7 +1336,7 @@ function RunwaySim.requestMount(
 		id = eggId,
 		startTime = now,
 		startStamina = stamina,
-		drain = spec.drain,
+		drain = drain,
 		claimTime = spec.claimTime,
 		combo = rider.combo,
 	})
@@ -1183,8 +1391,61 @@ function RunwaySim.setLateral(self: RunwaySim, riderId: number, x: number, now: 
 	local ride = rider.ride
 	local elapsed = math.max(0, now - ride.lateralTime)
 	local maxMove = rider.agility * elapsed * 1.5 + 2
-	local target = Runway.clampLateral(x, egg.spec.halfLength, self:_eggZ(egg, now))
-	egg.lateral += math.clamp(target - egg.lateral, -maxMove, maxMove)
+	local z = self:_eggZ(egg, now)
+	local current = self:eggLateral(egg, now)
+	local target = Runway.clampLateral(x, egg.spec.halfLength, z)
+	self:_setDrive(egg, z, current + math.clamp(target - current, -maxMove, maxMove), self:eggHeading(egg), now)
+	ride.lateralTime = now
+	return egg
+end
+
+local function finite(value: unknown): boolean
+	return typeof(value) == "number" and value == value and math.abs(value) ~= math.huge
+end
+
+-- The rider's device reports where it has the egg (`z` down the runway, `lateral` across it) and which way it faces
+-- (`heading`), at `at` on the server's clock (when the device sent it). The egg rolls on from there. A report can only
+-- move the egg as far as it could have rolled since the last one, whichever way it was turned, so a cheating device
+-- cannot teleport it; it is kept on the runway and no further back than its start. Returns the egg if the report was
+-- used. Reaching the side or the start of the runway is dealt with on the next step.
+function RunwaySim.setDrive(
+	self: RunwaySim,
+	riderId: number,
+	z: number,
+	lateral: number,
+	heading: number,
+	at: number?,
+	now: number
+): Egg?
+	local rider = self.riders[riderId]
+	local ride = rider and rider.ride
+	local egg = if rider and rider.eggId then self.eggs[rider.eggId] else nil
+	local drive = egg and egg.drive
+	if rider == nil or ride == nil or egg == nil or drive == nil then
+		return nil
+	end
+	if not (finite(z) and finite(lateral) and finite(heading)) then
+		return nil
+	end
+	-- When it was sent: not before the last report, nor in the future, nor longer ago than a slow network explains.
+	local time = if finite(at) then at :: number else now
+	time = math.clamp(time, math.max(drive.time, now - Tuning.DRIVE_REPORT_SLACK), math.max(drive.time, now))
+
+	local spec = egg.spec
+	local rolled = EggMotion.rolledAt(egg.spawnTime, spec.rollSpeed, time, egg.slow)
+		- EggMotion.rolledAt(egg.spawnTime, spec.rollSpeed, drive.time, egg.slow)
+	local maxMove = rolled * 1.25 + 3
+	-- (Measured from the copy of the last spot nearest the report, in case it has been carried back one loop since.)
+	local fromZ = Runway.nearestImage(drive.z, z)
+	local dz, dx = z - fromZ, lateral - drive.lateral
+	local distance = math.sqrt(dz * dz + dx * dx)
+	if distance > maxMove then
+		local scale = maxMove / distance
+		dz, dx = dz * scale, dx * scale
+	end
+	local newZ = Runway.wrapZ(math.max(fromZ + dz, EggMotion.minDriveZ(spec.radius)))
+	local newLateral = Runway.clampLateral(drive.lateral + dx, spec.halfLength, newZ)
+	self:_setDrive(egg, newZ, newLateral, heading, time)
 	ride.lateralTime = now
 	return egg
 end
@@ -1234,9 +1495,13 @@ function RunwaySim._hitObstacle(self: RunwaySim, rider: Rider, egg: Egg, obstacl
 	end
 end
 
--- Eggs heavy enough to trample obstacles, with nobody on them, roll straight through every obstacle in their way,
--- knocking it flat. (A ridden one is checked like any ridden egg: _checkObstacles.)
+-- With Config/Obstacles.RIDERLESS_PASS_THROUGH off: eggs heavy enough to trample obstacles, with nobody on them, roll
+-- straight through every obstacle in their way, knocking it flat. (A ridden one is checked like any ridden egg:
+-- _checkObstacles.) With it on (decided 2 Dec 2026), eggs nobody rides pass through obstacles and knock nothing.
 function RunwaySim._trampleObstacles(self: RunwaySim, now: number)
+	if Obstacles.Config.RIDERLESS_PASS_THROUGH then
+		return
+	end
 	for _, egg in self.eggs do
 		if egg.spec.tramples and egg.riderId == nil and egg.crackAt == nil then
 			local z = self:_eggZ(egg, now)
@@ -1266,9 +1531,11 @@ function RunwaySim.reportHit(self: RunwaySim, riderId: number, obstacleId: numbe
 	end
 	local slack = Tuning.HIT_REPORT_SLACK
 	local z = self:_eggZ(egg, now)
-	local reachZ = egg.spec.radius + egg.spec.rollSpeed * slack
-	local reachX = egg.spec.halfLength + rider.agility * slack + 3
-	if math.abs(z - obstacle.z) > obstacle.hz + reachZ or math.abs(egg.lateral - obstacle.x) > obstacle.hx + reachX then
+	-- (Turned, an egg reaches further along the runway and can cross it as fast as it rolls.)
+	local reachZ = egg.spec.halfLength + egg.spec.rollSpeed * slack
+	local reachX = egg.spec.halfLength + math.max(rider.agility, egg.spec.rollSpeed) * slack + 3
+	local lateral = self:eggLateral(egg, now)
+	if math.abs(z - obstacle.z) > obstacle.hz + reachZ or math.abs(lateral - obstacle.x) > obstacle.hx + reachX then
 		return false
 	end
 	if not self.obstacles.activeAround(obstacle, now, slack) or self:_goneBefore(obstacle, now, slack) then
@@ -1290,11 +1557,12 @@ function RunwaySim._checkObstacles(self: RunwaySim, now: number)
 				ride.hits = {}
 			end
 			ride.lastZ = z
+			local reachX, reachZ = EggMotion.footprint(egg.spec.halfLength, egg.spec.radius, self:eggHeading(egg))
 			local obstacle = self.obstacles.hitAt(
-				egg.lateral,
+				self:eggLateral(egg, now),
 				z,
-				egg.spec.halfLength,
-				egg.spec.radius,
+				reachX,
+				reachZ,
 				now,
 				Tuning.HIT_BACKUP_INSET,
 				self.knocked
@@ -1464,10 +1732,11 @@ function RunwaySim._flatten(self: RunwaySim, egg: Egg, now: number)
 		self:_removeEgg(egg, "Claimed", egg.ownerId)
 		return
 	end
-	self:_setPath(egg, self:eggLateral(egg, now), self:_eggZ(egg, now))
+	local z = self:_eggZ(egg, now)
+	self:_setPath(egg, self:eggLateral(egg, now), z)
 	egg.bounceTime = now
 	egg.crackAt = now + Tuning.CRACK_BOUNCE_TIME
-	self:_emit({ type = "EggLeft", id = egg.id, time = now, lateral = egg.lateral, cracking = true })
+	self:_emit({ type = "EggLeft", id = egg.id, time = now, lateral = egg.lateral, cracking = true, z = z })
 end
 
 -- Titan eggs trample whoever is in their way (decided 1 Dec 2026: "it would trample over anyone infront of them,
@@ -1484,7 +1753,8 @@ function RunwaySim._checkTitans(self: RunwaySim, now: number)
 		local speed = self:_speedNow(titan, now)
 		local landing = now - titan.spawnTime < Events.TITAN.landTime
 		for _, egg in self.eggs do
-			if egg == titan or egg.spec.titan or egg.crackAt ~= nil then
+			-- (Titan eggs leave tutorial starter eggs alone.)
+			if egg == titan or egg.spec.titan or egg.crackAt ~= nil or egg.starterFor ~= nil then
 				continue
 			end
 			local dz = Runway.nearestImage(self:_eggZ(egg, now), titanZ) - titanZ
@@ -1619,83 +1889,59 @@ function RunwaySim.setWatchers(self: RunwaySim, watchers: { Watcher })
 	self.watchers = watchers
 end
 
--- Where a new meteor will land at `landAt` (Events.MAGMA): near a player picked at random (setWatchers), on the runway
--- in front of them (from the start of the runway, for a player at the hub): at the egg or pet they ride (`atRiders` of
--- the time, when they ride one), at an egg nobody is riding in front of them (`atEggs`, when there is one), or anywhere
--- in front of them. With nobody in the game, at an egg nobody is riding. Nil if there is nothing to aim at.
-function RunwaySim._meteorTarget(self: RunwaySim, now: number, landAt: number): (number?, number?)
+-- Where a new meteor will land at `landAt` (Events.MAGMA, decided 2 Dec 2026): on the path of an egg picked at random,
+-- about where it will have got to by then (give or take `pathScatter` studs along its path, and `laneScatter` across
+-- it). Mostly the egg is one rolling `nearest` to `farthest` studs in front of a player picked at random (setWatchers;
+-- from the start of the runway, for a player at the hub), so they see it land; `anywhere` of the time, or with nobody
+-- in the game, or no egg in front of them, any egg on the runway. Nil if there is no egg on the runway.
+function RunwaySim._meteorTarget(self: RunwaySim, _now: number, landAt: number): (number?, number?)
 	local magma = Events.MAGMA
 	local function pick<T>(list: { T }): T
 		return list[math.clamp(math.floor(self.random() * #list) + 1, 1, #list)]
 	end
-	local function scattered(lateral: number, z: number, scatter: number): (number, number)
-		return lateral + (self.random() * 2 - 1) * scatter, z + (self.random() * 2 - 1) * scatter
-	end
-	-- Where an egg will be when the meteor lands: across and down the runway.
-	local function eggAt(egg: Egg): (number, number)
-		local z = Runway.wrapZ(EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, landAt, egg.slow))
-		return if egg.riderId then egg.lateral else self.obstacles.lateralAt(egg.path, z), z
-	end
-	-- An egg nobody is riding that will still be on the runway when the meteor lands.
-	local function free(egg: Egg): boolean
-		return egg.riderId == nil
-			and egg.ownerId == nil
-			and egg.crackAt == nil
-			and not egg.spec.titan
-			and EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, landAt, egg.slow) < egg.fadeZ
-	end
-
-	local watchers = self.watchers
-	if #watchers == 0 then
-		local eggs = {}
-		for _, egg in self.eggs do
-			if free(egg) then
-				table.insert(eggs, egg)
-			end
+	-- How far down the runway an egg will be when the meteor lands, before wrapping round the endless last zone (a
+	-- ridden egg: the way its rider has it facing).
+	local function eggZ(egg: Egg): number
+		local drive = egg.drive
+		if drive then
+			local z = EggMotion.driveAt(drive, egg.spawnTime, egg.spec.rollSpeed, landAt, egg.slow)
+			return math.max(z, EggMotion.minDriveZ(egg.spec.radius))
 		end
-		if #eggs == 0 then
-			return nil, nil
+		return EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, landAt, egg.slow)
+	end
+	-- An egg rolling down the runway that will still be on it when the meteor lands (not a Titan egg, which no meteor
+	-- harms, nor one cracking open).
+	local eggs: { Egg } = {}
+	for _, egg in self.eggs do
+		if egg.crackAt == nil and not egg.spec.titan and eggZ(egg) < egg.fadeZ then
+			table.insert(eggs, egg)
 		end
-		local lateral, z = eggAt(pick(eggs))
-		return scattered(lateral, z, magma.eggScatter)
+	end
+	if #eggs == 0 then
+		return nil, nil
 	end
 
-	local watcher = pick(watchers)
-	local rider = self.riders[watcher.id]
-	local roll = self.random()
-	if rider and roll < magma.atRiders then
-		-- At the egg or the pet they ride.
-		local egg = if rider.eggId then self.eggs[rider.eggId] else nil
-		if egg then
-			local lateral, z = eggAt(egg)
-			return scattered(lateral, z, magma.riderScatter)
-		end
-		local spot = petSpotNow(rider, now)
-		if spot then
-			return scattered(spot.lateral, spot.z + spot.speed * (landAt - now) * magma.petLead, magma.riderScatter)
-		end
-	end
-	local from = math.max(watcher.z, 0)
-	if roll < magma.atRiders + magma.atEggs then
-		-- At an egg nobody is riding in front of them.
-		local eggs = {}
-		for _, egg in self.eggs do
-			if free(egg) then
-				local lateral, z = eggAt(egg)
-				local ahead = Runway.nearestImage(z, from) - from
-				if ahead >= magma.nearest and ahead <= magma.farthest then
-					table.insert(eggs, { lateral = lateral, z = z })
-				end
+	-- Mostly an egg in front of a player, so they see it land; now and then (Events.MAGMA.anywhere) any egg at all.
+	local target: Egg? = nil
+	if #self.watchers > 0 and self.random() >= magma.anywhere then
+		local watcher = pick(self.watchers)
+		local from = math.max(watcher.z, 0)
+		local ahead: { Egg } = {}
+		for _, egg in eggs do
+			local distance = Runway.nearestImage(Runway.wrapZ(eggZ(egg)), from) - from
+			if distance >= magma.nearest and distance <= magma.farthest then
+				table.insert(ahead, egg)
 			end
 		end
-		if #eggs > 0 then
-			local target = pick(eggs)
-			return scattered(target.lateral, target.z, magma.eggScatter)
+		if #ahead > 0 then
+			target = pick(ahead)
 		end
 	end
-	-- Anywhere on the runway in front of them.
-	local z = Runway.wrapZ(from + magma.nearest + self.random() * (magma.farthest - magma.nearest))
-	return (self.random() * 2 - 1) * Runway.halfWidthAt(z) * 0.85, z
+	local egg = target or pick(eggs)
+	-- On its path, about where it will be.
+	local z = eggZ(egg) + (self.random() * 2 - 1) * magma.pathScatter
+	local lateral = if egg.riderId then self:eggLateral(egg, landAt) else self.obstacles.lateralAt(egg.path, z)
+	return lateral + (self.random() * 2 - 1) * magma.laneScatter, Runway.wrapZ(z)
 end
 
 -- Sends a meteor down: every device shows a marker where it will land, Events.MAGMA.warning seconds from now.
@@ -1732,7 +1978,8 @@ end
 -- being ridden in that moment").
 function RunwaySim._meteorLands(self: RunwaySim, meteor: Meteor, now: number)
 	for _, egg in self.eggs do
-		if egg.crackAt ~= nil or egg.spec.titan then
+		-- (Meteors leave tutorial starter eggs, and whoever rides one, alone.)
+		if egg.crackAt ~= nil or egg.spec.titan or egg.starterFor ~= nil then
 			continue
 		end
 		local dz = Runway.nearestImage(self:_eggZ(egg, now), meteor.z) - meteor.z
@@ -1835,15 +2082,61 @@ function RunwaySim.clearUnridden(self: RunwaySim): number
 	return count
 end
 
+-- How many eggs are on the start of a zone now, to jump on (Tuning.START_POOL): rolling with nobody on them, less
+-- than the pool's `reach` past the zone's start. (Not a Titan egg, nor someone's tutorial starter egg.)
+function RunwaySim.eggsAtStart(self: RunwaySim, zoneId: number, now: number): number
+	local from = Runway.zoneStartZ(zoneId)
+	local to = from + Tuning.START_POOL.reach
+	local count = 0
+	for _, egg in self.eggs do
+		if egg.riderId == nil and egg.crackAt == nil and not egg.spec.titan and egg.starterFor == nil then
+			local z = self:_eggZ(egg, now)
+			if z >= from and z < to then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+-- The zone's lineup egg due next leaves its start now (and comes round again a lap from now). Returns whether one did.
+function RunwaySim._launchSoonest(self: RunwaySim, zoneId: number, now: number): boolean
+	local soonest: Slot? = nil
+	for _, slot in self.lineup :: { Slot } do
+		if slot.zone == zoneId and (soonest == nil or slot.nextLaunch < soonest.nextLaunch) then
+			soonest = slot
+		end
+	end
+	if soonest == nil then
+		return false
+	end
+	self:_launch(zoneId, soonest.rarity, soonest.kind, soonest.kg, now, false, nil, soonest, soonest.variant)
+	soonest.nextLaunch = now + soonest.lapTime
+	return true
+end
+
 -- Sends out lineup eggs whose turn has come, eggs coming back after cracking, and now and then a mid-cycle egg; and
--- makes sure no zone's start goes long without an egg.
+-- makes sure no zone's start goes long without an egg, and the first zone's start always has one or two.
 function RunwaySim._launchEggs(self: RunwaySim, now: number)
 	if self.lineup == nil then
 		self:_rollLineup(now)
 	end
 	local lineup = self.lineup :: { Slot }
+	-- The first zone's start keeps one or two eggs on it (Tuning.START_POOL; off, with the start gap, in tests about
+	-- laps).
+	local pool = if self.startEggGap ~= math.huge then Tuning.START_POOL else nil
+	local atStart = if pool then self:eggsAtStart(pool.zone, now) else 0
 	for _, slot in lineup do
 		if now >= slot.nextLaunch then
+			if pool and slot.zone == pool.zone then
+				-- Its start already has its eggs: this one waits its turn, and leaves as soon as there is room.
+				if atStart < pool.max then
+					self:_launch(slot.zone, slot.rarity, slot.kind, slot.kg, now, false, nil, slot, slot.variant)
+					slot.nextLaunch = now + slot.lapTime
+					atStart += 1
+				end
+				continue
+			end
 			-- If the server stalled for longer than a lap, skip the laps it missed.
 			while now >= slot.nextLaunch + slot.lapTime do
 				slot.nextLaunch += slot.lapTime
@@ -1854,31 +2147,18 @@ function RunwaySim._launchEggs(self: RunwaySim, now: number)
 	end
 
 	-- Always an egg at the start of every zone: if none has left a zone's start for a while, the zone's lineup egg
-	-- due next leaves now instead (and comes round again a lap from now).
+	-- due next leaves now instead (and comes round again a lap from now). The first zone's start never has fewer than
+	-- one: with room for another, and a moment since the last left, the next leaves now.
 	local startGap = self.startEggGap
 	for zoneId = 1, #Zones.List do
 		local last = self.lastStartLaunch[zoneId]
-		if last == nil or now - last >= startGap then
-			local soonest: Slot? = nil
-			for _, slot in lineup do
-				if slot.zone == zoneId and (soonest == nil or slot.nextLaunch < soonest.nextLaunch) then
-					soonest = slot
-				end
+		local since = if last then now - last else math.huge
+		if pool and zoneId == pool.zone then
+			if atStart < pool.max and since >= pool.gap then
+				self:_launchSoonest(zoneId, now)
 			end
-			if soonest then
-				self:_launch(
-					zoneId,
-					soonest.rarity,
-					soonest.kind,
-					soonest.kg,
-					now,
-					false,
-					nil,
-					soonest,
-					soonest.variant
-				)
-				soonest.nextLaunch = now + soonest.lapTime
-			end
+		elseif since >= startGap then
+			self:_launchSoonest(zoneId, now)
 		end
 	end
 
@@ -1970,7 +2250,16 @@ function RunwaySim.step(self: RunwaySim, now: number)
 				continue
 			end
 		end
-		if Runway.isAtEdge(egg.lateral, egg.spec.halfLength, self:_eggZ(egg, now)) then
+		local z = self:_eggZ(egg, now)
+		local drive = egg.drive
+		if drive and math.cos(drive.heading) < 0 and z <= EggMotion.minDriveZ(egg.spec.radius) then
+			-- Rolled back into the start of the runway, at the foot of the ramp: it turns round and rolls away from it.
+			local lateral = self:eggLateral(egg, now)
+			local heading = EggMotion.bounceOffStart(drive.heading)
+			self:_setDrive(egg, z, lateral, heading, now)
+			self:_emit({ type = "EggDriven", id = egg.id, z = z, lateral = lateral, heading = heading, time = now })
+		end
+		if Runway.isAtEdge(self:eggLateral(egg, now), egg.spec.halfLength, z) then
 			self:_reachEdge(rider, egg, now, 0)
 		end
 	end

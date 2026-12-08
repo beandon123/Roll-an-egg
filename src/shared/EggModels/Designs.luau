@@ -23,7 +23,8 @@ type Design = {
 	-- Set on eggs taken out of the game for now: the rarity they last dropped as. Shelved eggs are in no zone's
 	-- lineup (see Config/Zones), but stay here so they can come back.
 	shelved: string?,
-	-- Set on eggs sold in the shop rather than dropped on the runway (the Golem Egg): the rarity it is drawn at.
+	-- Set on eggs that never drop on the runway (the Golem Egg, sold in the shop, and the Obsidian Drake's, won on the
+	-- Lucky Wheel): the rarity it is drawn at.
 	premium: string?,
 	draw: (Egg) -> (),
 }
@@ -31,6 +32,8 @@ type Design = {
 local function rgb(r: number, g: number, b: number): Color
 	return { r, g, b }
 end
+
+local GolemEgg = require(script.Parent.Parent.Config.GolemEgg)
 
 local NEON = "Neon"
 local GLASS = "Glass"
@@ -2333,8 +2336,8 @@ Designs.Salamander = {
 }
 
 Designs.LavaGolem = {
-	name = "Lava Golem Egg",
-	hatches = "Lava Golem",
+	name = "Lava Titan Egg",
+	hatches = "Lava Titan",
 	seed = 61,
 	-- Shelved when its pet moved to the Golem Egg (decided 26 Nov 2026).
 	shelved = "Mythic",
@@ -2756,7 +2759,8 @@ Designs.Mosasaurus = {
 	end,
 }
 
--- The Golem Egg (Config/GolemEgg), sold in the shop for a limited time, redrawn 29 Nov 2026 (the owner: "make the
+-- The Titan Egg (Config/GolemEgg; the Golem Egg, then the Giants Egg, until 2 Dec 2026), sold in the shop for a
+-- limited time, redrawn 29 Nov 2026 (the owner: "make the
 -- Golem egg ... 100x better"): a relic of old temple stone, built of staggered carved blocks in three weathered tones
 -- with dark mortar between them; a band of amber runes glowing round its middle; a crack of molten gold splitting its
 -- right side down to the heart of it; a golem's face on its front (a heavy jutting brow, deep-set eyes of glowing
@@ -2783,8 +2787,8 @@ local GOLEM = {
 local GOLEM_COURSES = { { 1, 3, 6 }, { 4, 6, 8 }, { 7, 9, 8 }, { 10, 12, 8 }, { 13, 16, 6 } }
 
 Designs.GolemEgg = {
-	name = "Giants Egg",
-	hatches = "a golem",
+	name = GolemEgg.NAME,
+	hatches = `a {GolemEgg.PET_WORD}`,
 	seed = 97,
 	premium = "Divine",
 	profile = "Round",
@@ -2880,6 +2884,94 @@ Designs.GolemEgg = {
 		blotches(egg, GOLEM.stoneDark, 0.4, 41, 1, 2)
 		egg:light(GOLEM.rune, 3, 16)
 		egg:particles("Sparkles", GOLEM.runeHot, 16)
+	end,
+}
+
+-- The Obsidian Drake's egg (Config/Rewards.WHEEL_PET), won on the Lucky Wheel and hatched in the pen like any other,
+-- never dropped on the runway (5 Dec 2026): a shell of black volcanic glass with a violet sheen, broken into facets of
+-- lighter glass and dark hollows, split by seams of violet light; narrow violet eyes glaring from its front under a
+-- dark brow; a ridge of jagged glass blades down its back, tallest in the middle, glowing at their tips; and a crown
+-- of two horns swept back over its top. Drawn at Eternal, the drake's rarity.
+local DRAKE = {
+	glass = rgb(34, 28, 46),
+	facet = rgb(64, 56, 92),
+	hollow = rgb(18, 14, 26),
+	horn = rgb(24, 20, 32),
+	vein = rgb(166, 84, 255),
+	veinHot = rgb(226, 184, 255),
+}
+
+Designs.ObsidianDrake = {
+	name = "Obsidian Drake Egg",
+	hatches = "Obsidian Drake",
+	seed = 131,
+	premium = "Eternal",
+	profile = "Pointy",
+	draw = function(egg)
+		egg:base(DRAKE.glass)
+		-- Facets of lighter glass in slanting rows, and dark hollows between them.
+		egg:paint(function(cell)
+			if cell.facing ~= "side" then
+				return nil
+			end
+			if (cell.y + math.floor(cell.angle / 15)) % 4 == 0 then
+				return DRAKE.facet
+			elseif egg:noise(math.floor(cell.angle / 30), cell.y // 2, 0, 7) < 0.22 then
+				return DRAKE.hollow
+			end
+			return nil
+		end)
+		-- Seams of violet light, hotter where they cross.
+		crack(egg, { { 2, 20 }, { 5, 40 }, { 8, 25 }, { 11, 50 }, { 14, 35 } }, DRAKE.vein, NEON)
+		crack(egg, { { 3, 150 }, { 7, 135 }, { 10, 160 }, { 13, 140 } }, DRAKE.vein, NEON)
+		crack(egg, { { 7, 135 }, { 9, 112 } }, DRAKE.veinHot, NEON, 0.45)
+		crack(egg, { { 2, 215 }, { 6, 235 }, { 9, 220 } }, DRAKE.vein, NEON)
+		crack(egg, { { 4, 320 }, { 8, 300 }, { 12, 325 }, { 14, 310 } }, DRAKE.vein, NEON)
+		-- Narrow eyes glaring from its front, under a dark brow.
+		egg:paint(function(cell)
+			if cell.facing ~= "side" then
+				return nil
+			end
+			local left = cell.angle > 62 and cell.angle < 80
+			local right = cell.angle > 100 and cell.angle < 118
+			if not (left or right) then
+				return nil
+			end
+			if cell.y == 11 then
+				return DRAKE.vein, NEON
+			elseif cell.y == 12 then
+				return DRAKE.hollow
+			end
+			return nil
+		end)
+		-- A ridge of glass blades down its back, each leaning back, tallest in the middle, glowing at its tip.
+		for _, blade in { { 3, 1 }, { 5, 2 }, { 7, 3 }, { 9, 3 }, { 11, 2 } } do
+			local layer, tall = blade[1], blade[2]
+			for out = 0, tall - 1 do
+				local x, z = egg:outward(layer, 270, out)
+				egg:set(x, layer, z, DRAKE.horn)
+				if out < tall - 1 then
+					egg:set(x, layer + 1, z, DRAKE.horn)
+				end
+			end
+			local x, z = egg:outward(layer, 270, tall - 1)
+			egg:set(x, layer + 1, z, DRAKE.vein, NEON)
+		end
+		-- Two horns growing from the sides of its crown and swept back, rising a little to their glowing tips.
+		local H = { DRAKE.horn }
+		local T = { DRAKE.vein, NEON }
+		local hornShape = {
+			".T.....",
+			".HH....",
+			"..HH...",
+			"...HH..",
+			"....HHH",
+		}
+		spriteZ(egg, hornShape, -6, 17, { 4 }, { H = H, T = T })
+		spriteZ(egg, hornShape, -6, 17, { -5 }, { H = H, T = T })
+		egg:band(16, 16, DRAKE.veinHot, NEON)
+		egg:light(DRAKE.vein, 3, 18)
+		egg:particles("Embers", DRAKE.veinHot, 14)
 	end,
 }
 

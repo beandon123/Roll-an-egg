@@ -1,7 +1,8 @@
 --!strict
 -- Where every obstacle on the runway is, and what that means for eggs:
 --     * the layout: zone-themed obstacles in rows across the runway (kinds and sizes in Config/Obstacles)
---     * paths: how an egg without a rider steers round them, so it never rolls through one
+--     * paths: an egg without a rider rolls straight on through them (Config.RIDERLESS_PASS_THROUGH, decided 2 Dec
+--       2026); with that off, it steers round them, so it never rolls through one
 --     * hits: whether a ridden egg, which goes wherever its rider steers, or a pet carrying its rider, has run into one
 --     * timing: when obstacles that go off now and then (geysers, lava vents, flytraps) are in the way
 --     * knocks: an obstacle someone ran into shakes, sinks away and is out of everyone's way for a while
@@ -512,9 +513,11 @@ function Obstacles.clearLane(row: Row, x: number, halfLength: number, beside: { 
 	return best
 end
 
--- The way an egg without a rider rolls from `fromZ` to `toZ`, starting at `lane`: whenever a row of obstacles is
--- in its way, it slides over to the nearest gap in good time and carries on along its new lane. An egg heavy enough to
--- trample obstacles (`tramples`, Shared/Weight) rolls straight on through them instead.
+-- The way an egg without a rider rolls from `fromZ` to `toZ`, starting at `lane`. Eggs nobody is riding roll straight
+-- on through obstacles (Config.RIDERLESS_PASS_THROUGH, decided 2 Dec 2026), sliding along the walls only where they
+-- bend in. With that off: whenever a row of obstacles is in its way, it slides over to the nearest gap in good time and
+-- carries on along its new lane, and an egg heavy enough to trample obstacles (`tramples`, Shared/Weight) rolls straight
+-- on through them instead.
 function Obstacles.planPath(
 	lane: number,
 	fromZ: number,
@@ -525,7 +528,7 @@ function Obstacles.planPath(
 ): Path
 	local current = Runway.clampLateral(lane, halfLength, fromZ)
 	local path: Path = { lane = current, fromZ = fromZ, moves = {}, halfLength = halfLength }
-	if tramples then
+	if tramples or Config.RIDERLESS_PASS_THROUGH then
 		return path
 	end
 	-- No lane change starts before the egg is clear of the last row it passed.
@@ -616,6 +619,25 @@ function Obstacles.hitAt(
 		end
 	end
 	return nil
+end
+
+-- Every obstacle an egg this size at (`x` across the runway, `z` along it) is touching, whether it is going off or
+-- not (as hitAt with no inset, but all of them). Eggs nobody rides roll through obstacles, so a player can get onto
+-- one halfway through a rock: the obstacles it is touching as the ride begins do not count for that ride, on the
+-- server and on the rider's device alike.
+function Obstacles.touching(x: number, z: number, halfLength: number, radius: number): { Obstacle }
+	local found = {}
+	for _, row in Obstacles.rowsBetween(z - radius, z + radius) do
+		for _, obstacle in row.obstacles do
+			if
+				math.abs(x - obstacle.x) < obstacle.hx + halfLength
+				and math.abs(z - obstacle.z) < obstacle.hz + radius
+			then
+				table.insert(found, obstacle)
+			end
+		end
+	end
+	return found
 end
 
 return Obstacles

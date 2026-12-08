@@ -15,6 +15,19 @@ return function(harness)
 
 	local ALICE, BOB = 101, 202
 
+	-- Runs `test` under the rule from before 2 Dec 2026 (Config/Obstacles.RIDERLESS_PASS_THROUGH off): eggs without a
+	-- rider steer round obstacles, and those heavy enough to trample knock them flat.
+	local function withSteering(test)
+		return function()
+			Obstacles.Config.RIDERLESS_PASS_THROUGH = false
+			local ok, problem = pcall(test)
+			Obstacles.Config.RIDERLESS_PASS_THROUGH = true
+			if not ok then
+				error(problem, 0)
+			end
+		end
+	end
+
 	-- A runway with no obstacles, for tests about everything else.
 	local CLEAR_RUNWAY = {
 		planPath = function(lane, fromZ)
@@ -34,6 +47,9 @@ return function(harness)
 		end,
 		hitAt = function()
 			return nil
+		end,
+		touching = function()
+			return {}
 		end,
 	}
 
@@ -263,6 +279,27 @@ return function(harness)
 				end
 			end
 			expect.truthy(longest <= Tuning.START_EGG_GAP + 0.1 + 1e-6, `longest wait at a zone's start: {longest}s`)
+		end)
+
+		it("keeps one or two eggs at the start of the first zone at all times (decided 4 Dec 2026)", function()
+			expect.equal(Tuning.START_POOL.zone, 1)
+			expect.equal(Tuning.START_POOL.max, 2)
+			local sim = newSim()
+			noMidCycle(sim)
+			local fewest, most = math.huge, 0
+			-- A whole day, a tenth of a second at a time.
+			for tenth = 0, 1700 do
+				local now = tenth / 10
+				sim:step(now)
+				sim:takeEvents()
+				if now >= 2 then
+					local count = sim:eggsAtStart(1, now)
+					fewest = math.min(fewest, count)
+					most = math.max(most, count)
+				end
+			end
+			expect.truthy(fewest >= 1, `fewest eggs at the start: {fewest}`)
+			expect.truthy(most <= 2, `most eggs at the start: {most}`)
 		end)
 
 		it("keeps the lineup's own eggs coming round when it sends one early", function()
@@ -924,7 +961,8 @@ return function(harness)
 			local at = ((gap.startZ + gap.endZ) / 2 - egg.startZ) / egg.spec.rollSpeed
 			sim:requestMount(ALICE, egg.id, at - 1, true)
 			sim:takeEvents()
-			egg.lateral = Runway.maxLateral(egg.spec.halfLength, (gap.startZ + gap.endZ) / 2, 1) - 2
+			-- (Where its rider has steered it.)
+			egg.drive.lateral = Runway.maxLateral(egg.spec.halfLength, (gap.startZ + gap.endZ) / 2, 1) - 2
 			expect.truthy(sim:reportEdge(ALICE, at))
 			local events = sim:takeEvents()
 			expect.equal(firstOfType(events, "RideEnded").reason, "FellOff")
@@ -939,7 +977,7 @@ return function(harness)
 			sim:takeEvents()
 			expect.falsy(sim:reportEdge(ALICE, 2.1), "in the middle of the runway")
 			expect.falsy(sim:reportEdge(BOB, 2.1), "not riding")
-			egg.lateral = Runway.maxLateral(egg.spec.halfLength, egg.startZ) - 2
+			egg.drive.lateral = Runway.maxLateral(egg.spec.halfLength, egg.startZ) - 2
 			expect.truthy(sim:reportEdge(ALICE, 2.2))
 			expect.truthy(firstOfType(sim:takeEvents(), "EdgeHit"))
 			expect.falsy(sim:reportEdge(ALICE, 2.3), "the same knock")
@@ -1109,67 +1147,136 @@ return function(harness)
 			end
 		end)
 
-		it("steers eggs without a rider round every obstacle, staying on the runway", function()
+		it("rolls eggs nobody is riding straight on through obstacles, knocking nothing", function()
+			-- Decided 2 Dec 2026: "Eggs shouldnt move out of the way of obstacles while not being ridden, any unridden
+			-- eggs would simply clip through obstacles".
+			expect.equal(Obstacles.Config.RIDERLESS_PASS_THROUGH, true)
 			for zoneId = 1, Runway.ZONE_COUNT do
-				local sizes = {}
-				for _, rarity in { "Common", "Uncommon", "Rare", "Epic", "Eternal", "Secret", "Mythic" } do
-					local spec = EggSpec.get(zoneId, rarity)
-					if spec then
-						table.insert(sizes, spec)
-					end
+				local spec
+				for _, rarity in { "Common", "Uncommon", "Rare", "Epic", "Eternal" } do
+					spec = spec or EggSpec.get(zoneId, rarity)
 				end
-				local smallest, biggest = sizes[1], sizes[#sizes]
-				for _, spec in { smallest, biggest } do
-					local startZ = spec.startZ
-					local fadeZ = Runway.fadeZ(zoneId)
-					for _, fromZ in { startZ, startZ + 230, startZ + 470 } do
-						for lane = -60, 60, 4 do
-							local path = Obstacles.planPath(lane, fromZ, fadeZ, spec.halfLength, spec.radius)
-							local z = fromZ
-							while z <= fadeZ do
-								local x = Obstacles.lateralAt(path, z)
-								local low, high = Runway.lateralRange(spec.halfLength, z)
-								expect.truthy(x >= low - 1e-6 and x <= high + 1e-6, "stays on the runway")
-								for _, row in Obstacles.rowsBetween(z - spec.radius, z + spec.radius) do
-									for _, obstacle in row.obstacles do
-										local touching = math.abs(x - obstacle.x) < obstacle.hx + spec.halfLength
-											and math.abs(z - obstacle.z) < obstacle.hz + spec.radius
-										-- An egg that starts beside an obstacle is left to roll on past it.
-										if touching and obstacle.z - obstacle.hz > fromZ + spec.radius then
-											error(
-												`zone {zoneId} {spec.rarity} egg from lane {lane} at {fromZ} hits {obstacle.kind} {obstacle.id} at z {z}`
-											)
-										end
-									end
-								end
-								z += 0.5
-							end
-						end
+				local fadeZ = Runway.fadeZ(zoneId)
+				for lane = -40, 40, 8 do
+					local path = Obstacles.planPath(lane, spec.startZ, fadeZ, spec.halfLength, spec.radius)
+					expect.equal(#path.moves, 0, `zone {zoneId} lane {lane}: straight on`)
+					-- Still kept off the walls where they bend in.
+					local z = spec.startZ
+					while z <= fadeZ do
+						local x = Obstacles.lateralAt(path, z)
+						local low, high = Runway.lateralRange(spec.halfLength, z)
+						expect.truthy(x >= low - 1e-6 and x <= high + 1e-6, "stays on the runway")
+						z += 25
 					end
 				end
 			end
 		end)
 
-		it("moves riderless eggs along their path, and lets a rider take over from where it has got to", function()
-			local sim = quiet(newSimWithObstacles())
-			sim:addRider(ALICE, 1e6, 14, 0)
-			-- Find an egg that has to swerve.
-			local egg
-			for spawnTime = 0, 200 do
-				local candidate = sim:spawnEgg(1, spawnTime, "Common")
-				if #candidate.path.moves > 0 then
-					egg = candidate
-					break
+		it("lets a rider off the obstacle their egg is rolling through when they get on", function()
+			-- Eggs nobody rides roll through obstacles, so a player can climb onto one halfway through a rock: that
+			-- rock does not count for the ride. One the egg has not reached yet does.
+			local obstacle = findObstacle(1, "Crash", false)
+
+			-- Gets on an egg placed `lead` seconds before it reaches the obstacle (negative: already in it), rides on
+			-- through it and past, and returns whether it was hit.
+			local function hitAfterMounting(lead)
+				local sim = quiet(newSimWithObstacles())
+				sim:addRider(ALICE, 1e7, 1000, 0)
+				local probe = EggSpec.get(1, "Rare")
+				local front = obstacle.z - obstacle.hz - probe.radius
+				local egg = sim:spawnEgg(1, 0, "Rare", nil, {
+					lateral = obstacle.x,
+					z = front - probe.rollSpeed * lead,
+				})
+				expect.truthy(sim:requestMount(ALICE, egg.id, 0, true), "riding")
+				sim:takeEvents()
+				local hit = false
+				local past = (obstacle.z + obstacle.hz + egg.spec.radius - egg.startZ) / egg.spec.rollSpeed + 0.5
+				local now = 0
+				while now < past do
+					now += 1 / 30
+					sim:setLateral(ALICE, obstacle.x, now)
+					sim:reportHit(ALICE, obstacle.id, now)
+					sim:step(now)
+					for _, event in eventsOfType(sim:takeEvents(), "ObstacleHit") do
+						hit = hit or event.obstacle == obstacle.id
+					end
 				end
+				return hit
 			end
-			expect.truthy(egg, "some egg swerves")
-			local move = egg.path.moves[1]
-			local atMove = egg.spawnTime + (move.z1 - egg.startZ) / egg.spec.rollSpeed
-			expect.near(sim:eggLateral(egg, egg.spawnTime), move.from)
-			expect.near(sim:eggLateral(egg, atMove), move.to)
-			expect.truthy(sim:requestMount(ALICE, egg.id, atMove, true))
-			expect.near(egg.lateral, move.to)
+
+			expect.falsy(hitAfterMounting(-0.2), "already in it")
+			expect.truthy(hitAfterMounting(0.1), "a moment from it")
+			expect.truthy(hitAfterMounting(1), "steered into it after getting on")
 		end)
+
+		it(
+			"steered eggs without a rider round every obstacle, staying on the runway (shelved)",
+			withSteering(function()
+				for zoneId = 1, Runway.ZONE_COUNT do
+					local sizes = {}
+					for _, rarity in { "Common", "Uncommon", "Rare", "Epic", "Eternal", "Secret", "Mythic" } do
+						local spec = EggSpec.get(zoneId, rarity)
+						if spec then
+							table.insert(sizes, spec)
+						end
+					end
+					local smallest, biggest = sizes[1], sizes[#sizes]
+					for _, spec in { smallest, biggest } do
+						local startZ = spec.startZ
+						local fadeZ = Runway.fadeZ(zoneId)
+						for _, fromZ in { startZ, startZ + 230, startZ + 470 } do
+							for lane = -60, 60, 4 do
+								local path = Obstacles.planPath(lane, fromZ, fadeZ, spec.halfLength, spec.radius)
+								local z = fromZ
+								while z <= fadeZ do
+									local x = Obstacles.lateralAt(path, z)
+									local low, high = Runway.lateralRange(spec.halfLength, z)
+									expect.truthy(x >= low - 1e-6 and x <= high + 1e-6, "stays on the runway")
+									for _, row in Obstacles.rowsBetween(z - spec.radius, z + spec.radius) do
+										for _, obstacle in row.obstacles do
+											local touching = math.abs(x - obstacle.x) < obstacle.hx + spec.halfLength
+												and math.abs(z - obstacle.z) < obstacle.hz + spec.radius
+											-- An egg that starts beside an obstacle is left to roll on past it.
+											if touching and obstacle.z - obstacle.hz > fromZ + spec.radius then
+												error(
+													`zone {zoneId} {spec.rarity} egg from lane {lane} at {fromZ} hits {obstacle.kind} {obstacle.id} at z {z}`
+												)
+											end
+										end
+									end
+									z += 0.5
+								end
+							end
+						end
+					end
+				end
+			end)
+		)
+
+		it(
+			"moved riderless eggs along their path, and let a rider take over from where it had got to (shelved)",
+			withSteering(function()
+				local sim = quiet(newSimWithObstacles())
+				sim:addRider(ALICE, 1e6, 14, 0)
+				-- Find an egg that has to swerve.
+				local egg
+				for spawnTime = 0, 200 do
+					local candidate = sim:spawnEgg(1, spawnTime, "Common")
+					if #candidate.path.moves > 0 then
+						egg = candidate
+						break
+					end
+				end
+				expect.truthy(egg, "some egg swerves")
+				local move = egg.path.moves[1]
+				local atMove = egg.spawnTime + (move.z1 - egg.startZ) / egg.spec.rollSpeed
+				expect.near(sim:eggLateral(egg, egg.spawnTime), move.from)
+				expect.near(sim:eggLateral(egg, atMove), move.to)
+				expect.truthy(sim:requestMount(ALICE, egg.id, atMove, true))
+				expect.near(egg.lateral, move.to)
+			end)
+		)
 
 		it("slows an egg down for a moment and catches it up again with time, the same on every device", function()
 			local EggMotion = harness.load("src/shared/EggMotion")
@@ -1638,6 +1745,65 @@ return function(harness)
 			expect.equal(egg.lateral, before)
 		end)
 
+		it(
+			"drives a ridden egg the way its rider turns it, never further than it rolls (decided 4 Dec 2026)",
+			function()
+				local sim = quiet(newSim())
+				sim:addRider(ALICE, 500, Tuning.BASE_AGILITY, 0)
+				local egg = sim:spawnEgg(1, 0, "Common")
+				expect.truthy(sim:requestMount(ALICE, egg.id, 5, true), "on the egg")
+				local speed = egg.spec.rollSpeed
+				local z = sim:_eggZ(egg, 5)
+				-- Left alone, straight on down the runway, just as before.
+				expect.near(sim:_eggZ(egg, 6), z + speed, 1e-6)
+				expect.equal(sim:eggHeading(egg), 0)
+				-- Turned a quarter, towards +lateral: across the runway, at its own speed.
+				expect.truthy(sim:setDrive(ALICE, z, 0, math.pi / 2, 5, 5))
+				expect.near(sim:_eggZ(egg, 5.2), z, 1e-6)
+				expect.near(sim:eggLateral(egg, 5.2), speed * 0.2, 1e-6)
+				expect.near(sim:eggHeading(egg), math.pi / 2)
+				-- Turned right round: back up the runway toward the hub, still rolling forward.
+				expect.truthy(sim:setDrive(ALICE, z, speed * 0.2, math.pi, 5.2, 5.2))
+				expect.near(sim:_eggZ(egg, 6.2), z - speed, 1e-6)
+				-- Never further than it could have rolled since the last report.
+				sim:setDrive(ALICE, z + 500, 0, 0, 6.3, 6.3)
+				expect.truthy(sim:_eggZ(egg, 6.3) <= z + speed * 1.1 * 1.25 + 3 + 1e-6, "cut short")
+				-- Nor reported from the future, nor from long ago.
+				local before = egg.drive.time
+				sim:setDrive(ALICE, sim:_eggZ(egg, 6.4), 0, 0, 99, 6.4)
+				expect.near(egg.drive.time, 6.4)
+				sim:setDrive(ALICE, sim:_eggZ(egg, 6.5), 0, 0, -99, 6.5)
+				expect.truthy(egg.drive.time >= before, "not before the last report")
+				-- Garbage is ignored.
+				expect.falsy(sim:setDrive(ALICE, 0 / 0, 0, 0, 6.6, 6.6))
+				expect.falsy(sim:setDrive(ALICE, z, 0, math.huge, 6.6, 6.6))
+				expect.falsy(sim:setDrive(BOB, z, 0, 0, 6.6, 6.6), "not riding")
+
+				-- Off it, the egg rolls on straight down the runway from where it was, without a jump.
+				local leftZ, leftLateral = sim:_eggZ(egg, 7), sim:eggLateral(egg, 7)
+				sim:requestDismount(ALICE, 7)
+				expect.near(sim:_eggZ(egg, 7), leftZ, 1e-6)
+				expect.near(sim:eggLateral(egg, 7), leftLateral, 1e-6)
+				expect.near(sim:_eggZ(egg, 8), leftZ + speed, 1e-6)
+				expect.equal(sim:eggHeading(egg), 0)
+			end
+		)
+
+		it("turns a ridden egg rolling back into the start of the runway round, away from the hub", function()
+			local sim = quiet(newSim())
+			sim:addRider(ALICE, 500, Tuning.BASE_AGILITY, 0)
+			local egg = sim:spawnEgg(1, 0, "Common")
+			expect.truthy(sim:requestMount(ALICE, egg.id, 3, true), "on the egg")
+			local z = sim:_eggZ(egg, 3)
+			sim:setDrive(ALICE, z, 0, math.pi, 3, 3)
+			-- Long enough to have rolled back past the start.
+			local back = 3 + z / egg.spec.rollSpeed + 1
+			sim:step(back)
+			sim:takeEvents()
+			expect.truthy(sim:_eggZ(egg, back) >= egg.spec.radius - 1e-6, "no further back than the start")
+			expect.truthy(math.cos(sim:eggHeading(egg)) > 0, "turned to roll down the runway again")
+		end)
+
 		it("ignores steering from players who are not riding", function()
 			local sim = newSim()
 			sim:addRider(ALICE, 100, 14, 0)
@@ -1926,8 +2092,27 @@ return function(harness)
 		end)
 
 		it(
-			"lets an egg heavy enough roll straight through obstacles nobody is riding it into, knocking them flat",
+			"lets eggs nobody is riding, however heavy, roll straight through obstacles without knocking them",
 			function()
+				local sim = quiet(newSimWithObstacles())
+				local rock = middleObstacle("Crash")
+				local placement = { z = rock.z - 120, lateral = rock.x }
+				for _, kg in { Weights.TYPICAL_KG, HEAVY } do
+					local egg = sim:spawnEgg(1, 0, "Common", nil, placement, kg)
+					expect.equal(#egg.path.moves, 0, "straight on")
+					expect.near(sim:eggLateral(egg, (rock.z - egg.startZ) / egg.spec.rollSpeed), rock.x, 1e-6)
+				end
+				sim:takeEvents()
+				for t = 0, 40 do
+					sim:step(t / 2)
+				end
+				expect.equal(#eventsOfType(sim:takeEvents(), "ObstacleKnocked"), 0, "the rock stays where it is")
+			end
+		)
+
+		it(
+			"let an egg heavy enough roll straight through obstacles nobody was riding it into, knocking them flat (shelved)",
+			withSteering(function()
 				local sim = quiet(newSimWithObstacles())
 				local rock = middleObstacle("Crash")
 				local placement = { z = rock.z - 120, lateral = rock.x }
@@ -1948,7 +2133,7 @@ return function(harness)
 				other:takeEvents()
 				other:step((rock.z - ordinary.startZ) / ordinary.spec.rollSpeed)
 				expect.equal(#eventsOfType(other:takeEvents(), "ObstacleKnocked"), 0)
-			end
+			end)
 		)
 
 		it("costs the rider of an egg heavy enough nothing when it tramples an obstacle", function()

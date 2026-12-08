@@ -15,7 +15,8 @@ AdminTools.WALK_SPEED = "WalkSpeed" -- studs per second on foot
 AdminTools.FLY_SPEEDS = { 40, 80, 160, 320 }
 AdminTools.DEFAULT_FLY_SPEED = 80
 AdminTools.WALK_SPEEDS = { 16, 32, 64, 120 }
-AdminTools.DEFAULT_WALK_SPEED = 16
+-- Shown picked until the admin picks one: everyone's own speed (Config/Tuning.WALK_SPEED).
+AdminTools.DEFAULT_WALK_SPEED = 32
 
 -- Max Stamina the panel's "Max" button sets.
 AdminTools.MAX_STAMINA = 1e7
@@ -46,6 +47,12 @@ AdminTools.MUTATIONS = { "Normal", "Gold", "Diamond", "Rainbow", "Molten" }
 -- The weights (kg) the Eggs and Pets tabs can give eggs and pets (Shared/Weight); 0 is a rolled one, like a runway
 -- egg's. 99 million is the heaviest, a Titanic egg's.
 AdminTools.WEIGHTS = { 0, 100, 10_000, 1_000_000, 10_000_000, 50_000_000, 99_000_000 }
+
+-- The reward systems (Config/Rewards): play the Rewards section's "+ play" button adds towards the playtime gifts,
+-- spins its "+ spins" button adds, and how long its "All boosts" button runs x2 Money, Training and Hatch.
+AdminTools.REWARD_PLAYTIME = 300
+AdminTools.REWARD_SPINS = 10
+AdminTools.REWARD_BOOST_SECONDS = 300
 
 -- Where a teleport can go, besides a zone (by number) and another player.
 AdminTools.PLACES = { "Hub", "Showroom", "Cliff" }

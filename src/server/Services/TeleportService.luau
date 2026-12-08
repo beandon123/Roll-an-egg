@@ -1,5 +1,5 @@
--- Moves players around the map: to the hub, to the start of a zone, to the end cliff, to another player.
--- Used by the admin panel and the Model Showroom's way back to the hub. (Zone teleport pads, bought with coins, will
+-- Moves players around the map: to the hub, to their own plot, to the start of a zone, to the end cliff, to another
+-- player. Used by the admin panel, the Model Showroom's way back to the hub, and the HUD's Plot button (GoToPlot). (Zone teleport pads, bought with coins, will
 -- use it too once they are built.)
 --
 -- The map streams in around players (StreamingEnabled), so a teleport first asks for the area at the destination
@@ -7,13 +7,18 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local Net = require(Shared.Net)
+local Plots = require(Shared.Plots)
 local Runway = require(Shared.Runway)
 local Zones = require(Shared.Config.Zones)
 
+local PlotService = require(script.Parent.PlotService)
 local RunwayService = require(script.Parent.RunwayService)
 local TrainingService = require(script.Parent.TrainingService)
+local TutorialService = require(script.Parent.TutorialService)
 
 -- How high above the ground a character's HumanoidRootPart stands (R6 and R15 both stand about 3 studs up); a
 -- teleport puts it a little higher and lets it drop.
@@ -24,6 +29,8 @@ local STREAM_TIMEOUT = 3
 local ZONE_LANDING = 40
 -- Studs before the end cliff where the cliff teleport lands.
 local CLIFF_LANDING = 90
+-- Fewest seconds between two Plot button presses from one player.
+local PLOT_COOLDOWN = 1
 
 local DOWN_THE_RUNWAY = Vector3.new(0, 0, 1)
 
@@ -72,7 +79,19 @@ end
 
 -- To the spawn pad in the middle of the hub, facing down the runway.
 function TeleportService.ToHub(player: Player): boolean
-	return TeleportService.To(player, Vector3.new(0, Runway.BASE_Y + 1, -Runway.HUB_LENGTH / 2), DOWN_THE_RUNWAY)
+	return TeleportService.To(player, Vector3.new(0, Runway.HUB_Y + 1, -Runway.HUB_LENGTH / 2), DOWN_THE_RUNWAY)
+end
+
+-- To the player's own plot: where they appear when they respawn, in the plaza just outside their gate, facing into
+-- their pen. Returns false if they have no plot or no living character.
+function TeleportService.ToPlot(player: Player): boolean
+	local index = PlotService.GetPlot(player)
+	if index == nil then
+		return false
+	end
+	local x, z = Plots.spawnPoint(index)
+	local inX, inZ = Plots.point(index, 10, 0)
+	return TeleportService.To(player, Vector3.new(x, Runway.HUB_Y, z), Vector3.new(inX - x, 0, inZ - z))
 end
 
 -- To the middle of the runway just past the start of a zone, facing down the runway.
@@ -104,6 +123,26 @@ function TeleportService.ToPlayer(player: Player, target: Player): boolean
 	local look = targetRoot.CFrame.LookVector
 	local beside = targetRoot.CFrame.Position + targetRoot.CFrame.RightVector * 5
 	return TeleportService.To(player, beside - Vector3.new(0, ROOT_HEIGHT - 0.5, 0), look)
+end
+
+-- When each player last pressed the Plot button.
+local lastPlotAt: { [Player]: number } = {}
+
+-- The HUD's Plot button. Not during the tutorial (the button is hidden then too), and not twice in a second.
+local function onGoToPlot(player: Player)
+	local now = Workspace:GetServerTimeNow()
+	if now - (lastPlotAt[player] or -math.huge) < PLOT_COOLDOWN or TutorialService.IsActive(player) then
+		return
+	end
+	lastPlotAt[player] = now
+	TeleportService.ToPlot(player)
+end
+
+function TeleportService.Init()
+	Net.GoToPlot.OnServerEvent:Connect(onGoToPlot)
+	Players.PlayerRemoving:Connect(function(player)
+		lastPlotAt[player] = nil
+	end)
 end
 
 return TeleportService

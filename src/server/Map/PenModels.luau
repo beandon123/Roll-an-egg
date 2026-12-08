@@ -1,5 +1,6 @@
 -- Builds a plot's pen at a level (Map/PlotModels.sizePen calls it): its sandy floor, its fence and everything that
--- dresses it up, and restyles the gate posts and the name board over the gate to match. Every level is its own kind
+-- dresses it up, and restyles the gate posts to match (the name board that hung between them was taken off at the
+-- owner's request, 5 Dec 2026). Every level is its own kind
 -- of pen, each grander and more detailed than the last (decided 23 Nov 2026; Config/PenLooks names them):
 --     1 Starter Pen        a plain wooden fence, like the owner's reference
 --     2 Farm Pen           a ranch fence of boards on capped posts, hay bales, water troughs, cart wheels
@@ -38,15 +39,15 @@ local PenModels = {}
 local HALF = Plots.DEPTH / 2
 local GATE = Plots.GATE_HALF_WIDTH
 -- The top of the plot's land, and of the pen's floor laid on it. Heights below are above the floor's top.
-local LAND_TOP = Runway.BASE_Y + 0.4
+local LAND_TOP = Runway.HUB_Y + 0.4
 PenModels.FLOOR_TOP = LAND_TOP + 0.1
 -- The plaza and the gaps between plots are the hub's ground, this far below the floor: uprights on the fence line
 -- reach down to it, so nothing floats over the plaza.
-local GROUND = Runway.BASE_Y - PenModels.FLOOR_TOP
--- The gate posts and the name board over the gate (Map/PlotModels builds them; the looks dress them up).
+local GROUND = Runway.HUB_Y - PenModels.FLOOR_TOP
+-- The gate posts (Map/PlotModels builds them; the looks dress them up), and half the Golden Palace's arch over them.
 PenModels.GATE_POST_ALONG = GATE + 0.8
 PenModels.GATE_POST_TOP = 13.9
-local SIGN_HALF = GATE + 3
+local ARCH_HALF = GATE + 3
 
 -- Colours.
 local SAND = { 206, 174, 114 }
@@ -818,19 +819,19 @@ end
 ----------------------------------------------------------------------------------------------------------------
 -- The gate
 
--- How the gate posts and the board over the gate look at each level, and what dresses them up.
-type Gate = { post: Rgb, postMaterial: Enum.Material?, board: Rgb, boardMaterial: Enum.Material? }
+-- How the gate posts look at each level, and what dresses them up.
+type Gate = { post: Rgb, postMaterial: Enum.Material? }
 
 local GATES: { Gate } = {
-	{ post = WOOD, postMaterial = M.Wood, board = { 96, 66, 40 }, boardMaterial = M.WoodPlanks },
-	{ post = WOOD_DARK, postMaterial = M.Wood, board = { 96, 66, 40 }, boardMaterial = M.WoodPlanks },
-	{ post = WHITE, board = { 52, 120, 70 } },
-	{ post = WHITE, board = { 52, 120, 70 } },
-	{ post = STONE_LIGHT, board = { 96, 66, 40 }, boardMaterial = M.WoodPlanks },
-	{ post = CASTLE_ALT, board = { 128, 40, 46 } },
-	{ post = MARBLE, board = { 172, 30, 44 } },
-	{ post = LAVENDER, board = { 100, 62, 176 } },
-	{ post = GOLD, board = { 44, 66, 176 } },
+	{ post = WOOD, postMaterial = M.Wood },
+	{ post = WOOD_DARK, postMaterial = M.Wood },
+	{ post = WHITE },
+	{ post = WHITE },
+	{ post = STONE_LIGHT },
+	{ post = CASTLE_ALT },
+	{ post = MARBLE },
+	{ post = LAVENDER },
+	{ post = GOLD },
 }
 
 local function dressGate(pen: Pen, level: number)
@@ -859,18 +860,12 @@ local function dressGate(pen: Pen, level: number)
 			part(pen, V(2.6, 0.6, 2.6), post * CF(0, 0.3, 0), GOLD, GILT)
 		end
 	end
-	-- From the Royal Garden up, the board over the gate is framed in gold.
-	if level >= 7 then
-		for _, height in { top - 4.1, top + 0.1 } do
-			part(pen, V(0.9, 0.35, SIGN_HALF * 2 + 0.4), flat(pen, 0, 0, height), GOLD, GILT)
-		end
-	end
-	-- The Golden Palace's arch: a golden beam over the board, stepping up to a crown with sparkles.
+	-- The Golden Palace's arch: a golden beam across the tops of the posts, stepping up to a crown with sparkles.
 	if level == 9 then
 		local gate = flat(pen, 0, 0, top)
-		part(pen, V(1.4, 1.2, SIGN_HALF * 2 + 4), gate * CF(0, 1.2, 0), GOLD, GILT)
-		part(pen, V(1.2, 1, SIGN_HALF * 2 - 4), gate * CF(0, 2.3, 0), GOLD, GILT)
-		part(pen, V(1, 1, SIGN_HALF), gate * CF(0, 3.3, 0), GOLD, GILT)
+		part(pen, V(1.4, 1.2, ARCH_HALF * 2 + 4), gate * CF(0, 1.2, 0), GOLD, GILT)
+		part(pen, V(1.2, 1, ARCH_HALF * 2 - 4), gate * CF(0, 2.3, 0), GOLD, GILT)
+		part(pen, V(1, 1, ARCH_HALF), gate * CF(0, 3.3, 0), GOLD, GILT)
 		local crown = gate * CF(0, 4.3, 0)
 		local band = part(pen, V(1.6, 1, 3.6), crown, GOLD, GILT)
 		for index, offset in { -1.3, 0, 1.3 } do
@@ -883,7 +878,7 @@ local function dressGate(pen: Pen, level: number)
 	end
 end
 
--- Restyles a plot's gate posts and the board over its gate for a pen level.
+-- Restyles a plot's gate posts for a pen level.
 function PenModels.styleGate(plot: Model, level: number)
 	local look = GATES[math.clamp(level, 1, #GATES)]
 	for _, child in plot:GetChildren() do
@@ -891,9 +886,6 @@ function PenModels.styleGate(plot: Model, level: number)
 			child.Color = Build.color(look.post)
 			child.Material = look.postMaterial or M.SmoothPlastic
 			child.Reflectance = if level == 9 then 0.12 else 0
-		elseif child:IsA("BasePart") and child.Name == "Sign" then
-			child.Color = Build.color(look.board)
-			child.Material = look.boardMaterial or M.SmoothPlastic
 		end
 	end
 end

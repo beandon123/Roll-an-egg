@@ -4,6 +4,12 @@
 
 local Tuning = {}
 
+-- Walking (Logic/WalkSpeed)
+-- How fast every player walks on foot, in studs a second (decided 4 Dec 2026: 32 for everyone; Roblox's own is 16).
+Tuning.WALK_SPEED = 32
+-- The x2 Speed game pass (Config/Shop) multiplies it by this, for good (decided 4 Dec 2026).
+Tuning.SPEED_PASS_MULTIPLIER = 2
+
 -- Stamina
 Tuning.BASE_MAX_STAMINA = 100
 -- Fraction of Max Stamina regained per second while not riding.
@@ -30,6 +36,13 @@ Tuning.LINEUP_LAUNCH_GAP = 5
 -- There is always an egg at the start of every zone to jump on: whenever no egg has left a zone's start for this
 -- many seconds, the zone's lineup egg due next leaves now instead (Logic/RunwaySim).
 Tuning.START_EGG_GAP = 4
+-- The first zone's start, at the foot of the ramp down from the hub, always has one or two eggs on it to jump on
+-- (decided 4 Dec 2026: "1-2 eggs spawning from the first zones starting point at all times"; the numbers are
+-- proposed). An egg counts as on it while it is less than `reach` studs past the zone's start. Whenever fewer than
+-- `max` are, and at least `gap` seconds have gone by since the last left, the zone's lineup egg due next leaves now;
+-- and while `max` are already on it, the zone's lineup eggs wait their turn (Logic/RunwaySim). `gap` is shorter than the
+-- fastest Forest egg takes to roll `reach` studs, so there is never none.
+Tuning.START_POOL = { zone = 1, reach = 120, max = 2, gap = 1.2 }
 -- Mid-cycle drops: now and then a zone drops an extra egg that rolls once and fades. It is rolled like a lineup egg
 -- (so never a Secret or rarer one: those come only from RARE_EGGS below).
 Tuning.WILD_DROP_INTERVAL = 30 / 1.2
@@ -78,13 +91,23 @@ Tuning.WALL_KNOCKBACK = 6
 Tuning.WALL_BOUNCE_COOLDOWN = 0.75
 
 -- Riding
+-- On the runway, eggs and pets always roll or run forward, the way they face, and their rider turns them (decided
+-- 4 Dec 2026: "players can always steer, but their pet and egg would always be moving forwards", and "if they so chose
+-- to turn around they should"). The stick or keys say which way to go, as when walking (relative to the camera), and
+-- the egg or pet turns toward it at up to this many degrees a second; let go, and it keeps going the way it faces.
+-- (Proposed: a U-turn on an egg takes about a second.) At the hub, pets are ridden freely, as before.
+Tuning.EGG_TURN_RATE = 200
+Tuning.PET_TURN_RATE = 260
+-- (A leaping player turned in the air at LEAP_TURN_RATE, 220 degrees a second, until 5 Dec 2026; now they steer across
+-- the runway instead: LEAP_STRAFE_SPEED below.)
 -- Studs per second a rider can steer the egg sideways before upgrades. Tuned with the eggs' roll speeds
 -- (Config/Rarities): the faster eggs roll, the sooner the next row of obstacles arrives, so the quicker a rider has to
 -- be able to move over. (Scaled up with the Common egg's speed, so the rarer, faster eggs are harder to steer through:
 -- 32 until the eggs were made 30% faster on 22 Nov 2026, then 42 until they were made 25% faster again on 24 Nov.)
 Tuning.BASE_AGILITY = 53
--- How close (studs beyond the egg's radius) a jumping player must be for the client to ask to mount.
-Tuning.MOUNT_REACH = 2.5
+-- How close (studs beyond the egg's radius) a jumping player must be for the client to ask to mount. (2.5 until
+-- 5 Dec 2026: "make it easier to snap onto eggs".)
+Tuning.MOUNT_REACH = 4
 -- How far (studs beyond the egg's radius) the server lets the player be from the egg when it checks a mount.
 -- Looser than MOUNT_REACH to forgive network delay (the fastest eggs roll 88 studs a second) and the reach of the
 -- jump magnet (JUMP_MAGNET_RANGE). (24 until the eggs were made 30% faster, then 31 until they were made 25% faster
@@ -93,16 +116,21 @@ Tuning.MOUNT_TOLERANCE = 39
 -- Landing on an egg (Shared/JumpAim). While a player is in the air, the egg they will come down nearest gets a red
 -- circle round it, if it is within JUMP_AIM_RANGE studs of its footprint (looking up to JUMP_AIM_LOOKAHEAD seconds
 -- ahead). Another egg takes over only if it is JUMP_AIM_SWITCH studs nearer, so the circle does not flicker.
-Tuning.JUMP_AIM_RANGE = 14
-Tuning.JUMP_AIM_LOOKAHEAD = 3
+-- (The lookahead covers a whole leap, now they last over 5 seconds: it was 3 until 4 Dec 2026. The range was 14 until
+-- 5 Dec 2026: "make it easier to snap onto eggs".)
+Tuning.JUMP_AIM_RANGE = 20
+Tuning.JUMP_AIM_LOOKAHEAD = 6
 Tuning.JUMP_AIM_SWITCH = 3
 -- The magnet: within JUMP_MAGNET_RANGE studs of that egg's footprint across the ground, and no more than
 -- JUMP_MAGNET_HEIGHT studs above where they would sit on it, a jumping player is drawn onto it: they move with the egg,
--- plus a pull toward its top of JUMP_MAGNET_PULL times the distance per second, at most JUMP_MAGNET_SPEED.
-Tuning.JUMP_MAGNET_RANGE = 10
-Tuning.JUMP_MAGNET_HEIGHT = 20
-Tuning.JUMP_MAGNET_PULL = 9
-Tuning.JUMP_MAGNET_SPEED = 70
+-- plus a pull toward its top of JUMP_MAGNET_PULL times the distance per second, at most JUMP_MAGNET_SPEED. (The height
+-- reaches the top of a leap, about 32 studs up, since 4 Dec 2026: it was 20.) Any egg they come that close to takes
+-- hold of them, not only the one they would come down on, except the one they just jumped off (decided 5 Dec 2026:
+-- "make it easier to snap onto eggs"; the range was 10, the pull 9 and the speed 70 until then).
+Tuning.JUMP_MAGNET_RANGE = 14
+Tuning.JUMP_MAGNET_HEIGHT = 36
+Tuning.JUMP_MAGNET_PULL = 10
+Tuning.JUMP_MAGNET_SPEED = 90
 -- A Titan egg (Config/Events) stands far taller than a leap reaches: the magnet takes hold from any height beside it and
 -- draws the jumper up its side onto its top at up to this many studs a second (proposed).
 Tuning.JUMP_MAGNET_TALL_SPEED = 160
@@ -114,18 +142,37 @@ Tuning.STUN_TIME = 1.5
 Tuning.HOP_COMBO_WINDOW = 1.0
 -- Fraction of Max Stamina refunded by a hop.
 Tuning.HOP_COMBO_REFUND = 0.10
--- How often the rider's client reports its sideways position (per second).
+-- How often the rider's client reports where it has the egg and which way it faces (per second).
 Tuning.LATERAL_SEND_RATE = 10
+-- The server takes a report as sent when the rider's device says, but never longer ago than this (seconds).
+Tuning.DRIVE_REPORT_SLACK = 1
 
 -- Leaping. Players never walk on the runway: stepping onto it from the hub, or jumping off an egg, starts a long,
 -- floaty leap, and they must land on an egg before touching the runway or before LEAP_TIME runs out.
-Tuning.LEAP_TIME = 3.5
--- Upward speed at the start of a leap, and the fraction of normal gravity during it.
-Tuning.LEAP_UP_SPEED = 45
-Tuning.LEAP_GRAVITY = 0.2
--- Forward speed when leaping off the hub onto the runway: half as fast again as the slowest egg rolls
--- (Config/Rarities, 44), so the leap carries a player in among the eggs rolling away from the start.
-Tuning.LEAP_FORWARD_SPEED = 66
+-- A leap lasts over 5 seconds (decided 4 Dec 2026: "the jumps must last at least 5 seconds"): a leap from the runway
+-- stays in the air 2 x LEAP_UP_SPEED / (196.2 x LEAP_GRAVITY) = 5.2 seconds, about 32 studs high at the top, and one
+-- from the top of an egg longer. LEAP_TIME allows for a leap off the biggest eggs (tests/specs/leap.spec.luau).
+Tuning.LEAP_TIME = 7.5
+-- Upward speed at the start of a leap, and the fraction of normal gravity during it. (45 and 0.2 until 4 Dec 2026: a
+-- leap of 2.3 seconds.)
+Tuning.LEAP_UP_SPEED = 25
+Tuning.LEAP_GRAVITY = 0.049
+-- How fast a leap carries a player down the runway (decided 5 Dec 2026, replacing "the speed of their pets" from 4 Dec:
+-- "make it so you jump slightly faster than the fastest egg in a zone, if your pet is at least as fast as that egg. If
+-- not, then whatever egg your pet is as fast as or faster, your jump would always be slightly faster to catch up"):
+-- LEAP_CATCH_UP studs a second faster than the fastest egg of the zone they leap in that their pet (Shared/PetWorth
+-- .mountSpeed; the one picked with Ride, or else their fastest) is at least as fast as. With no pet, or one slower than
+-- every egg there, the zone's slowest egg. Never slower than they were already going off an egg (Shared/Leap.speed).
+-- The amount is proposed: a Forest leap goes 54 to 85 studs a second, a Prehistoric one up to 98.
+Tuning.LEAP_CATCH_UP = 10
+-- Steering in the air (decided 5 Dec 2026: "make it easier to control"; the numbers are proposed). A leap carries the
+-- player down the runway like the eggs, following its bends; steering left or right moves them across it at up to
+-- LEAP_STRAFE_SPEED studs a second without slowing them down, and steering back (toward the hub) slows them by up to
+-- LEAP_BRAKE of their speed, so the eggs behind catch up. Letting go carries them straight on. Their speed moves toward
+-- what they steer for at LEAP_STEER_RESPONSE per second (about a third of a second to get there). Shared/Leap.steer.
+Tuning.LEAP_STRAFE_SPEED = 50
+Tuning.LEAP_BRAKE = 0.6
+Tuning.LEAP_STEER_RESPONSE = 6
 -- A character whose root part is lower than this above the runway is standing on it.
 Tuning.STANDING_HEIGHT = 3.4
 -- Extra seconds the server allows before it kills a player who is still on the runway without an egg (the
@@ -225,6 +272,14 @@ Tuning.MAX_PETS = 100
 Tuning.OFFLINE_CAP = 3600
 Tuning.OFFLINE_MIN_AWAY = 0
 Tuning.OFFLINE_CLAIM_MULTIPLIER = 3
+
+-- Friend Boost (decided 2 Dec 2026, from the owner's reference: "Friend Boost: 0%" in the HUD, with a button to
+-- invite friends; Logic/Friends). It raises pen income (decided 2 Dec 2026, over luck or Max Stamina): each of a
+-- player's Roblox friends in the same server adds FRIEND_BOOST_PER_FRIEND to what their pen earns, counting up to
+-- FRIEND_BOOST_MAX_FRIENDS friends (proposed: +10% each, up to +50%). It counts only while they play together, so
+-- offline earnings leave it out.
+Tuning.FRIEND_BOOST_PER_FRIEND = 0.1
+Tuning.FRIEND_BOOST_MAX_FRIENDS = 5
 
 -- Characters
 Tuning.RESPAWN_TIME = 2

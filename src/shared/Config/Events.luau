@@ -64,14 +64,19 @@ Events.TITAN = {
 -- A magma egg is an egg with the Molten mutation: its pet hatches Molten (Config/Economy), the mutation that until now
 -- only came with the shop's packs.
 
--- Meteors fall where players can see them (decided 1 Dec 2026, after the first play test: "i couldnt see any meteors
--- falling or landing on the ground, either i cant see them, or theyre too infrequent"): each one is aimed near a player,
--- picked at random, on the runway ahead of them (or, for a player at the hub, at the start of the runway): at the egg
--- or pet they ride (`atRiders` of the time, when they ride one), at an egg nobody is riding in front of them (`atEggs`),
--- or anywhere on the runway in front of them. With nobody in the game, at eggs nobody is riding.
+-- Meteors land at random on the paths eggs roll along (decided 2 Dec 2026: "have the meteors land randomly on the
+-- paths eggs travel", replacing the meteors aimed at riders and near players of 1 Dec): each one on the path of an egg
+-- picked at random, about where that egg will have got to when it lands (give or take `pathScatter` studs along its
+-- path), so most hit it and some land just in front of it or behind it. Still where players can see them (decided 1
+-- Dec 2026, after the first play test: "i couldnt see any meteors falling or landing on the ground, either i cant see
+-- them, or theyre too infrequent"): most of the time the egg is one rolling in front of a player picked at random
+-- (from the start of the runway, for a player at the hub); the rest of the time (`anywhere`), or with nobody in the
+-- game or no egg in front of them, it is any egg on the runway (decided 2 Dec 2026, the owner choosing "middle option"
+-- of near players, anywhere, or both: so the rain falls all down the runway and magma eggs turn up in other zones too,
+-- while players still see plenty).
 Events.MAGMA = {
-	-- On average each player has a meteor fall near them once every this many seconds (each gap between half and one
-	-- and a half times this; proposed: about 150 near each player in an event).
+	-- On average a meteor falls for each player once every this many seconds (each gap between half and one and a half
+	-- times this; proposed: about 150 for each player in an event, three in four of them in front of them).
 	meteorEvery = 2,
 	-- The shortest gap between two meteors anywhere, however many players there are.
 	shortestGap = 0.25,
@@ -82,21 +87,19 @@ Events.MAGMA = {
 	fallTime = 2.2,
 	-- How far from where it lands a meteor hits, in studs (proposed).
 	radius = 9,
-	-- The chance that a meteor turns an egg nobody is riding into a magma egg (proposed).
-	moltenChance = 0.3,
-	-- The share of a player's meteors aimed at the egg or pet they ride, and at an egg nobody is riding in front of them
-	-- (proposed); the rest land anywhere on the runway in front of them.
-	atRiders = 0.25,
-	atEggs = 0.45,
+	-- The chance that a meteor turns an egg nobody is riding that it hits into a magma egg (decided 2 Dec 2026: "lower
+	-- the chance to 40%", after first asking for 50%; it was 30% before that).
+	moltenChance = 0.4,
+	-- The share of meteors aimed at any egg on the runway rather than one in front of a player (decided 2 Dec 2026: 3 in
+	-- 4 near players, 1 in 4 anywhere).
+	anywhere = 0.25,
 	-- In front of a player: from `nearest` to `farthest` studs down the runway from them (so they can see it land).
 	nearest = 30,
 	farthest = 320,
-	-- How far off its mark a meteor can land, in studs: aimed at a rider, or at an egg (proposed).
-	riderScatter = 10,
-	eggScatter = 2,
-	-- A meteor aimed at someone on a pet lands this share of the way along where their pet would carry them in the
-	-- warning time (they usually run on down the runway).
-	petLead = 0.5,
+	-- How far from where its egg will be a meteor can land, in studs: along the egg's path, and across it (proposed).
+	-- An egg is hit when the meteor lands within `radius` of its shell, so with these most are.
+	pathScatter = 16,
+	laneScatter = 2,
 }
 
 return Events

@@ -71,7 +71,7 @@ local COUNTER_TOP = FLOOR + 5.2
 
 local Stations = {}
 
-local Y = Runway.BASE_Y
+local Y = Runway.HUB_Y
 
 -- A frame on the hub's ground at (x, z) whose front (-Z) faces `facing`.
 local function groundFrame(x: number, z: number, facing: HubLayout.Point): CFrame

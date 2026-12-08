@@ -39,7 +39,7 @@ type Tracked = {
 }
 
 -- Folders in Workspace whose pets are animated, however deep in them a pet is.
-local WATCHED_FOLDERS = { "PenPets", "Mounts", "AdminPets", "Showroom" }
+local WATCHED_FOLDERS = { "PenPets", "Mounts", "AdminPets", "Showroom", "HatchShow" }
 -- Pets further than this from the camera (in studs) stand still.
 local ANIMATE_DISTANCE = 250
 -- Working out a pet's design takes a while, so a frame works out at most this many (arriving at the showroom

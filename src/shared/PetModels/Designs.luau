@@ -8,8 +8,9 @@
 -- Every pet in the game is drawn in the chunky style of the big glowing showpieces of other Roblox games: chunky
 -- blocks turned to follow curves rather than voxels, with segmented necks and tails, belly plates, glowing fins,
 -- bands and trims (the toolkit is PetModels/Segmented, what the creatures share is in PetModels/Common). One file a
--- zone beside this one (Forest, Desert, Snow, Jungle, Ocean, Volcano and Prehistoric .luau), and the Golem Egg's own
--- golems in Golems.luau, merged in below.
+-- zone beside this one (Forest, Desert, Snow, Jungle, Ocean, Volcano and Prehistoric .luau), the Golem Egg's own
+-- golems in Golems.luau, and pets won as prizes (the Lucky Wheel's Obsidian Drake, and the shelved Jackpot Jackalope) in
+-- Prizes.luau, merged in below.
 
 local Kit = require(script.Parent.Kit)
 
@@ -25,6 +26,7 @@ for _, zone in
 		require(script.Parent.Volcano),
 		require(script.Parent.Prehistoric),
 		require(script.Parent.Golems),
+		require(script.Parent.Prizes),
 	} :: { { [string]: Kit.Design } }
 do
 	for kind, design in zone do

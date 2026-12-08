@@ -12,7 +12,7 @@ local EVENTS = {
 	"EggSpawned", -- (egg, announce): with announce, show the message for a Secret or rarer egg
 	"EggRemoved", -- (eggId, reason, byUserId?): Faded, Cracked, Claimed, Closure, Fell (over the edge)
 	"EggMounted", -- (eggId, userId, time)
-	"EggLeft", -- (eggId, time, lateral, cracking): rider gone; if cracking, the egg bounces once then cracks
+	"EggLeft", -- (eggId, time, lateral, cracking, z): rider gone, at z; if cracking, the egg bounces once then cracks
 	"EggClaimed", -- (eggId, userId, rarity, kind): in that player's inventory now; they may still be riding it
 	"EggSlowed", -- (eggId, slow): the egg ran into something and slows down for a moment (Shared/EggMotion)
 	"ObstacleKnocked", -- (originalId, time): someone ran into it; it and its copies shake and go (Shared/Obstacles)
@@ -24,6 +24,9 @@ local EVENTS = {
 	"EventNotice",
 	"MeteorFalling", -- (meteor { id, lateral, z, landAt, radius }): Magma Rain; show its marker and its fall
 	"EggMutated", -- (eggId, variant): a meteor turned an egg nobody was riding into a magma egg ("Molten")
+	-- (eggId, spawnTime, lateral): a tutorial starter egg sets off (spawnTime now) or goes back to wait where it started
+	-- (spawnTime far ahead), from `lateral`
+	"EggRestarted",
 	-- Server -> one player
 	"RideStarted", -- (eggId, { startTime, startStamina, drain, claimTime, combo })
 	-- (reason, { eggId, zone, rarity, kind }): Dismount, ThrownOff, FellOff (over the edge), Died, Left, Knocked (a
@@ -32,7 +35,7 @@ local EVENTS = {
 	"StaminaChanged", -- (value, time, rate, max): see StaminaMath
 	"ObstacleHit", -- (obstacleId, tier): the rider's egg hit an obstacle (Shared/Obstacles)
 	"PetHit", -- (obstacleId, tier): the player's pet ran into an obstacle; their device slows it for a moment
-	"EdgeHit", -- (lateral): the rider's egg bounced off the side of the runway, back to `lateral`
+	"EdgeHit", -- (lateral, z, heading): the rider's egg bounced off the side of the runway, back to `lateral`, turned
 	"InventoryChanged", -- ({ eggs, hatching, pets, penLevel, ... }): see Logic/Hatchery's state()
 	"PetHatched", -- (pet): one of the player's eggs has hatched
 	"DollarsChanged", -- (dollars, incomePerSecond)
@@ -53,6 +56,12 @@ local EVENTS = {
 	"Revived", -- (revivesLeft): a revive was used; the player's device puts them back in the air above an egg
 	"OfflineEarnings", -- ({ amount, away } or nil): show the Welcome Back popup (Logic/Offline); nil: close it, paid
 	"GolemEggsOpened", -- (pets): the Golem Eggs the player bought have opened into these golems (Logic/GolemEggs)
+	-- (step, info): the tutorial step the player is on (Config/Tutorial.STEPS, or "Done"), and what the client needs for
+	-- it: { plot, eggId?, penLevel?, x?, z?, readyAt?, pet?, variant? } (TutorialService)
+	"TutorialStep",
+	-- (state): the daily rewards, playtime gifts, Lucky Wheel and personal boosts, as Logic/Rewards.state gives them
+	-- (RewardService): on joining and whenever they change
+	"RewardsChanged",
 	-- Player -> server
 	"RequestMount", -- (eggId)
 	"RequestDismount", -- ()
@@ -73,12 +82,14 @@ local EVENTS = {
 	"DeclineRevive", -- (): no thanks; go back to the hub
 	"ClaimOffline", -- (): take the offline earnings at x1 ("Claim!" on the Welcome Back popup, or closing it)
 	"OpenEgg", -- (eggUid): open a ready egg in the player's pen (the Growing Eggs panel's Open button)
+	"SkipTutorial", -- (): the Skip button on the tutorial
+	"GoToPlot", -- (): the HUD's Plot button: take the player to their own plot (TeleportService)
 }
 
 -- Frequent messages where a lost one does not matter, because a newer one follows.
 local UNRELIABLE_EVENTS = {
-	"RideLateral", -- player -> server (x): where the rider has steered their egg
-	"EggLateral", -- server -> everyone (eggId, x)
+	"RideLateral", -- player -> server (x, z, heading, at): where the rider has their egg, which way it faces, when
+	"EggLateral", -- server -> everyone (eggId, x, z, heading, time): where a ridden egg is, which way it faces
 }
 
 local FUNCTIONS = {
@@ -95,6 +106,12 @@ local FUNCTIONS = {
 	"GetIndex", -- player -> server: () -> { discovered, claimed }: the Index's state (Shared/Collection)
 	"ClaimIndex", -- player -> server: (key or "All") -> (ok, { dollars, stamina, count }, state): an Index reward
 	"EquipSaddle", -- player -> server: (saddleId or "") -> (ok, state): ride with a zone saddle won (Config/Saddles)
+	-- The reward systems (Config/Rewards, RewardService). Each answers with the new state (Logic/Rewards.state).
+	"GetRewards", -- player -> server: () -> state
+	"ClaimDaily", -- player -> server: () -> (ok, day of the loop or reason, state)
+	"ClaimGift", -- player -> server: (giftIndex) -> (ok, giftIndex or reason, state)
+	"SpinWheel", -- player -> server: () -> (ok, slice or reason, state, magma): the server picks the slice; the device spins
+	-- to it (magma: the drake's egg it gave is a magma egg)
 }
 
 local Net = {}

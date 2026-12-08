@@ -15,6 +15,7 @@ local Weight = Load.shared("Weight")
 
 local Panels = require(script.Parent.Parent.Ui.Panels)
 local UiState = require(script.Parent.Parent.Ui.UiState)
+local HatchAnimationController = require(script.Parent.HatchAnimationController)
 
 local peek = UiState.Fusion.peek
 
@@ -65,11 +66,17 @@ local function onHatched(pet)
 	end
 	local variant = if pet.variant and pet.variant ~= "Normal" then `{pet.variant} ` else ""
 	local weight = if typeof(pet.kg) == "number" then `, {Weight.format(pet.kg)}` else ""
-	UiState.showToast(
-		`Your {Panels.fullPetName(pet.kind, pet.variant)} hatched! ({variant}{pet.rarity}{weight})`,
-		Panels.rarityColor(pet.rarity),
-		4
-	)
+	local function toast()
+		UiState.showToast(
+			`Your {Panels.fullPetName(pet.kind, pet.variant)} hatched! ({variant}{pet.rarity}{weight})`,
+			Panels.rarityColor(pet.rarity),
+			4
+		)
+	end
+	-- While the egg hatches in the pen, the message waits for the pet to spring out (HatchAnimationController).
+	if HatchAnimationController.revealIn(toast) <= 0 then
+		toast()
+	end
 	if peek(UiState.panel) ~= "Pets" then
 		UiState.newPets:set(peek(UiState.newPets) + 1)
 	end

@@ -11,7 +11,9 @@ return function(harness)
 	local NumberFormat = harness.load("src/shared/NumberFormat")
 	local Plots = harness.load("src/shared/Plots")
 	local Runway = harness.load("src/shared/Runway")
+	local Rarities = harness.load("src/shared/Config/Rarities")
 	local Tuning = harness.load("src/shared/Config/Tuning")
+	local Zones = harness.load("src/shared/Config/Zones")
 
 	local function newData()
 		return { Eggs = {}, Hatching = {}, Pets = {}, PenLevel = 1, Dollars = 0, Mount = "" }
@@ -123,15 +125,76 @@ return function(harness)
 	end)
 
 	describe("HatchMath", function()
-		it("hatches on each rarity's timer", function()
-			expect.equal(HatchMath.hatchTime("Common"), 30)
-			expect.equal(HatchMath.hatchTime("Eternal"), 6 * 60 * 60)
-			expect.near(HatchMath.progress(OPEN, 0, "Common", OPEN + 15), 0.5)
-			expect.near(HatchMath.timeLeft(OPEN, 0, "Common", OPEN + 15), 15)
-			expect.equal(HatchMath.progress(OPEN, 0, "Common", OPEN + 60), 1)
-			expect.equal(HatchMath.timeLeft(OPEN, 0, "Common", OPEN + 60), 0)
+		it("hatches on its timer", function()
+			-- A typical Desert Common egg takes 20 seconds.
+			local nest = { placedAt = OPEN, bonus = 0, zone = 2, rarity = "Common", kg = 50_000 }
+			expect.equal(HatchMath.hatchTime(2, "Common", 50_000), 20)
+			expect.near(HatchMath.progress(nest, OPEN + 10), 0.5)
+			expect.near(HatchMath.timeLeft(nest, OPEN + 10), 10)
+			expect.equal(HatchMath.progress(nest, OPEN + 60), 1)
+			expect.equal(HatchMath.timeLeft(nest, OPEN + 60), 0)
 			-- Banked bonus counts as time already spent.
-			expect.near(HatchMath.timeLeft(OPEN, 20, "Common", OPEN + 5), 5)
+			nest.bonus = 10
+			expect.near(HatchMath.timeLeft(nest, OPEN + 5), 5)
+		end)
+
+		it("grows each rarity in the owner's range, longer zone by zone (decided 4 Dec 2026)", function()
+			local minute, hour = 60, 60 * 60
+			-- Typical weight, first and last zone with each rarity: Common 10-20 s, Uncommon up to a minute, Rare 1-2
+			-- minutes, Epic 3-6, Legendary 7-15, Mythic 15-30, Secret 30 minutes to 2 hours, Eternal 2-6 hours.
+			local ranges = {
+				Common = { 1, 10, 2, 20 },
+				Uncommon = { 1, 30, 4, minute },
+				Rare = { 1, minute, 6, 2 * minute },
+				Epic = { 1, 3 * minute, 7, 6 * minute },
+				Legendary = { 1, 7 * minute, 7, 15 * minute },
+				Mythic = { 1, 15 * minute, 7, 30 * minute },
+				Secret = { 3, 30 * minute, 7, 2 * hour },
+				Eternal = { 4, 2 * hour, 7, 6 * hour },
+			}
+			for rarity, range in ranges do
+				expect.equal(HatchMath.hatchTime(range[1], rarity, 50_000), range[2], `{rarity} in zone {range[1]}`)
+				expect.equal(HatchMath.hatchTime(range[3], rarity, 50_000), range[4], `{rarity} in zone {range[3]}`)
+			end
+			-- Divine has no runway egg yet: 8 hours.
+			expect.equal(HatchMath.hatchTime(nil, "Divine", 50_000), 8 * hour)
+			-- Every zone's eggs stay inside their rarity's range, and take longer zone by zone.
+			for _, rarity in Rarities.Order do
+				local range = Rarities.Info[rarity].hatchTime
+				local last = 0
+				for _, zone in Zones.List do
+					local has = false
+					for _, egg in zone.eggs do
+						has = has or egg.rarity == rarity
+					end
+					if has then
+						local time = HatchMath.hatchTime(zone.id, rarity, 50_000)
+						expect.truthy(time >= range.from and time <= range.to, `{rarity} in {zone.name}: {time}`)
+						expect.truthy(time > last, `{rarity} in {zone.name} longer than the zone before`)
+						last = time
+					end
+				end
+			end
+			-- An egg saved with no weight counts as typical.
+			expect.equal(HatchMath.hatchTime(7, "Secret", nil), 2 * hour)
+		end)
+
+		it("grows lighter eggs quicker and heavier ones slower", function()
+			local hour = 60 * 60
+			-- A typical T-Rex egg (the Prehistoric Secret) takes 2 hours; the heaviest runway one (just under 50M kg)
+			-- about 4.3 times that, and the heaviest Titanic one (99M kg) 7 times (decided 4 Dec 2026).
+			expect.equal(HatchMath.hatchTime(7, "Secret", 50_000), 2 * hour)
+			expect.near(HatchMath.hatchTime(7, "Secret", 49_999_999), 4.3 * 2 * hour, 1)
+			expect.equal(HatchMath.hatchTime(7, "Secret", 99_000_000), 14 * hour)
+			expect.equal(HatchMath.hatchTime(7, "Secret", 100), 1 * hour)
+			local last = 0
+			for _, kg in { 100, 500, 1_000, 10_000, 50_000, 200_000, 1_000_000, 10_000_000, 49_999_999, 99_000_000 } do
+				local time = HatchMath.hatchTime(7, "Secret", kg)
+				expect.truthy(time > last, `{kg} kg takes longer than lighter`)
+				last = time
+			end
+			-- Never under a second.
+			expect.truthy(HatchMath.hatchTime(1, "Common", 100) >= 1)
 		end)
 
 		it("hatches 30 times as fast while the runway is closed", function()
@@ -396,6 +459,46 @@ return function(harness)
 			end
 		end)
 
+		it("makes a save's Clock Tower and Orrery Titans Clockwork Titans, since they were deleted", function()
+			-- In the Titan Egg for a day, then deleted at the owner's request (3 Dec 2026).
+			local function titan(uid: string, kind: string, variant: string)
+				return {
+					uid = uid,
+					kind = kind,
+					egg = "GolemEgg",
+					zone = 7,
+					rarity = "Eternal",
+					variant = variant,
+					kg = 4000,
+					inPen = true,
+				}
+			end
+			local data = {
+				Eggs = {},
+				Hatching = {},
+				Pets = {
+					titan("t", "ClockTowerTitan", "Molten"),
+					titan("o", "OrreryTitan", "Normal"),
+					titan("c", "ClockworkGolem", "Normal"),
+				},
+				Discovered = { ["ClockTowerTitan/Molten"] = true, ["OrreryTitan/Normal"] = true },
+			}
+			for _ = 1, 2 do
+				Hatchery.migrate(data, 3)
+				for _, item in data.Pets do
+					expect.equal(item.kind, "ClockworkGolem", item.uid)
+					expect.equal(item.egg, "GolemEgg", item.uid)
+					expect.equal(item.rarity, "Eternal", item.uid)
+				end
+				expect.equal(data.Pets[1].variant, "Molten", "keeps its mutation")
+				expect.equal(data.Pets[1].kg, 4000, "and its weight")
+				expect.equal(data.Discovered["ClockTowerTitan/Molten"], nil)
+				expect.equal(data.Discovered["OrreryTitan/Normal"], nil)
+				expect.truthy(data.Discovered["ClockworkGolem/Molten"] and data.Discovered["ClockworkGolem/Normal"])
+				expect.equal(Hatchery.discoveredCount(data), 2)
+			end
+		end)
+
 		it("swaps a save's unhatched golem, Cinder Boar and Treant eggs for the eggs that took their places", function()
 			local data = {
 				Eggs = {
@@ -509,16 +612,16 @@ return function(harness)
 			local data = newData()
 			addEgg(data, "a", 1, "Common", "Leafy")
 			local entry = Hatchery.place(data, "a", 20, 0, OPEN)
-			expect.equal(#Hatchery.ready(data, OPEN + 29), 0)
-			local ready = Hatchery.ready(data, OPEN + 30)
+			expect.equal(#Hatchery.ready(data, OPEN + 9), 0)
+			local ready = Hatchery.ready(data, OPEN + 10)
 			expect.equal(#ready, 1)
-			local hatched = Hatchery.hatch(data, ready[1], OPEN + 30, "pet-1", 0.5)
+			local hatched = Hatchery.hatch(data, ready[1], OPEN + 10, "pet-1", 0.5)
 			expect.equal(hatched.kind, "Squirrel")
 			expect.equal(hatched.egg, "Leafy")
 			expect.equal(hatched.variant, "Normal")
 			expect.equal(hatched.inPen, true, "straight into the pen")
 			expect.equal(#data.Hatching, 0)
-			expect.falsy(Hatchery.hatch(data, entry, OPEN + 31, "again", 0.5), "an egg hatches once")
+			expect.falsy(Hatchery.hatch(data, entry, OPEN + 11, "again", 0.5), "an egg hatches once")
 
 			for _, case in { { 0.005, "Rainbow" }, { 0.03, "Diamond" }, { 0.1, "Gold" }, { 0.2, "Normal" } } do
 				addEgg(data, "v" .. case[2], 1, "Common", "Leafy")
@@ -529,7 +632,7 @@ return function(harness)
 
 		it("hatches while the player is away: the timer is just timestamps", function()
 			local data = newData()
-			addEgg(data, "a", 6, "Eternal", "LunarDragon")
+			addEgg(data, "a", 7, "Eternal", "LunarDragon")
 			Hatchery.place(data, "a", 20, 0, OPEN)
 			expect.equal(#Hatchery.ready(data, OPEN + 5 * 3600), 0)
 			expect.equal(#Hatchery.ready(data, OPEN + 6 * 3600), 1)
@@ -539,7 +642,7 @@ return function(harness)
 			local data = newData()
 			addEgg(data, "a", 1, "Common", "Leafy")
 			Hatchery.place(data, "a", 20, 0, OPEN)
-			local opened, reason = Hatchery.open(data, "a", OPEN + 29, "pet-1", 0.5)
+			local opened, reason = Hatchery.open(data, "a", OPEN + 9, "pet-1", 0.5)
 			expect.falsy(opened)
 			expect.equal(reason, "NotReady")
 			expect.equal(select(2, Hatchery.open(data, "nope", OPEN + 30, "pet-1", 0.5)), "NoEgg")
@@ -575,18 +678,18 @@ return function(harness)
 			addEgg(data, "b", 1, "Epic", "Bear")
 			Hatchery.place(data, "a", 20, 0, OPEN)
 			Hatchery.place(data, "b", 40, 0, OPEN)
-			expect.near(Hatchery.growthLeft(data, OPEN + 10), 20 + 15 * 60 - 10, 1e-6)
-			expect.near(Hatchery.growthLeft(data, OPEN + 10, "b"), 15 * 60 - 10, 1e-6)
+			expect.near(Hatchery.growthLeft(data, OPEN + 5), 10 + 3 * 60 - 10, 1e-6)
+			expect.near(Hatchery.growthLeft(data, OPEN + 5, "b"), 3 * 60 - 5, 1e-6)
 
 			-- Skip on one egg.
-			expect.equal(Hatchery.finishGrowing(data, OPEN + 10, "b"), 1)
-			expect.equal(Hatchery.growthLeft(data, OPEN + 10, "b"), 0)
-			expect.truthy(Hatchery.open(data, "b", OPEN + 10, "pet-b", 0.5), "ready to open")
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 5, "b"), 1)
+			expect.equal(Hatchery.growthLeft(data, OPEN + 5, "b"), 0)
+			expect.truthy(Hatchery.open(data, "b", OPEN + 5, "pet-b", 0.5), "ready to open")
 			-- Grow All: every growing egg.
-			expect.equal(Hatchery.finishGrowing(data, OPEN + 10), 1)
-			expect.equal(Hatchery.growthLeft(data, OPEN + 10), 0)
-			expect.equal(Hatchery.finishGrowing(data, OPEN + 10), 0, "nothing left to finish")
-			expect.truthy(Hatchery.open(data, "a", OPEN + 10, "pet-a", 0.5))
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 5), 1)
+			expect.equal(Hatchery.growthLeft(data, OPEN + 5), 0)
+			expect.equal(Hatchery.finishGrowing(data, OPEN + 5), 0, "nothing left to finish")
+			expect.truthy(Hatchery.open(data, "a", OPEN + 5, "pet-a", 0.5))
 		end)
 
 		it("banks each closure's boost on every hatching egg", function()

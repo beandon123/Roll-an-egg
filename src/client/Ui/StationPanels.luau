@@ -10,6 +10,7 @@ local EggSpec = Load.shared("EggSpec")
 local PetTraits = Load.shared("Config", "PetTraits")
 local PetWorth = Load.shared("PetWorth")
 local Rarities = Load.shared("Config", "Rarities")
+local Rewards = Load.shared("Config", "Rewards")
 local Trails = Load.shared("Config", "Trails")
 local Weight = Load.shared("Weight")
 
@@ -238,7 +239,8 @@ local ARROW_BLUE = Color3.fromRGB(96, 178, 255)
 -- Each pet and egg's card data, kept while it is unchanged so its card (and 3D picture) is not built again.
 local sellCache: { [string]: any } = {}
 
--- Everything the player can sell, by uid: their pets out of the pen (not the one they ride), and their eggs.
+-- Everything the player can sell, by uid: their pets out of the pen (not the one they ride), and their eggs (but the
+-- Obsidian Drake's, from the Lucky Wheel, which the Sell stall does not buy: Logic/Stalls.eggValue).
 local function sellItems(pets: { any }, eggs: { any }, mount: string): { [string]: any }
 	local items = {}
 	for _, pet in pets do
@@ -265,6 +267,9 @@ local function sellItems(pets: { any }, eggs: { any }, mount: string): { [string
 		end
 	end
 	for _, egg in eggs do
+		if egg.kind == Rewards.WHEEL_PET.egg then
+			continue
+		end
 		local sig = `egg|{egg.kind}|{egg.kg}|{egg.rarity}|{egg.zone}`
 		local item = sellCache[egg.uid]
 		if item == nil or item.sig ~= sig then

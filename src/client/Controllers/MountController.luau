@@ -282,7 +282,7 @@ local function bucked(kind: string, by: string?)
 	local about = PetModels.describe(kind)
 	local pet = if about then about.name else "pet"
 	local text = if by == "Titan"
-		then `The Titan Egg knocked you off your {pet}!`
+		then `The Titanic Egg knocked you off your {pet}!`
 		elseif by == "Meteor" then `A meteor knocked you off your {pet}!`
 		else `{if about then "Your " .. about.name else "Your pet"} bucked you off! Out of stamina.`
 	UiState.showToast(text, BUCKED_COLOR, 3)

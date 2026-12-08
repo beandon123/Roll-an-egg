@@ -84,7 +84,7 @@ end
 
 -- How long an egg has left to grow at `now` (0 once it is ready).
 local function timeLeft(entry, now: number): number
-	return HatchMath.timeLeft(entry.placedAt, entry.bonus or 0, entry.rarity, now)
+	return HatchMath.timeLeft(entry, now)
 end
 
 -- Where each egg's row goes: ready eggs first (the longest waiting first), then the growing ones, the closest to
@@ -310,10 +310,7 @@ local function eggRow(scope, uid: string, shown, places)
 						Name = "Fill",
 						Size = scope:Computed(function(use)
 							local entry = use(current)
-							return UDim2.fromScale(
-								HatchMath.progress(entry.placedAt, entry.bonus or 0, entry.rarity, use(UiState.clock)),
-								1
-							)
+							return UDim2.fromScale(HatchMath.progress(entry, use(UiState.clock)), 1)
 						end),
 						BackgroundColor3 = WHITE,
 						BorderSizePixel = 0,

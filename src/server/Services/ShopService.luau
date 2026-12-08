@@ -21,6 +21,7 @@ local Net = require(Shared.Net)
 local NumberFormat = require(Shared.NumberFormat)
 local PetModels = require(Shared.PetModels)
 local GolemEgg = require(Shared.Config.GolemEgg)
+local Rewards = require(Shared.Config.Rewards)
 local Shop = require(Shared.Config.Shop)
 local Trails = require(Shared.Config.Trails)
 
@@ -34,6 +35,7 @@ local OfflineService = require(script.Parent.OfflineService)
 local RunwayService = require(script.Parent.RunwayService)
 local StationService = require(script.Parent.StationService)
 local TrainingService = require(script.Parent.TrainingService)
+local WalkSpeedService = require(script.Parent.WalkSpeedService)
 
 -- How many granted purchase IDs each player's data remembers.
 local PURCHASE_ID_MEMORY = 100
@@ -48,6 +50,8 @@ local rng = Random.new()
 -- The game pass that doubles what a player's pen earns, and by how much.
 local DOUBLE_DOLLARS = "DoubleDollars"
 local DOUBLE_DOLLARS_MULTIPLIER = 2
+-- The game pass that makes a player walk twice as fast (WalkSpeedService, Logic/WalkSpeed).
+local DOUBLE_SPEED = "DoubleSpeed"
 
 local ShopService = {}
 
@@ -60,6 +64,15 @@ local luckBoosts: { LuckBoost.Boost } = {}
 local appliedLuck = 1
 -- Skip Growth: the egg each player last asked to skip (its uid), or false for Grow All, until the purchase arrives.
 local skipTargets: { [Player]: string | false } = {}
+-- The reward systems' Robux products (Config/Rewards: wheel spins, playtime gifts sooner), handled by RewardService,
+-- which registers itself here (it needs this service for server luck, so this one can't need it back).
+export type RewardHandlers = {
+	-- Whether the player may buy this product now, and if not, what to tell them.
+	canBuy: (Player, Rewards.Product) -> (boolean, string?),
+	-- Gives it. Returns the message to show them. Must not yield.
+	grant: (Player, Rewards.Product) -> string,
+}
+local rewardHandlers: RewardHandlers? = nil
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -130,12 +143,16 @@ local function applyLuck()
 	end
 end
 
-local function addLuck(multiplier: number, duration: number, buyer: Player?)
+-- `source` names where it came from, for the message ("daily reward": "Sam's daily reward boosted everyone's luck").
+local function addLuck(multiplier: number, duration: number, buyer: Player?, source: string?)
 	LuckBoost.add(luckBoosts, multiplier, duration, now())
 	applyLuck()
 	Net.LuckChanged:FireAllClients(luckBoosts)
 	local minutes = math.floor(duration / 60 + 0.5)
 	local who = if buyer then buyer.DisplayName else "Someone"
+	if source then
+		who = `{who}'s {source}`
+	end
 	Net.Announce:FireAllClients(`{who} boosted everyone's luck x{multiplier} for {minutes} minutes!`, LUCK_COLOR)
 end
 
@@ -239,6 +256,12 @@ local function grant(player: Player, reward: Shop.Grant): string
 			return "Your egg is ready to open!"
 		end
 		return if count > 1 then `{count} eggs are ready to open!` else "Your eggs are ready to open!"
+	elseif reward.kind == "Rewards" then
+		local product = Rewards.ProductsById[reward.product]
+		if product == nil or rewardHandlers == nil then
+			error(`unknown reward product {reward.product}`)
+		end
+		return rewardHandlers.grant(player, product)
 	end
 	error(`unknown grant {reward.kind}`)
 end
@@ -251,6 +274,8 @@ local function grantPass(player: Player, passId: string)
 	owned[passId] = true
 	if passId == DOUBLE_DOLLARS then
 		InventoryService.SetIncomeMultiplier(player, DOUBLE_DOLLARS_MULTIPLIER)
+	elseif passId == DOUBLE_SPEED then
+		WalkSpeedService.SetSpeedPass(player, true)
 	end
 	pushState(player)
 end
@@ -384,11 +409,27 @@ local function onRequestPurchase(player: Player, itemId: unknown)
 			sendResult(player, itemId, false, "Eggs with random pets can't be bought where you live.")
 			return
 		elseif room < bundle.count then
-			local what = if bundle.count == 1 then "a golem" else `{bundle.count} golems`
+			local what = if bundle.count == 1 then `a {GolemEgg.PET_WORD}` else `{bundle.count} {GolemEgg.PETS_WORD}`
 			sendResult(player, itemId, false, `You have too many pets! Sell some to make room for {what}.`)
 			return
 		end
 		productId, reward = bundle.productId, { kind = "GolemEggs", count = bundle.count }
+	elseif Rewards.ProductsById[itemId] then
+		-- Lucky Wheel spins (random prizes, so refused where Roblox forbids buying random items) or playtime gifts.
+		local product = Rewards.ProductsById[itemId]
+		if product.spins and paidRandomItemsRestricted(player) then
+			sendResult(player, itemId, false, "Wheel spins can't be bought where you live.")
+			return
+		end
+		if rewardHandlers == nil then
+			return
+		end
+		local ok, message = rewardHandlers.canBuy(player, product)
+		if not ok then
+			sendResult(player, itemId, false, message or "You can't buy this now.")
+			return
+		end
+		productId, reward = product.productId, { kind = "Rewards", product = product.id }
 	elseif itemId == Shop.OfflineTriple.id then
 		if not OfflineService.CanTriple(player) then
 			sendResult(player, itemId, false, "There's nothing to claim.")
@@ -505,9 +546,20 @@ function ShopService.RefreshPlayer(player: Player)
 	pushState(player)
 end
 
--- Starts a luck boost without a purchase (the admin panel), announced as coming from `by`.
-function ShopService.AddLuck(multiplier: number, duration: number, by: Player?)
-	addLuck(multiplier, duration, by)
+-- Starts a luck boost without a purchase (the admin panel, a reward), announced as coming from `by` (and its
+-- `source`, such as "daily reward").
+function ShopService.AddLuck(multiplier: number, duration: number, by: Player?, source: string?)
+	addLuck(multiplier, duration, by, source)
+end
+
+-- RewardService's handlers for its Robux products (see RewardHandlers).
+function ShopService.RegisterRewards(handlers: RewardHandlers)
+	rewardHandlers = handlers
+end
+
+-- Whether Roblox's rules forbid this player buying random items where they live (the wheel's spins).
+function ShopService.RandomItemsRestricted(player: Player): boolean
+	return paidRandomItemsRestricted(player)
 end
 
 -- Ends every luck boost running now (the admin panel).

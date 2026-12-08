@@ -8,6 +8,9 @@
 -- for is the one nearest the spot where that curve comes down to the height they would sit on it, measured where the
 -- egg will be by then (eggs roll on while the player falls). It must be within Tuning.JUMP_AIM_RANGE of that spot.
 --
+-- An egg they are already that close to (within the magnet's reach, below) wins over one they would only come down on
+-- later (decided 5 Dec 2026: "make it easier to snap onto eggs"), so passing close by an egg catches them.
+--
 -- The magnet: once the player is within Tuning.JUMP_MAGNET_RANGE of that egg across the ground (and not far above
 -- it), they are drawn onto it. They move with the egg, plus a pull toward its top that closes in quickly but
 -- smoothly, so it reads as being drawn in rather than snapped. Once on top, the usual mount request goes to the
@@ -79,7 +82,14 @@ function JumpAim.miss(jumper: Jumper, egg: Target, lookahead: number): number
 	return JumpAim.footprintGap(landX - eggX, landZ - eggZ, egg.halfLength, egg.radius)
 end
 
--- The egg the jumper is heading for: the one they will come down nearest, if that is within `range` of it.
+-- The magnet's reach (inMagnetRange): how far from an egg's footprint across the ground, and how high above its seat.
+export type Reach = { range: number, height: number }
+
+-- How much nearer than any egg they would only come down on an egg already within the magnet's reach counts.
+local WITHIN_REACH = 1e6
+
+-- The egg the jumper is heading for: the one they will come down nearest, if that is within `range` of it. With
+-- `reach`, an egg they are already within the magnet's reach of wins over that (the nearest such, if there are more).
 -- `currentId` is the egg picked last frame; another only takes over if it is `switchMargin` nearer, so the pick does
 -- not flicker between two eggs side by side.
 function JumpAim.pick(
@@ -88,13 +98,17 @@ function JumpAim.pick(
 	currentId: number?,
 	range: number,
 	switchMargin: number,
-	lookahead: number
+	lookahead: number,
+	reach: Reach?
 ): number?
 	local bestId: number? = nil
 	local bestMiss = math.huge
 	local currentMiss = math.huge
 	for _, egg in eggs do
 		local miss = JumpAim.miss(jumper, egg, lookahead)
+		if reach and JumpAim.inMagnetRange(jumper, egg, reach.range, reach.height) then
+			miss = JumpAim.footprintGap(jumper.x - egg.x, jumper.z - egg.z, egg.halfLength, egg.radius) - WITHIN_REACH
+		end
 		if miss <= range then
 			if miss < bestMiss then
 				bestId, bestMiss = egg.id, miss

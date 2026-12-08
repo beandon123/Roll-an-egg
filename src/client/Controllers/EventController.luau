@@ -3,9 +3,9 @@
 -- (Net.EventNotice) into messages:
 --     a minute before one begins   a line in the shiny announcements: "MAGMA RAIN begins in 60s!"
 --     Magma Rain begins            the big splash: MAGMA RAIN! (meteors are falling ...)
---     the Titan egg lands          the big splash: TITAN EGG! (which egg, how heavy, which zone)
---     someone claims it            the big splash: TITAN EGG WON! (who, and which egg)
---     one ends                     a line: "Magma Rain is over." / "The Titan Egg got away!"
+--     the Titanic egg lands        the big splash: TITANIC EGG! (which egg, how heavy, which zone)
+--     someone claims it            the big splash: TITANIC EGG WON! (who, and which egg)
+--     one ends                     a line: "Magma Rain is over." / "The Titanic Egg got away!"
 -- Ui/EventBanner draws them.
 
 local RunService = game:GetService("RunService")
@@ -23,8 +23,8 @@ local UiState = require(script.Parent.Parent.Ui.UiState)
 
 local EventController = {}
 
--- The Workspace attribute with the zones of the Titan eggs still to be won ("4" or "2,4"), while the Titan Egg event
--- is on (the server's EventService).
+-- The Workspace attribute with the zones of the Titanic eggs still to be won ("4" or "2,4"), while the Titanic Egg
+-- event is on (the server's EventService).
 local TITAN_ZONES_ATTRIBUTE = "TitanZones"
 -- How long the announcement lines stay up, in seconds.
 local LINE_TIME = 6
@@ -34,7 +34,7 @@ local function zoneName(zone: any): string
 	return if info then info.name else "a zone"
 end
 
--- Where the Titan eggs still to be won are, for the timer: "Snow", "Snow, Jungle", or "3 Titans" for more.
+-- Where the Titanic eggs still to be won are, for the timer: "Snow", "Snow, Jungle", or "3 eggs" for more.
 local function titanPlaces(value: any): string
 	local names = {}
 	if typeof(value) == "string" then
@@ -43,7 +43,7 @@ local function titanPlaces(value: any): string
 		end
 	end
 	if #names > 2 then
-		return `{#names} Titans`
+		return `{#names} eggs`
 	end
 	return table.concat(names, ", ")
 end
@@ -54,10 +54,10 @@ local function eggTitle(info: { [string]: any }): string
 	local name = if about then about.name else "Egg"
 	local rarity = if typeof(info.rarity) == "string" then info.rarity .. " " else ""
 	local weight = if typeof(info.kg) == "number" then ` ({Weight.format(info.kg)})` else ""
-	return `Titan {rarity}{name}{weight}`
+	return `Titanic {rarity}{name}{weight}`
 end
 
--- What the server says about an event: it is coming ("Soon"), has begun ("Started"), its Titan egg has landed
+-- What the server says about an event: it is coming ("Soon"), has begun ("Started"), its Titanic egg has landed
 -- ("Landed") or been won ("Claimed"), or it is over ("Ended").
 function EventController.OnNotice(event: any, stage: any, info: any)
 	if typeof(event) ~= "string" or typeof(stage) ~= "string" then
@@ -66,18 +66,20 @@ function EventController.OnNotice(event: any, stage: any, info: any)
 	local details: { [string]: any } = if typeof(info) == "table" then info else {}
 	if stage == "Soon" then
 		local seconds = if typeof(details.seconds) == "number" then math.ceil(details.seconds) else 60
-		local text = if event == "Titan" then `A TITAN EGG lands in {seconds}s!` else `MAGMA RAIN begins in {seconds}s!`
+		local text = if event == "Titan"
+			then `A TITANIC EGG lands in {seconds}s!`
+			else `MAGMA RAIN begins in {seconds}s!`
 		UiState.showAnnouncement(text, LINE_TIME)
 	elseif stage == "Started" and event == "MagmaRain" then
 		EventBanner.showSplash("MagmaRain", "MAGMA RAIN!", "Meteors are falling! Eggs they hit may turn to Magma!")
 	elseif stage == "Landed" and event == "Titan" then
-		EventBanner.showSplash("Titan", "TITAN EGG!", `A {eggTitle(details)} landed in the {zoneName(details.zone)}!`)
+		EventBanner.showSplash("Titan", "TITANIC EGG!", `A {eggTitle(details)} landed in the {zoneName(details.zone)}!`)
 	elseif stage == "Claimed" and event == "Titan" then
 		local winner = if typeof(details.winner) == "string" then details.winner else "Someone"
-		EventBanner.showSplash("Titan", "TITAN EGG WON!", `{winner} claimed the {eggTitle(details)}!`)
+		EventBanner.showSplash("Titan", "TITANIC EGG WON!", `{winner} claimed the {eggTitle(details)}!`)
 	elseif stage == "Ended" then
 		UiState.showAnnouncement(
-			if event == "Titan" then "The Titan Egg got away!" else "Magma Rain is over.",
+			if event == "Titan" then "The Titanic Egg got away!" else "Magma Rain is over.",
 			LINE_TIME
 		)
 	end

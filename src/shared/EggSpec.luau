@@ -17,6 +17,7 @@ local Rarities = require(Config.Rarities)
 local Runway = require(script.Parent.Runway)
 local StaminaMath = require(script.Parent.StaminaMath)
 local Tuning = require(Config.Tuning)
+local Tutorial = require(Config.Tutorial)
 local Weight = require(script.Parent.Weight)
 local Zones = require(Config.Zones)
 
@@ -193,6 +194,14 @@ function EggSpec.get(zoneId: number, rarity: string, kg: number?): Spec?
 		cache[key] = spec
 	end
 	return spec
+end
+
+-- The tutorial's starter egg (Config/Tutorial) of `spec`: the same egg, rolling at Tutorial.STARTER_SPEED. The server
+-- and every client draw it from this, so they agree where it is.
+function EggSpec.forStarter(spec: Spec): Spec
+	local starter = table.clone(spec)
+	starter.rollSpeed = Tutorial.STARTER_SPEED
+	return starter
 end
 
 -- Where an egg of this zone that started at `startZ` fades out if nobody is riding it: a quarter of the way into the

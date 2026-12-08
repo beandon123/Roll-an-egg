@@ -55,6 +55,8 @@ local offEggSince: { [Player]: number } = {}
 local titanListener: ((stage: string, info: { [string]: any }) -> ())? = nil
 -- Players who missed their leap and are being offered a revive (Logic/Revives), by UserId.
 local reviveOffers: Revives.Offers = {}
+-- Told when a player claims an egg (TutorialService: the tutorial's catch), with whether it was a starter egg.
+local claimListeners: { (Player, boolean) -> () } = {}
 
 -- While a player rides, their character is held in place on their own device, so the server's copy of it stays
 -- where they got on. Streaming would then load the map around the wrong spot. So every player gets an invisible
@@ -76,7 +78,7 @@ local function createFocus(player: Player)
 	part.CanTouch = false
 	part.Transparency = 1
 	part.Size = Vector3.one
-	part.Position = Vector3.new(0, Runway.BASE_Y, -Runway.HUB_LENGTH / 2)
+	part.Position = Vector3.new(0, Runway.HUB_Y, -Runway.HUB_LENGTH / 2)
 	part.Parent = focusFolder
 	focusParts[player] = part
 	player.ReplicationFocus = part
@@ -180,10 +182,10 @@ local function dispatch(events)
 		elseif kind == "ObstacleKnocked" then
 			Net.ObstacleKnocked:FireAllClients(event.obstacle, event.time)
 		elseif kind == "EdgeHit" then
-			Net.EggLateral:FireAllClients(event.id, event.lateral)
+			Net.EggLateral:FireAllClients(event.id, event.lateral, event.z, event.heading, event.time)
 			local player = playersByUserId[event.rider]
 			if player then
-				Net.EdgeHit:FireClient(player, event.lateral)
+				Net.EdgeHit:FireClient(player, event.lateral, event.z, event.heading)
 			end
 		elseif kind == "EggSlowed" then
 			Net.EggSlowed:FireAllClients(event.id, event.slow)
@@ -192,7 +194,9 @@ local function dispatch(events)
 		elseif kind == "EggMounted" then
 			Net.EggMounted:FireAllClients(event.id, event.rider, event.time)
 		elseif kind == "EggLeft" then
-			Net.EggLeft:FireAllClients(event.id, event.time, event.lateral, event.cracking)
+			Net.EggLeft:FireAllClients(event.id, event.time, event.lateral, event.cracking, event.z)
+		elseif kind == "EggDriven" then
+			Net.EggLateral:FireAllClients(event.id, event.lateral, event.z, event.heading, event.time)
 		elseif kind == "RideStarted" then
 			local player = playersByUserId[event.rider]
 			if player then
@@ -231,6 +235,9 @@ local function dispatch(events)
 			Net.MeteorFalling:FireAllClients(event.meteor)
 		elseif kind == "EggMutated" then
 			Net.EggMutated:FireAllClients(event.id, event.variant)
+		elseif kind == "EggRestarted" then
+			-- A tutorial starter egg set off, or went back to wait where it started.
+			Net.EggRestarted:FireAllClients(event.id, event.spawnTime, event.lateral)
 		elseif kind == "TitanLanded" then
 			if titanListener then
 				titanListener("Landed", event)
@@ -259,7 +266,20 @@ local function dispatch(events)
 			-- Into the inventory now; the rider keeps rolling on the egg until they get off.
 			local player = playersByUserId[event.rider]
 			if player then
-				InventoryService.AddEgg(player, event.zone, event.rarity, event.kind, nil, event.kg, event.variant)
+				-- (A tutorial starter egg grows fast and hatches Normal: Logic/Hatchery.)
+				InventoryService.AddEgg(
+					player,
+					event.zone,
+					event.rarity,
+					event.kind,
+					nil,
+					event.kg,
+					event.variant,
+					event.starter
+				)
+				for _, listener in claimListeners do
+					task.spawn(listener, player, event.starter)
+				end
 			end
 			Net.EggClaimed:FireAllClients(event.id, event.rider, event.rarity, event.kind)
 		end
@@ -384,7 +404,10 @@ local function onReportEdge(player: Player)
 	sim:reportEdge(player.UserId, now())
 end
 
-local function onRideLateral(player: Player, x: unknown)
+-- The rider's device says where it has their egg: `x` across the runway, and (since 4 Dec 2026, when eggs could be
+-- turned) `z` down it, which way it faces (`heading`) and when it was there (`at`, server time). Everyone else draws it
+-- from there (Shared/EggMotion.driveAt).
+local function onRideLateral(player: Player, x: unknown, z: unknown, heading: unknown, at: unknown)
 	if typeof(x) ~= "number" then
 		return
 	end
@@ -395,9 +418,12 @@ local function onRideLateral(player: Player, x: unknown)
 	end
 	lastLateralAt[player] = time
 
-	local egg = sim:setLateral(player.UserId, x, time)
-	if egg then
-		Net.EggLateral:FireAllClients(egg.id, egg.lateral)
+	local egg = if typeof(z) == "number" and typeof(heading) == "number"
+		then sim:setDrive(player.UserId, z, x, heading, if typeof(at) == "number" then at else nil, time)
+		else sim:setLateral(player.UserId, x, time)
+	local drive = egg and egg.drive
+	if egg and drive then
+		Net.EggLateral:FireAllClients(egg.id, drive.lateral, drive.z, drive.heading, drive.time)
 	end
 end
 
@@ -648,6 +674,45 @@ end
 -- first }) or is won ("Claimed": { zone, rarity, kind, kg, winner }).
 function RunwayService.OnTitan(listener: (stage: string, info: { [string]: any }) -> ())
 	titanListener = listener
+end
+
+-- The tutorial's starter eggs (Config/Tutorial; the rules in Logic/RunwaySim). TutorialService puts one down for each
+-- new player, starts it when they leap, sends it back to wait when they miss it, and takes it away at the end.
+
+-- Puts a starter egg down for `player`, waiting just past the START ZONE. Returns its id.
+function RunwayService.AddStarterEgg(player: Player): number?
+	local egg = sim:addStarterEgg(player.UserId, now())
+	return if egg then egg.id else nil
+end
+
+-- A starter egg's state: whether it is still waiting for its player to leap, and whether someone is riding it. Nil if
+-- it is gone (a closure, or the end of its lap).
+function RunwayService.GetStarterEgg(eggId: number): { waiting: boolean, ridden: boolean }?
+	local egg = sim:getEgg(eggId)
+	if egg == nil or egg.starterFor == nil then
+		return nil
+	end
+	return { waiting = sim:isWaiting(egg, now()), ridden = egg.riderId ~= nil }
+end
+
+-- Its player has leapt: the starter egg sets off.
+function RunwayService.StartStarterEgg(eggId: number): boolean
+	return sim:startStarterEgg(eggId, now())
+end
+
+-- The starter egg, rolling with nobody on it, goes back to wait where it started.
+function RunwayService.ResetStarterEgg(eggId: number): boolean
+	return sim:resetStarterEgg(eggId, now())
+end
+
+-- Takes the starter egg away, unless someone is riding it.
+function RunwayService.RemoveStarterEgg(eggId: number): boolean
+	return sim:removeStarterEgg(eggId)
+end
+
+-- `listener(player, starter)` is told whenever a player claims an egg (`starter`: it was their starter egg).
+function RunwayService.OnClaimed(listener: (Player, boolean) -> ())
+	table.insert(claimListeners, listener)
 end
 
 -- The zone a player's character is standing in (1 when they are at the hub).

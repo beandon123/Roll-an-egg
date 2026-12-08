@@ -146,6 +146,11 @@ function Weight.staminaFactor(kg: number): number
 	return Weight.slide(Config.EGG_STAMINA, kg)
 end
 
+-- How many times its zone and rarity's grow time an egg this heavy takes to grow in the pen.
+function Weight.hatchFactor(kg: number?): number
+	return Weight.slide(Config.HATCH_TIME, kg or Config.TYPICAL_KG)
+end
+
 -- How many times its usual income a pet this heavy earns.
 function Weight.incomeFactor(kg: number): number
 	return Weight.slide(Config.PET_INCOME, kg)

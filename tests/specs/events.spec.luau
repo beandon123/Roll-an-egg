@@ -37,6 +37,9 @@ return function(harness)
 		hitAt = function()
 			return nil
 		end,
+		touching = function()
+			return {}
+		end,
 	}
 
 	-- A sim on a runway without obstacles, with no lineup or mid-cycle eggs, whose random numbers are all `value`
@@ -490,7 +493,10 @@ return function(harness)
 		end)
 
 		it("may turn an egg nobody is riding into a magma egg, which hatches Molten", function()
-			local sim = quietSim(0.1)
+			-- Decided 2 Dec 2026: 40% of the eggs nobody is riding that a meteor hits turn to magma (it was 30%).
+			expect.equal(Events.MAGMA.moltenChance, 0.4)
+			-- random 0.3: it lands a little behind the egg, still on it, and the chance comes up.
+			local sim = quietSim(0.3)
 			local egg = sim:spawnEgg(1, 0, "Common")
 			sim:setMagmaRain(true, 0)
 			local meteor = nextMeteor(sim, 0)
@@ -512,7 +518,8 @@ return function(harness)
 		end)
 
 		it("leaves an egg as it is when the chance does not come up", function()
-			local sim = quietSim(0.5)
+			-- random 0.6: it lands a little in front of the egg, on it, but the chance does not come up.
+			local sim = quietSim(0.6)
 			local egg = sim:spawnEgg(1, 0, "Common")
 			sim:setMagmaRain(true, 0)
 			local meteor = nextMeteor(sim, 0)
@@ -522,7 +529,7 @@ return function(harness)
 		end)
 
 		it("knocks a rider off their egg, which rolls on and does not turn to magma", function()
-			local sim = quietSim(0.1)
+			local sim = quietSim(0.4)
 			local egg = sim:spawnEgg(1, 0, "Common")
 			sim:addRider(ALICE, 1e6, Tuning.BASE_AGILITY, 0)
 			expect.truthy((sim:requestMount(ALICE, egg.id, 0, true)))
@@ -547,9 +554,11 @@ return function(harness)
 			local spot = { lateral = 0, z = 500, reachX = 3, reachZ = 6, speed = 0 }
 			sim:checkPet(ALICE, spot, 0)
 			sim:setWatchers({ { id = ALICE, lateral = 0, z = 500 } })
+			-- An egg rolling in front of them, whose path the meteor lands on.
+			sim:spawnEgg(1, 0, "Common", nil, { z = 540, lateral = 0 })
 			sim:setMagmaRain(true, 0)
 			local meteor = nextMeteor(sim, 0)
-			expect.truthy(meteor, "aimed near them")
+			expect.truthy(meteor, "on the egg's path")
 			-- Where it lands as it lands.
 			local landed = { lateral = meteor.lateral, z = meteor.z, reachX = 3, reachZ = 6, speed = 0 }
 			sim:checkPet(ALICE, landed, meteor.landAt)
@@ -560,37 +569,85 @@ return function(harness)
 			expect.falsy(sim:getRider(ALICE).onPet)
 		end)
 
-		it("falls on the runway in front of each player, even one standing at the hub", function()
-			-- At the hub (behind the start of the runway): in front of them, from the start of the runway.
-			local sim = quietSim(0.9)
+		it("lands on the path of an egg rolling in front of a player, even one standing at the hub", function()
+			-- Decided 2 Dec 2026: "have the meteors land randomly on the paths eggs travel". random 0.5: right where the
+			-- egg will be.
+			local sim = quietSim(0.5)
+			local near = sim:spawnEgg(1, 0, "Common", nil, { z = 100, lateral = 20 })
+			local far = sim:spawnEgg(1, 0, "Common", nil, { z = 640, lateral = -20 })
+			-- At the hub (behind the start of the runway): an egg in front of them, from the start of the runway.
 			sim:setWatchers({ { id = BOB, lateral = 0, z = -120 } })
 			sim:setMagmaRain(true, 0)
-			local meteor = nextMeteor(sim, 0)
-			expect.truthy(meteor, "with no eggs or riders about")
-			expect.truthy(
-				meteor.z >= Events.MAGMA.nearest - 1 and meteor.z <= Events.MAGMA.farthest + 1,
-				`{meteor.z} studs down the runway`
-			)
-			expect.truthy(math.abs(meteor.lateral) <= Runway.halfWidthAt(meteor.z), "on the runway")
-			-- Further down the runway: in front of them there.
-			sim = quietSim(0.9)
-			sim:setWatchers({ { id = BOB, lateral = 0, z = 5000 } })
-			sim:setMagmaRain(true, 0)
-			meteor = nextMeteor(sim, 0)
-			local ahead = Runway.nearestImage(meteor.z, 5000) - 5000
-			expect.truthy(ahead >= Events.MAGMA.nearest - 1 and ahead <= Events.MAGMA.farthest + 1, `{ahead} ahead`)
+			local meteor, t = nextMeteor(sim, 0)
+			expect.truthy(meteor)
+			local x, _, z = sim:eggCenter(near, meteor.landAt)
+			expect.near(meteor.z, z, 1e-6)
+			expect.near(meteor.lateral, Runway.lateralOf(x, z), 1e-6)
+			-- Further down the runway: the egg in front of them there.
+			sim:setWatchers({ { id = BOB, lateral = 0, z = 560 } })
+			meteor = nextMeteor(sim, t + 0.1)
+			expect.truthy(meteor)
+			x, _, z = sim:eggCenter(far, meteor.landAt)
+			expect.near(meteor.z, z, 1e-6)
+			expect.near(meteor.lateral, Runway.lateralOf(x, z), 1e-6)
 		end)
 
-		it("aims at an egg nobody is riding in front of a player", function()
-			-- random 0.5: past the rider share, within the egg share.
-			local sim = quietSim(0.5)
-			local egg = sim:spawnEgg(1, 0, "Common", nil, { z = 200, lateral = 0 })
+		it("now and then falls on any egg on the runway instead, not one in front of a player", function()
+			-- Decided 2 Dec 2026 ("middle option"): 3 in 4 in front of a player, 1 in 4 on any egg's path.
+			local magma = Events.MAGMA
+			expect.equal(magma.anywhere, 0.25)
+			-- Random numbers that look random, the same every run.
+			local seed = 20261202
+			local sim = quietSim()
+			sim.random = function()
+				seed = (seed * 1103515245 + 12345) % 2147483648
+				return seed / 2147483648
+			end
+			-- One egg in front of the only player, one far down the runway where nobody is.
+			sim:spawnEgg(1, 0, "Common", nil, { z = 200, lateral = 0 })
+			local farZ = Runway.zoneStartZ(4) + 300
+			expect.truthy(sim:spawnEgg(1, 0, "Common", nil, { z = farZ, lateral = 0 }), "dropped far down the runway")
 			sim:setWatchers({ { id = BOB, lateral = 0, z = 50 } })
+			local far, count = 0, 2000
+			for _ = 1, count do
+				local _, z = sim:_meteorTarget(0, magma.warning)
+				if z > farZ - 100 then
+					far += 1
+				end
+			end
+			-- "Anywhere" is either egg, so half of those are on the far one.
+			expect.near(far / count, magma.anywhere / 2, 0.03)
+		end)
+
+		it("lands about where its egg will be, give or take a little along its path", function()
+			local magma = Events.MAGMA
+			for _, value in { 0.02, 0.3, 0.7, 0.98 } do
+				local sim = quietSim(value)
+				local egg = sim:spawnEgg(1, 0, "Common", nil, { z = 200, lateral = 10 })
+				sim:setWatchers({ { id = BOB, lateral = 0, z = 50 } })
+				sim:setMagmaRain(true, 0)
+				local meteor = nextMeteor(sim, 0)
+				local x, _, z = sim:eggCenter(egg, meteor.landAt)
+				local along = meteor.z - z
+				expect.truthy(math.abs(along) <= magma.pathScatter + 1e-6, `{along} studs along its path`)
+				expect.near(along, (value * 2 - 1) * magma.pathScatter, 1e-6)
+				expect.truthy(math.abs(meteor.lateral - Runway.lateralOf(x, z)) <= magma.laneScatter + 1e-6)
+			end
+			-- Most land on the egg: within the meteor's reach of its shell for over half the scatter.
+			local spec = EggSpec.get(1, "Common")
+			expect.truthy(magma.radius + spec.radius >= magma.pathScatter * 0.6, "most hit")
+		end)
+
+		it("falls only where there are eggs, and on any egg's path with nobody about", function()
+			local sim = quietSim(0.5)
 			sim:setMagmaRain(true, 0)
-			local meteor = nextMeteor(sim, 0)
+			expect.falsy(nextMeteor(sim, 0), "no egg on the runway")
+			local egg = sim:spawnEgg(1, 20, "Common")
+			local meteor = nextMeteor(sim, 20.05)
+			expect.truthy(meteor)
 			local x, _, z = sim:eggCenter(egg, meteor.landAt)
-			expect.near(meteor.z, z, Events.MAGMA.eggScatter + 1)
-			expect.near(meteor.lateral, Runway.lateralOf(x, z), Events.MAGMA.eggScatter + 1)
+			expect.near(meteor.z, z, 1e-6)
+			expect.near(meteor.lateral, Runway.lateralOf(x, z), 1e-6)
 		end)
 
 		it("falls more often the more players there are, about once every few seconds near each", function()
@@ -604,7 +661,15 @@ return function(harness)
 				sim:setMagmaRain(true, 0)
 				local count = 0
 				for tick = 0, 600 do
-					sim:step(tick / 10)
+					local t = tick / 10
+					-- Eggs keep coming, rolling in front of each of them.
+					if tick % 50 == 0 then
+						for index = 1, players do
+							local z = index * 400 + 100
+							sim:spawnEgg(Runway.zoneAt(z), t, "Common", nil, { z = z, lateral = 0 })
+						end
+					end
+					sim:step(t)
 					count += #ofType(sim:takeEvents(), "MeteorFalling")
 				end
 				return count

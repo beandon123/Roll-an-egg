@@ -37,6 +37,16 @@ local list: { Setting } = {
 		default = true,
 	},
 	{ key = "ShowMyPets", section = "Pets", label = "Show Your Pets", icon = "🐾", kind = "Toggle", default = true },
+	-- The egg shaking, cracking and hatching where it lies in the pen (Controllers/HatchAnimationController; 6 Dec
+	-- 2026, in place of the hatch show). Off: the egg just bursts.
+	{
+		key = "HatchAnimation",
+		section = "Pets",
+		label = "Hatch Animation",
+		icon = "🥚",
+		kind = "Toggle",
+		default = true,
+	},
 	{
 		key = "ReduceCameraShake",
 		section = "Comfort",

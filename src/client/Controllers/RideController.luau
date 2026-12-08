@@ -19,7 +19,13 @@
 -- Players never walk on the runway. Stepping onto it past the start zone on foot launches them into a long, floaty
 -- leap, and so does jumping off an egg; they have Tuning.LEAP_TIME seconds to land on an egg. Touching the runway
 -- first, or running out of time, sends them back to the hub. (Only an admin flying is spared. The server does it too
--- if this device does not; see RunwayService.)
+-- if this device does not; see RunwayService.) A leap lasts over 5 seconds (decided 4 Dec 2026; Tuning.LEAP_*) and
+-- carries them down the runway a little faster than the fastest egg of the zone their pet keeps up with, and they steer
+-- it across the runway, or back to slow down (decided 5 Dec 2026; Shared/Leap).
+--
+-- On the runway an egg always rolls forward, and a pet always runs forward, the way it faces; the player turns it
+-- toward where they steer, right round if they like (decided 4 Dec 2026; Tuning.EGG_TURN_RATE, PET_TURN_RATE). At the
+-- hub a pet is ridden freely, like walking.
 --
 -- A pet carries its rider onto the runway and down it, touching the ground as it runs (decided 23 Nov 2026).
 -- Jumping is how a rider gets off their pet: there it leaps them off it for an egg, and the pet goes away; so does a
@@ -35,9 +41,11 @@ local Load = require(script.Parent.Parent.Load)
 local AdminTools = Load.shared("Config", "AdminTools")
 local EggModels = Load.shared("EggModels")
 local EggMotion = Load.shared("EggMotion")
+local Leap = Load.shared("Leap")
 local Net = Load.shared("Net")
 local NumberFormat = Load.shared("NumberFormat")
 local Obstacles = Load.shared("Obstacles")
+local PetWorth = Load.shared("PetWorth")
 local Rarities = Load.shared("Config", "Rarities")
 local Runway = Load.shared("Runway")
 local Tuning = Load.shared("Config", "Tuning")
@@ -54,7 +62,8 @@ local localPlayer = Players.LocalPlayer
 
 -- Seconds between mount requests while a jumping player is near an egg.
 local MOUNT_REQUEST_INTERVAL = 0.25
--- After jumping off an egg, ignore that same egg for this long so the player does not land straight back on it.
+-- After jumping off an egg, ignore that same egg for this long so the player does not land straight back on it (and for
+-- the whole leap off it: leapIgnoreEggId).
 local SAME_EGG_IGNORE_TIME = 1
 -- A jump press only counts as "hop off" once the jump input that got the player onto the egg has been released.
 local JUMP_RELEASE_GAP = 0.15
@@ -63,7 +72,6 @@ local MIN_RIDE_BEFORE_HOP = 0.3
 local RideController = {}
 
 local controls = nil
-local agility = Tuning.BASE_AGILITY
 
 -- os.clock() times
 local stunnedUntil = 0
@@ -75,6 +83,9 @@ local awaitingJumpRelease = false
 
 local lastLeftEggId: number? = nil
 local lastLeftAt = 0
+-- The egg this leap started from, which cannot catch them again until it is over: a leap gains on it only slowly, and
+-- the magnet takes hold of any egg they come close to (Shared/JumpAim).
+local leapIgnoreEggId: number? = nil
 
 -- While in the air: the egg the player is heading for (circled in red), and the one the magnet has hold of, if any.
 local targetEggId: number? = nil
@@ -105,9 +116,14 @@ local petSlow: { endsAt: number, speed: number }? = nil
 -- When the egg last bounced off the side of the runway here (the server's clock).
 local lastEdgeAt = -math.huge
 
--- While leaping: when the time to land on an egg runs out (os.clock()), and the force that makes the leap floaty.
+-- While leaping: when the time to land on an egg runs out (os.clock()), the force that makes the leap floaty, and how
+-- fast it carries them across the ground.
 local leapEndsAt: number? = nil
 local leapForce: VectorForce? = nil
+local leapSpeed: number? = nil
+-- While riding their pet down the runway: which way it runs (a turn about the vertical axis from +z, positive towards
+-- +x), so it keeps running that way when they let go of the controls.
+local petYaw: number? = nil
 -- A mount request is on its way: touching the runway does not count until the server has had time to answer.
 local mountPendingUntil = 0
 local MOUNT_PENDING_GRACE = 0.5
@@ -139,23 +155,77 @@ local function rgb(color: { number }): Color3
 	return Color3.fromRGB(color[1], color[2], color[3])
 end
 
--- Left/right steering from -1 to 1, relative to the camera, from whatever the player is using
--- (keyboard, thumbstick, or gamepad).
-local function readSteer(): number
-	local move = Vector3.zero
-	if controls then
-		move = controls:GetMoveVector()
-	end
+-- Which way the player is steering, as a direction across the ground (a turn about the vertical axis from +z,
+-- positive towards +x), from whatever they are using (keyboard, thumbstick or gamepad), relative to the camera as when
+-- walking. Nil while they are not steering.
+local function readSteerYaw(): number?
+	local move = if controls then controls:GetMoveVector() else Vector3.zero
 	if move.Magnitude < 0.05 then
-		return 0
+		return nil
 	end
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
-		return 0
+		return nil
 	end
-	-- Side to side on the runway is the world X axis.
 	local world = camera.CFrame:VectorToWorldSpace(Vector3.new(move.X, 0, move.Z))
-	return math.clamp(world.X, -1, 1)
+	if world.X * world.X + world.Z * world.Z < 1e-4 then
+		return nil
+	end
+	return math.atan2(world.X, world.Z)
+end
+
+-- Where the player is steering across the world (x, z), relative to the camera as when walking: a direction as long
+-- as how far they push (up to 1; a key counts as all the way). 0, 0 while they are not steering.
+local function readSteerVector(): (number, number)
+	local move = if controls then controls:GetMoveVector() else Vector3.zero
+	local push = math.min(1, move.Magnitude)
+	local camera = Workspace.CurrentCamera
+	if push < 0.05 or camera == nil then
+		return 0, 0
+	end
+	local world = camera.CFrame:VectorToWorldSpace(Vector3.new(move.X, 0, move.Z))
+	local flat = math.sqrt(world.X * world.X + world.Z * world.Z)
+	if flat < 1e-2 then
+		return 0, 0
+	end
+	return world.X / flat * push, world.Z / flat * push
+end
+
+-- A direction across the ground, as a turn about the vertical axis from +z.
+local function yawOf(vector: Vector3): number?
+	if vector.X * vector.X + vector.Z * vector.Z < 1 then
+		return nil
+	end
+	return math.atan2(vector.X, vector.Z)
+end
+
+-- How fast the player's pet runs: the one they ride (picked with Ride on its card), or else their fastest. Nil with no
+-- pet.
+local function petSpeed(): number?
+	local choice = UiState.Fusion.peek(UiState.mountChoice)
+	local fastest: number? = nil
+	for _, pet in UiState.Fusion.peek(UiState.pets) do
+		local ok, speed = pcall(PetWorth.mountSpeed, pet)
+		if ok and typeof(speed) == "number" then
+			if pet.uid == choice then
+				return speed
+			end
+			fastest = math.max(fastest or 0, speed)
+		end
+	end
+	return fastest
+end
+
+-- How fast a leap from `z` down the runway carries the player (decided 5 Dec 2026, Shared/Leap.speed): a little faster
+-- than the fastest egg of the zone there that their pet keeps up with, and never slower than `carried`, how fast the
+-- egg they leap off was rolling. (Not their pet's own speed, as from 4 Dec 2026: "far too much".)
+local function leapSpeedFor(z: number, carried: number?): number
+	return Leap.speed(Runway.zoneAt(z) or 1, petSpeed(), carried)
+end
+
+-- A velocity heading `yaw` across the ground at `speed`, rising at `up`.
+local function along(yaw: number, speed: number, up: number): Vector3
+	return Vector3.new(math.sin(yaw) * speed, up, math.cos(yaw) * speed)
 end
 
 -- Lighter gravity for the character while leaping.
@@ -181,9 +251,11 @@ local function setFloaty(root: BasePart, on: boolean)
 	end
 end
 
--- Launches the character into a leap: they have Tuning.LEAP_TIME seconds to land on an egg.
-local function startLeap(humanoid: Humanoid, root: BasePart, velocity: Vector3)
+-- Launches the character into a leap: they have Tuning.LEAP_TIME seconds to land on an egg. It carries them down the
+-- runway at `speed` (as fast as `velocity` goes across the ground, if not given), steered by driveCharacter.
+local function startLeap(humanoid: Humanoid, root: BasePart, velocity: Vector3, speed: number?)
 	leapEndsAt = os.clock() + Tuning.LEAP_TIME
+	leapSpeed = speed or Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 	UiState.leapEndsAt = leapEndsAt
 	UiState.leaping:set(true)
 	root.AssemblyLinearVelocity = velocity
@@ -193,6 +265,8 @@ end
 
 local function endLeap(root: BasePart?)
 	leapEndsAt = nil
+	leapSpeed = nil
+	leapIgnoreEggId = nil
 	UiState.leapEndsAt = nil
 	UiState.leaping:set(false)
 	if root then
@@ -222,6 +296,13 @@ end
 local function missedLeap(humanoid: Humanoid, root: BasePart, text: string?)
 	endLeap(root)
 	fallingOff = false
+	local retry = UiState.tutorialRetry
+	if retry and retry() then
+		-- In the tutorial, before its first catch: no splat. The tutorial (TutorialController) puts them back on the
+		-- START ZONE to try again.
+		clearAim()
+		return
+	end
 	UiState.showToast(text or "Missed the egg!", OUCH_COLOR)
 	if UiState.Fusion.peek(UiState.revives) > 0 then
 		-- Held where they fell while they choose (the server confirms they have a revive: Net.ReviveOffer).
@@ -261,7 +342,8 @@ local function onRevived(revivesLeft: number?)
 	if target then
 		local position = Vector3.new(target.x, target.seatY + Tuning.REVIVE_DROP_HEIGHT, target.z)
 		root.CFrame = CFrame.new(position) * facing
-		startLeap(humanoid, root, Vector3.new(target.vx or 0, 0, target.speed))
+		-- (The magnet takes hold at once: moving with the egg. Should it let go, the leap goes on at its usual speed.)
+		startLeap(humanoid, root, Vector3.new(target.vx or 0, 0, target.speed), leapSpeedFor(position.Z, target.speed))
 	else
 		-- Above where they fell; or, if they fell off the edge, back above the runway beside where they went over.
 		local z = root.Position.Z
@@ -269,7 +351,8 @@ local function onRevived(revivesLeft: number?)
 		local lateral = math.clamp(Runway.lateralOf(root.Position.X, z), -inside, inside)
 		local height = math.max(root.Position.Y, Runway.surfaceY(z)) + Tuning.REVIVE_LIFT
 		root.CFrame = CFrame.new(Runway.worldX(lateral, z), height, z) * facing
-		startLeap(humanoid, root, Vector3.new(0, Tuning.LEAP_UP_SPEED * 0.5, Tuning.LEAP_FORWARD_SPEED))
+		local speed = leapSpeedFor(z)
+		startLeap(humanoid, root, Vector3.new(0, Tuning.LEAP_UP_SPEED * 0.5, speed), speed)
 	end
 	UiState.showToast("Revived! Land on an egg!", Color3.fromRGB(255, 150, 190))
 end
@@ -374,15 +457,16 @@ local function updateLeap()
 	end
 
 	if leapEndsAt == nil then
-		-- Just stepped past the start zone onto the runway on foot, or the pet that carried them here went away.
+		-- Just stepped off the hub's edge past the START ZONE on foot (out over the ramp at the start of the runway), or
+		-- the pet that carried them here went away: a leap the way they were going (down the runway if they were
+		-- standing still), at the leap's speed (not the pet's: leapSpeedFor).
 		local velocity = root.AssemblyLinearVelocity
-		startLeap(
-			humanoid,
-			root,
-			if magnetEggId
-				then velocity
-				else Vector3.new(velocity.X, Tuning.LEAP_UP_SPEED, math.max(velocity.Z, Tuning.LEAP_FORWARD_SPEED))
-		)
+		if magnetEggId then
+			startLeap(humanoid, root, velocity)
+		else
+			local speed = leapSpeedFor(position.Z)
+			startLeap(humanoid, root, along(yawOf(velocity) or 0, speed, Tuning.LEAP_UP_SPEED), speed)
+		end
 		return
 	end
 
@@ -403,6 +487,15 @@ local function release(reason: string)
 	end
 	local egg = EggController.GetEgg(ride.eggId)
 	local eggSpeed = if egg then egg.spec.rollSpeed else 0
+	-- Which way the egg was rolling, across the world: down the runway (it winds), turned by its rider.
+	local eggYaw = 0
+	if egg then
+		local drive = egg.drive
+		local z = if drive
+			then drive.z
+			else EggMotion.zAt(egg.spawnTime, egg.startZ, eggSpeed, Workspace:GetServerTimeNow(), egg.slow)
+		eggYaw = Runway.heading(Runway.wrapZ(z)) + (if drive then drive.heading else 0)
+	end
 
 	UiState.ride = nil
 	UiState.riding:set(false)
@@ -416,11 +509,14 @@ local function release(reason: string)
 	end
 	root.Anchored = false
 	humanoid.Sit = false
+	local speed = leapSpeedFor(root.Position.Z, eggSpeed)
+	-- The egg cannot catch them again during the leap off it (endLeap forgets it).
+	leapIgnoreEggId = ride.eggId
 
 	local side = if Runway.lateralOf(root.Position.X, root.Position.Z) >= 0 then 1 else -1
 	if reason == "Dismount" then
-		-- Leap forward off the egg, toward the next one.
-		startLeap(humanoid, root, Vector3.new(0, Tuning.LEAP_UP_SPEED, eggSpeed + 4))
+		-- Leap forward off the egg, the way it was rolling, toward the next one, at the leap's speed.
+		startLeap(humanoid, root, along(eggYaw, speed, Tuning.LEAP_UP_SPEED), speed)
 	elseif reason == "ThrownOff" or reason == "Knocked" or reason == "Trampled" then
 		-- Lost their balance (ran out of stamina), or knocked off by a meteor or a Titan egg (decided 1 Dec 2026):
 		-- tumble off to one side, stunned (knocked off, thrown higher and further). Only a lucky landing on another egg
@@ -429,12 +525,14 @@ local function release(reason: string)
 		humanoid.PlatformStand = true
 		RiderAnimationController.Tumble(localPlayer.UserId)
 		local knocked = reason ~= "ThrownOff"
+		-- (Once they have their balance back, the leap carries them on at its speed: driveCharacter.)
 		startLeap(
 			humanoid,
 			root,
 			if knocked
-				then Vector3.new(side * 30, Tuning.LEAP_UP_SPEED, eggSpeed * 0.8)
-				else Vector3.new(side * 16, Tuning.LEAP_UP_SPEED * 0.6, eggSpeed * 0.5)
+				then along(eggYaw, eggSpeed * 0.8, Tuning.LEAP_UP_SPEED) + Vector3.new(side * 30, 0, 0)
+				else along(eggYaw, eggSpeed * 0.5, Tuning.LEAP_UP_SPEED * 0.6) + Vector3.new(side * 16, 0, 0),
+			speed
 		)
 		task.delay(Tuning.STUN_TIME, function()
 			if humanoid.Parent and humanoid.Health > 0 then
@@ -467,7 +565,7 @@ local function hopOff()
 end
 
 -- The player pressed jump on their pet: the jump button is how they get off it (decided 23 Nov 2026). Over the
--- runway they leap off it for an egg, carried on at the pet's speed, and the pet runs on a moment and fades away; at
+-- runway they leap off it for an egg, at the leap's speed, and the pet runs on a moment and fades away; at
 -- the hub they just hop off (Roblox's own jump), and the pet walks back to their pen. Either way they can call it
 -- again at the hub. Returns whether they got off.
 local function jumpOffPet(): boolean
@@ -485,12 +583,13 @@ local function jumpOffPet(): boolean
 	local overRunway = isOverRunway(root.Position)
 	MountController.LeaveLocally(velocity, overRunway)
 	if overRunway then
-		startLeap(
-			humanoid,
-			root,
-			Vector3.new(velocity.X, Tuning.LEAP_UP_SPEED, math.max(velocity.Z, Tuning.LEAP_FORWARD_SPEED))
-		)
+		-- The way the pet was running, at the leap's speed: a little faster than the zone's eggs it keeps up with, not
+		-- the pet's own (leapSpeedFor).
+		local speed = leapSpeedFor(root.Position.Z)
+		local yaw = yawOf(velocity) or petYaw or 0
+		startLeap(humanoid, root, along(yaw, speed, Tuning.LEAP_UP_SPEED), speed)
 	end
+	petYaw = nil
 	return true
 end
 
@@ -528,6 +627,11 @@ local function onRideStarted(eggId: number, info)
 	EggController.SetRider(eggId, localPlayer.UserId)
 	local egg = EggController.GetEgg(eggId)
 	if egg then
+		-- As on the server: the obstacles the egg was rolling through when the ride began do not count.
+		local z = Runway.wrapZ(EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, info.startTime, egg.slow))
+		for _, obstacle in Obstacles.touching(egg.lateral, z, egg.spec.halfLength, egg.spec.radius) do
+			rideHits[obstacle.id] = true
+		end
 		local about = EggModels.describe(egg.kind)
 		UiState.rideTitle:set(if about then `{egg.rarity} {about.name}` else `{egg.rarity} egg`)
 	else
@@ -569,7 +673,7 @@ local function onRideEnded(reason: string, info)
 	elseif reason == "Knocked" then
 		UiState.showToast("A meteor knocked you off!", OUCH_COLOR)
 	elseif reason == "Trampled" then
-		UiState.showToast("Trampled by the Titan Egg!", OUCH_COLOR)
+		UiState.showToast("Trampled by the Titanic Egg!", OUCH_COLOR)
 	end
 
 	-- A hop off (or going over the edge) was already handled on this device when it happened.
@@ -728,27 +832,47 @@ local function checkPetHits()
 	end
 end
 
+-- Where the local rider's egg is now (z, lateral) and which way it faces, carried on from where this device last
+-- moved it (Shared/EggMotion.driveAt).
+local function drivenNow(egg, now: number): (number, number, number)
+	local drive = egg.drive
+	if drive == nil then
+		local z = Runway.wrapZ(EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, now, egg.slow))
+		return z, egg.lateral, 0
+	end
+	local z, lateral = EggMotion.driveAt(drive, egg.spawnTime, egg.spec.rollSpeed, now, egg.slow)
+	return Runway.wrapZ(math.max(z, EggMotion.minDriveZ(egg.spec.radius))), lateral, drive.heading
+end
+
 -- The egg being ridden bounced off the side of the runway: spotted on this device (`lateral` nil: bounce it here),
--- or by the server (`lateral`: where it bounced the egg to).
-local function onEdge(lateral: number?)
+-- or by the server (`lateral`: where it bounced the egg to, and `heading`: the way it turned it, away from the bank).
+local function onEdge(lateral: number?, heading: number?)
 	local ride = UiState.ride
 	local egg = if ride then EggController.GetEgg(ride.eggId) else nil
 	if ride == nil or egg == nil then
 		return
 	end
 	local now = Workspace:GetServerTimeNow()
+	local z, current, facing = drivenNow(egg, now)
 	if lateral ~= nil and now - lastEdgeAt < Tuning.WALL_BOUNCE_COOLDOWN + 0.5 then
 		-- Already bounced here; just agree with the server about where the egg ended up.
+		egg.drive = { z = z, lateral = lateral, heading = heading or facing, time = now }
 		egg.lateral = lateral
 		egg.targetLateral = lateral
 		return
 	end
 	lastEdgeAt = now
-	local side = if egg.lateral >= 0 then 1 else -1
-	local z = Runway.wrapZ(EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, now, egg.slow))
+	local side = if current >= 0 then 1 else -1
 	local limit = Runway.maxLateral(egg.spec.halfLength, z, side)
+	-- Back in from the bank, turned to roll away from it.
 	egg.lateral = lateral or side * math.max(0, limit - Tuning.WALL_KNOCKBACK)
 	egg.targetLateral = egg.lateral
+	egg.drive = {
+		z = z,
+		lateral = egg.lateral,
+		heading = heading or EggMotion.bounceOffSide(facing, side),
+		time = now,
+	}
 	EggController.Wobble(egg.id)
 	local effect = Tuning.HIT_EFFECTS.Wall
 	if lateral == nil then
@@ -761,8 +885,12 @@ local function onEdge(lateral: number?)
 	UiState.showToast(text, BUMP_COLOR)
 end
 
--- The egg the player just jumped off, which they cannot land straight back on.
+-- The egg the player just jumped off, which they cannot land straight back on: not during the leap off it, nor for a
+-- moment after leaving it any other way.
 local function ignoredEgg(clock: number): number?
+	if leapIgnoreEggId then
+		return leapIgnoreEggId
+	end
 	return if clock - lastLeftAt < SAME_EGG_IGNORE_TIME then lastLeftEggId else nil
 end
 
@@ -877,15 +1005,28 @@ local function steer(deltaTime: number)
 		humanoid.Sit = true
 	end
 
+	-- It always rolls forward, the way it faces (decided 4 Dec 2026), as far as it has rolled since last frame; the
+	-- player turns it toward where they steer, at up to Tuning.EGG_TURN_RATE (right round, if they like).
 	local now = Workspace:GetServerTimeNow()
-	local z = Runway.wrapZ(EggMotion.zAt(egg.spawnTime, egg.startZ, egg.spec.rollSpeed, now, egg.slow))
-	egg.lateral = Runway.clampLateral(egg.lateral + readSteer() * agility * deltaTime, egg.spec.halfLength, z)
-	egg.targetLateral = egg.lateral
+	local spec = egg.spec
+	local z, lateral, heading = drivenNow(egg, now)
+	local wanted = readSteerYaw()
+	if wanted then
+		heading = EggMotion.turnToward(heading, wanted - Runway.heading(z), math.rad(Tuning.EGG_TURN_RATE) * deltaTime)
+	end
+	if z <= EggMotion.minDriveZ(spec.radius) then
+		-- Back at the start of the runway, at the foot of the ramp: it turns round and rolls away from it.
+		heading = EggMotion.bounceOffStart(heading)
+	end
+	lateral = Runway.clampLateral(lateral, spec.halfLength, z)
+	egg.drive = { z = z, lateral = lateral, heading = heading, time = now }
+	egg.lateral = lateral
+	egg.targetLateral = lateral
 
 	-- The side of the runway. At a gap in the banks the egg goes over the edge, rider and all; at a bank it bounces
-	-- back off it. Tell the server, and show it now.
+	-- back off it. Tell the server, and show it now. A tutorial starter egg bounces off a gap too.
 	if Runway.isAtEdge(egg.lateral, egg.spec.halfLength, z) then
-		if Runway.overGap(if egg.lateral >= 0 then 1 else -1, z) then
+		if egg.starterFor == nil and Runway.overGap(if egg.lateral >= 0 then 1 else -1, z) then
 			Net.ReportEdge:FireServer()
 			UiState.showToast("Over the edge!", OUCH_COLOR)
 			release("FellOff")
@@ -902,15 +1043,10 @@ local function steer(deltaTime: number)
 		rideHits = {}
 	end
 	rideLastZ = z
-	local hit = Obstacles.hitAt(
-		egg.lateral,
-		z,
-		egg.spec.halfLength,
-		egg.spec.radius,
-		now,
-		Tuning.HIT_GRAZE,
-		ObstacleController.Knocked()
-	)
+	-- (Turned, the egg reaches further along the runway and less far across it.)
+	local drive = egg.drive
+	local reachX, reachZ = EggMotion.footprint(spec.halfLength, spec.radius, if drive then drive.heading else 0)
+	local hit = Obstacles.hitAt(egg.lateral, z, reachX, reachZ, now, Tuning.HIT_GRAZE, ObstacleController.Knocked())
 	if hit and not rideHits[hit.id] then
 		Net.ReportHit:FireServer(hit.id)
 		onHit(hit.id, true)
@@ -920,10 +1056,63 @@ local function steer(deltaTime: number)
 	end
 
 	local clock = os.clock()
-	if clock - lastLateralSentAt >= 1 / Tuning.LATERAL_SEND_RATE then
+	local sent = egg.drive
+	if sent and clock - lastLateralSentAt >= 1 / Tuning.LATERAL_SEND_RATE then
 		lastLateralSentAt = clock
-		Net.RideLateral:FireServer(egg.lateral)
+		Net.RideLateral:FireServer(sent.lateral, sent.z, sent.heading, sent.time)
 	end
+end
+
+-- Every frame before the physics, while not riding an egg: Roblox's own walking controls are overruled here while
+--   * leaping: the leap carries the player down the runway at its speed (leapSpeedFor), following its bends like the
+--     eggs; steering left or right moves them across it without slowing them, steering back slows them, and letting
+--     go carries them straight on (decided 5 Dec 2026; Shared/Leap.steer). Not while the magnet has hold of them, nor
+--     while they tumble;
+--   * riding their pet over the runway: it always runs forward, the way it faces, turning toward where they steer at
+--     up to Tuning.PET_TURN_RATE (decided 4 Dec 2026). At the hub they ride it freely.
+local function driveCharacter(deltaTime: number)
+	local humanoid, root = getCharacter()
+	if
+		humanoid == nil
+		or root == nil
+		or humanoid.Health <= 0
+		or UiState.ride ~= nil
+		or doomed
+		or downed
+		or fallingOff
+		or isFlying()
+	then
+		petYaw = nil
+		return
+	end
+	local wanted = readSteerYaw()
+	if onPet() then
+		if not isOverRunway(root.Position) then
+			petYaw = nil
+			return
+		end
+		-- (Onto the runway: on the way it was going, or else the way it faces.)
+		local yaw = petYaw or yawOf(root.AssemblyLinearVelocity) or yawOf(root.CFrame.LookVector * 10) or 0
+		if wanted then
+			yaw = EggMotion.turnToward(yaw, wanted, math.rad(Tuning.PET_TURN_RATE) * deltaTime)
+		end
+		petYaw = yaw
+		humanoid:Move(along(yaw, 1, 0), false)
+		return
+	end
+	petYaw = nil
+	local speed = leapSpeed
+	if leapEndsAt == nil or speed == nil then
+		return
+	end
+	humanoid:Move(Vector3.zero, false)
+	if magnetEggId ~= nil or os.clock() < stunnedUntil then
+		return
+	end
+	local velocity = root.AssemblyLinearVelocity
+	local wantX, wantZ = readSteerVector()
+	local vx, vz = Leap.steer(velocity.X, velocity.Z, speed, Runway.slope(root.Position.Z), wantX, wantZ, deltaTime)
+	root.AssemblyLinearVelocity = Vector3.new(vx, velocity.Y, vz)
 end
 
 local function onCharacterAdded(character: Model)
@@ -997,9 +1186,9 @@ function RideController.Init()
 			onPetHit(obstacleId)
 		end
 	end)
-	Net.EdgeHit.OnClientEvent:Connect(function(lateral: number)
+	Net.EdgeHit.OnClientEvent:Connect(function(lateral: number, _z: number?, heading: number?)
 		if typeof(lateral) == "number" then
-			onEdge(lateral)
+			onEdge(lateral, if typeof(heading) == "number" then heading else nil)
 		end
 	end)
 
@@ -1007,6 +1196,11 @@ function RideController.Init()
 		UiState.staminaState = { value = value, time = time, rate = rate, max = max }
 		UiState.maxStamina:set(max)
 		EggController.SetLocalMaxStamina(max)
+		local ride = UiState.ride
+		if ride and not ride.claimed and typeof(rate) == "number" and rate < 0 then
+			-- The ride's drain can change on the way (a tutorial starter egg's slows after a bump: Logic/RunwaySim).
+			ride.drain = -rate
+		end
 	end)
 
 	Net.Announce.OnClientEvent:Connect(function(text: string, color: { number }?)
@@ -1036,6 +1230,8 @@ function RideController.Init()
 
 	-- Before the eggs are drawn (EggController renders just before the camera).
 	RunService:BindToRenderStep("RollAnEgg_Steer", Enum.RenderPriority.Input.Value + 1, steer)
+	-- Just after Roblox's own controls have set the character walking, so this has the last word.
+	RunService:BindToRenderStep("RollAnEgg_Drive", Enum.RenderPriority.Input.Value + 2, driveCharacter)
 
 	localPlayer.CharacterAdded:Connect(onCharacterAdded)
 	if localPlayer.Character then
@@ -1069,7 +1265,6 @@ function RideController.Start()
 			UiState.maxStamina:set(snapshot.stamina.max)
 			EggController.SetLocalMaxStamina(snapshot.stamina.max)
 		end
-		agility = snapshot.agility or agility
 		InventoryController.Apply(snapshot.inventory)
 		UiState.dollars:set(snapshot.dollars or 0)
 	else
