@@ -103,13 +103,12 @@ selene src tests
 
 - The default branch is **`claude/epic-hamilton-ggi63x`**. There is no `main`. Finished work is merged into it,
   usually through a pull request.
-- The newest work is on **`claude/faster-eggs-flicker-stamina-prices`**, on the owner's PC: 14 commits (22 Nov to
-  2 Dec), pushed to GitHub and open as pull request
-  [beandon123/Roll-an-egg#5](https://github.com/beandon123/Roll-an-egg/pull/5), **not merged**. On top of them, one
-  commit (7 Dec) holds all the work from the evening of 2 Dec to 7 Dec (about 140 files: tutorial, daily rewards and
-  the Lucky Wheel, hatching in the pen, the Inventory, upgrade shows, leaps, the raised hub and more). It is pushed
-  too (7 Dec), so a cloud session can see it. `docs/HANDOFF.md` lists what is there and what to do next (first: ask
-  about merging the pull request).
+- The owner's PC works on **`claude/faster-eggs-flicker-stamina-prices`**. All its work (22 Nov to 7 Dec, with
+  one commit holding the 2 to 7 Dec work: tutorial, daily rewards and the Lucky Wheel, hatching in the pen, the
+  Inventory, upgrade shows, leaps, the raised hub and more) was **merged** into the default branch on 7 Dec through
+  pull request [beandon123/Roll-an-egg#5](https://github.com/beandon123/Roll-an-egg/pull/5), a fast-forward, so
+  both branches point at the same commit and a cloud session starts from the newest code. Keep working on this
+  branch and open a new pull request for the next batch. `docs/HANDOFF.md` says what to do next.
 - Every other `claude/...` branch is already contained in the default branch (the Jungle zone and the Secret egg
   alerts included). The local branch `claude/mutation-picker-silver-removal` is fully merged and can be deleted.
 
