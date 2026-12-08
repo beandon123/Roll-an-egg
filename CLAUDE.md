@@ -107,9 +107,9 @@ selene src tests
   2 Dec), pushed to GitHub and open as pull request
   [beandon123/Roll-an-egg#5](https://github.com/beandon123/Roll-an-egg/pull/5), **not merged**. On top of them, one
   commit (7 Dec) holds all the work from the evening of 2 Dec to 7 Dec (about 140 files: tutorial, daily rewards and
-  the Lucky Wheel, hatching in the pen, the Inventory, upgrade shows, leaps, the raised hub and more). It is **not
-  pushed yet**, so a cloud session can't see it. `docs/HANDOFF.md` lists what is there and what to do next (first: ask
-  about pushing it, then about merging the pull request).
+  the Lucky Wheel, hatching in the pen, the Inventory, upgrade shows, leaps, the raised hub and more). It is pushed
+  too (7 Dec), so a cloud session can see it. `docs/HANDOFF.md` lists what is there and what to do next (first: ask
+  about merging the pull request).
 - Every other `claude/...` branch is already contained in the default branch (the Jungle zone and the Secret egg
   alerts included). The local branch `claude/mutation-picker-silver-removal` is fully merged and can be deleted.
 

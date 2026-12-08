@@ -15,15 +15,15 @@ pieces and keep this file current.
 - Work happens on the owner's Windows PC, in `C:\Users\jimen\Roll-an-egg`, on branch
   **`claude/faster-eggs-flicker-stamina-prices`**. Work there directly: **not in a worktree, not in the cloud** (Rojo
   serves this folder, so only edits here reach Studio; a worktree or cloud session starts from old code).
-- **15 commits ahead of the default branch.** The first 14 (22 Nov to 2 Dec, plus a handoff note) are on GitHub, in
-  the open pull request [beandon123/Roll-an-egg#5](https://github.com/beandon123/Roll-an-egg/pull/5) (opened 2 Dec,
-  not merged; GitHub said it merges cleanly). Its title and description cover only up to 2 Dec.
+- **16 commits ahead of the default branch**, all pushed to GitHub (the last two on 7 Dec, with the owner's OK) and
+  all in the open pull request [beandon123/Roll-an-egg#5](https://github.com/beandon123/Roll-an-egg/pull/5) (opened
+  2 Dec, not merged; GitHub said it merges cleanly). Its title and description still cover only up to 2 Dec.
 - **The newest commit (7 Dec, at the owner's request) holds everything from the evening of 2 Dec to 7 Dec**: 103
   changed files (about 8,400 lines added and 2,100 removed) and 38 new files, from about a dozen sessions, listed under
   [The 2 to 7 Dec work](#the-2-to-7-dec-work-newest-commit-newest-first). It passed a full test run on 7 Dec (797
-  passed). It is **not pushed yet**, so GitHub and cloud sessions can't see it. Nothing is left uncommitted.
-- **First job:** ask the owner whether to push it (which adds it to the pull request), then whether to merge the pull
-  request. See [Next steps](#next-steps).
+  passed). Nothing is left uncommitted or unpushed.
+- **First job:** ask the owner whether to merge the pull request (and whether to update its title and description to
+  cover 2 to 7 Dec). See [Next steps](#next-steps).
 - **No session was working** at 18:00 on 7 Dec; every session in this folder was idle. The owner runs **several
   sessions in this folder at once**, sometimes on the same request. Before editing, check running sessions
   (`list_sessions`) and file times (`ls -lt`) so you don't overwrite someone else's edit. Sessions also share the
@@ -36,8 +36,8 @@ pieces and keep this file current.
 
 - **Default branch:** `claude/epic-hamilton-ggi63x` (there is no `main`). Local and GitHub (`origin`) agree at
   `c08d2da`. It has not moved, so merging this branch in is a fast-forward.
-- **Checked out:** `claude/faster-eggs-flicker-stamina-prices`, one commit ahead of its copy on `origin` (at
-  `a744284`) and 15 commits ahead of the default branch:
+- **Checked out:** `claude/faster-eggs-flicker-stamina-prices`, the same as its copy on `origin` (pushed 7 Dec), 16
+  commits ahead of the default branch:
     - `3b36288` (22 Nov) eggs flicker before they vanish, more and faster eggs, pets faster than eggs, stamina doubling
       prices
     - `5d7fb75` (23 Nov) every pet in the chunky glowing style, grander pen levels, Trails cards and hub restyled,
@@ -58,7 +58,8 @@ pieces and keep this file current.
       boosting Max Stamina by rarity), the Crowned Toad Egg recoloured, an admin button for a whole zone's pets, the
       Rojo launcher restarting itself after a crash
     - `a744284` (2 Dec) handoff note: the branch backed up on GitHub
-    - the newest commit (7 Dec, not pushed): all the 2 to 7 Dec work below, in one commit
+    - `3de6e6a` (7 Dec): all the 2 to 7 Dec work below, in one commit
+    - the newest commit (7 Dec): handoff note: that work pushed to GitHub
 - **One stash:** `stash@{0}`, "Fortress Golem made grander (2 Dec 2026), reverted at the owner's request". Bring it
   back only if the owner asks: `git checkout stash@{0} -- src/shared/PetModels/Golems.luau`.
 - The local branch `claude/mutation-picker-silver-removal` is already in the default branch and can be deleted.
@@ -292,9 +293,8 @@ Record each answer as (decided) in `docs/REQUEST.md`.
 ## Next steps
 
 1. Check nobody else is editing (`list_sessions`, `ls -lt`).
-2. (Done 7 Dec: the 2 to 7 Dec work is committed.) Ask the owner whether to **push** it
-   (`git push`), which adds it to pull request #5 and backs it up on GitHub; with their OK, update the pull request's
-   title and description to cover 2 to 7 Dec.
+2. (Done 7 Dec: the 2 to 7 Dec work is committed and pushed, so it is in pull request #5.) With the owner's OK,
+   update the pull request's title and description to cover 2 to 7 Dec. Push again after each commit.
 3. Ask whether to **merge pull request #5** into `claude/epic-hamilton-ggi63x` (a fast-forward). Then update the
    "Branches" section of `CLAUDE.md` and this file.
 4. Walk the owner through the Studio checks above, newest first, and ask the open questions (the Titan Egg's end date
